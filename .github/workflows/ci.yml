@@ -1,0 +1,43 @@
+name: CI - Kiểm tra & Build Next.js
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-lint:
+    name: Lint, Typecheck & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Tải mã nguồn (Checkout)
+        uses: actions/checkout@v4
+
+     - name: 2. Cài đặt Node.js 24 (LTS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: 3. Cài đặt thư viện (npm ci)
+        run: npm ci
+
+      - name: 4. Kiểm tra ESLint
+        run: npm run lint
+
+      - name: 5. Kiểm tra kiểu dữ liệu TypeScript
+        run: npx tsc --noEmit
+
+      - name: 6. Build thử dự án Next.js 16
+        run: npm run build
+        env:
+          # Biến môi trường giả lập phục vụ kiểm tra quá trình build tĩnh
+          DATABASE_URL: "postgresql://postgres:dummy@localhost:5432/postgres"
+          NEXT_PUBLIC_SUPABASE_URL: "https://cfjrjkrxfivexrzwaeaw.supabase.co"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "dummy-anon-key"
+          SUPABASE_SERVICE_ROLE_KEY: "dummy-service-role-key"
+          ADMIN_EMAIL: "admin@example.com"
+          GEMINI_API_KEY: "dummy-gemini-key"
+          NEXT_PUBLIC_APP_URL: "http://localhost:3000"
