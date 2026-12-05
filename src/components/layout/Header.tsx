@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Palette } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { AuthControls } from "@/components/layout/AuthControls";
+import { HeaderFrame } from "@/components/layout/HeaderFrame";
 
 async function HeaderAuth() {
   const user = await getCurrentUser();
@@ -13,14 +14,14 @@ function HeaderAuthSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="h-9 w-36 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800"
+      className="h-9 w-28 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800"
     />
   );
 }
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+    <HeaderFrame>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -43,6 +44,6 @@ export function Header() {
           <HeaderAuth />
         </Suspense>
       </div>
-    </header>
+    </HeaderFrame>
   );
 }
