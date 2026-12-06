@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { ArrowUp, ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
 import {
   EXHIBITION_THEMES,
   matchesExhibitionTheme,
 } from "@/lib/gallery-bento";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
+import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
+import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
+import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
 import {
   AlbumsSolidIcon,
   CaretDownSolidIcon,
@@ -266,6 +269,74 @@ export function ExhibitionGalleryHome({
   const showThemesRow =
     (activeNav === "photos" || activeNav === "memories") &&
     searchQuery.trim().length === 0;
+
+  const showDiscoverySections =
+    activeNav === "photos" &&
+    searchQuery.trim().length === 0 &&
+    !activeTheme;
+
+  function handleSelectStudentFromSpotlight(studentName: string) {
+    setActiveNav("people");
+    setSelectedThemeId(null);
+    setSelectedYear("Tất cả");
+    setSelectedChip(studentName);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleViewAllStudents() {
+    setActiveNav("people");
+    setSelectedThemeId(null);
+    setSelectedYear("Tất cả");
+    setSelectedChip(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleSelectThemeFromFooter(themeId: string) {
+    setActiveNav("photos");
+    setSearchQuery("");
+    setSelectedChip(null);
+    setSelectedThemeId(themeId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleSelectLocationFromFooter(location: string) {
+    setActiveNav("locations");
+    setSearchQuery("");
+    setSelectedThemeId(null);
+    setSelectedYear("Tất cả");
+    setSelectedChip(location);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleJumpToSection(sectionId: string) {
+    if (activeNav !== "photos" || activeTheme || searchQuery.trim()) {
+      setActiveNav("photos");
+      setSelectedThemeId(null);
+      setSelectedChip(null);
+      setSearchQuery("");
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 60);
+      return;
+    }
+
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
+  function handleResetToAllWorks() {
+    setActiveNav("photos");
+    setSelectedThemeId(null);
+    setSelectedChip(null);
+    setSearchQuery("");
+    setSelectedYear("2026");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <div className="gallery-surface min-h-screen w-full bg-white text-[#23272F] selection:bg-[#FFE4E6] selection:text-[#9F1239]">
@@ -830,62 +901,35 @@ export function ExhibitionGalleryHome({
             )}
           </section>
 
-          {/* Minimalist Exhibition Colophon Footer */}
-          <footer className="mt-16 border-t border-[#F0F1F4] pt-8 pb-2">
-            <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-              <div>
-                <div className="flex items-baseline gap-2">
-                  <span className="brand-display inline-block -rotate-[1.5deg] text-[18px] font-normal tracking-[0.01em] text-[#111318]">
-                    Đồ Họa TDC
-                  </span>
-                  <span className="text-[12px] font-normal text-[#98A0AE]">
-                    · Triển lãm 2026
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[12.5px] font-normal text-[#98A0AE]">
-                  Sảnh trưng bày A &amp; Phòng B2 · Cổng bình chọn mở đến 15 Thg 4, 2026
-                </p>
-              </div>
+          {/* Section 3 & 4: Top Bình chọn & Gương mặt Tác giả */}
+          {showDiscoverySections && (
+            <>
+              <TopLeaderboardSection
+                artworks={artworks}
+                likedIds={likedIds}
+                onToggleLike={handleToggleLike}
+                onSelectArtwork={(id) => setActiveArtworkId(id)}
+              />
 
-              <div className="flex flex-wrap items-center gap-4 text-[12.5px] text-[#98A0AE]">
-                <span>
-                  <strong className="font-semibold text-[#23272F] tabular-nums">
-                    {artworks.length}
-                  </strong>{" "}
-                  tác phẩm
-                </span>
-                <span aria-hidden="true" className="h-3.5 w-px bg-[#ECEEF2]" />
-                <span>
-                  <strong className="font-semibold text-[#23272F] tabular-nums">
-                    {totalVotes.toLocaleString("vi-VN")}
-                  </strong>{" "}
-                  lượt bình chọn
-                </span>
-                <span aria-hidden="true" className="h-3.5 w-px bg-[#ECEEF2]" />
-                <span>
-                  <strong className="font-semibold text-[#23272F] tabular-nums">
-                    {EXHIBITION_THEMES.length}
-                  </strong>{" "}
-                  chủ đề
-                </span>
-              </div>
-            </div>
+              <StudentSpotlightSection
+                artworks={artworks}
+                likedIds={likedIds}
+                onSelectStudent={handleSelectStudentFromSpotlight}
+                onSelectArtwork={(id) => setActiveArtworkId(id)}
+                onViewAllStudents={handleViewAllStudents}
+              />
+            </>
+          )}
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#F6F7F9] pt-5 text-[11.5px] text-[#A5ABB7]">
-              <p>
-                © 2026 Đồ Họa TDC · Không gian trưng bày &amp; bình chọn trực tuyến
-              </p>
-
-              <button
-                type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                className="inline-flex items-center gap-1.5 font-medium text-[#7E8594] transition-colors hover:text-[#23272F]"
-              >
-                <span>Lên đầu trang</span>
-                <ArrowUp className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </footer>
+          {/* Full Editorial Exhibition Footer */}
+          <ExhibitionFooter
+            artworksCount={artworks.length}
+            totalVotes={totalVotes}
+            onSelectTheme={handleSelectThemeFromFooter}
+            onSelectLocation={handleSelectLocationFromFooter}
+            onJumpToSection={handleJumpToSection}
+            onResetToAllWorks={handleResetToAllWorks}
+          />
         </main>
       </div>
 
