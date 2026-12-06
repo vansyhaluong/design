@@ -10,6 +10,7 @@ interface LoginModalProps {
   open: boolean;
   onClose: () => void;
   nextPath?: string;
+  initialError?: string | null;
 }
 
 export function GoogleMonochromeIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -25,12 +26,23 @@ export function GoogleMonochromeIcon({ className = "h-4 w-4" }: { className?: st
   );
 }
 
-export function LoginModal({ open, onClose, nextPath = "/" }: LoginModalProps) {
+export function LoginModal({
+  open,
+  onClose,
+  nextPath = "/",
+  initialError = null,
+}: LoginModalProps) {
   const [email, setEmail] = useState("");
   const [oauthLoading, setOauthLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
+
+  useEffect(() => {
+    if (initialError) {
+      setErrorMsg(initialError);
+    }
+  }, [initialError]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +77,9 @@ export function LoginModal({ open, onClose, nextPath = "/" }: LoginModalProps) {
         provider: "google",
         options: {
           redirectTo: callbackUrl.toString(),
+          queryParams: {
+            prompt: "select_account",
+          },
         },
       });
 
@@ -213,10 +228,11 @@ export function LoginModal({ open, onClose, nextPath = "/" }: LoginModalProps) {
           Bằng việc tiếp tục, bạn đồng ý tham gia bình chọn công bằng tại{" "}
           <Link
             href="/login"
+            prefetch={false}
             onClick={onClose}
             className="text-zinc-100 underline-offset-2 hover:underline"
           >
-            Triển lãm Đồ họa Sinh viên
+            Đồ Họa TDC
           </Link>
           .
         </p>

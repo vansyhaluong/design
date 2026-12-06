@@ -1,5 +1,5 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { query } from "@/lib/db";
 import { isAdminEmail } from "@/lib/auth";
 import type { Profile, UserRole } from "@/types/database";
@@ -11,62 +11,126 @@ function sanitizeNextPath(rawNext: string | null): string {
   return rawNext;
 }
 
-export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
-  const code = searchParams.get("code");
-  const next = sanitizeNextPath(searchParams.get("next"));
+function resolveRedirectOrigin(request: NextRequest): string {
+  const { origin } = request.nextUrl;
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const isLocalHost =
+    !forwardedHost ||
+    forwardedHost.startsWith("localhost") ||
+    forwardedHost.startsWith("127.0.0.1");
 
-  if (!code) {
-    return NextResponse.redirect(`${origin}/?auth_error=missing_code`);
+  if (process.env.NODE_ENV !== "development" && !isLocalHost) {
+    const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+    return `${forwardedProto}://${forwardedHost}`;
   }
 
-  const supabase = await createSupabaseServerClient();
+  return origin;
+}
+
+function extractAvatarUrl(
+  metadata: Record<string, unknown> | undefined,
+  identityData: Record<string, unknown> | undefined
+): string | null {
+  const candidates = [
+    metadata?.avatar_url,
+    metadata?.picture,
+    identityData?.avatar_url,
+    identityData?.picture,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+function extractFullName(
+  metadata: Record<string, unknown> | undefined,
+  identityData: Record<string, unknown> | undefined
+): string | null {
+  const candidates = [
+    metadata?.full_name,
+    metadata?.name,
+    identityData?.full_name,
+    identityData?.name,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  const code = searchParams.get("code");
+  const next = sanitizeNextPath(searchParams.get("next"));
+  const redirectOrigin = resolveRedirectOrigin(request);
+
+  if (!code) {
+    return NextResponse.redirect(`${redirectOrigin}/?auth_error=missing_code`);
+  }
+
+  // Create the redirect response upfront so Supabase writes auth cookies directly onto it
+  const response = NextResponse.redirect(`${redirectOrigin}${next}`);
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
+        },
+      },
+    }
+  );
+
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.user) {
     console.error("[auth/callback] exchangeCodeForSession failed:", error);
-    return NextResponse.redirect(`${origin}/?auth_error=oauth_failed`);
+    return NextResponse.redirect(`${redirectOrigin}/?auth_error=oauth_failed`);
   }
 
   const user = data.user;
   const email = user.email ?? "";
   const metadata = user.user_metadata as Record<string, unknown> | undefined;
+  const identityData = user.identities?.[0]?.identity_data as
+    | Record<string, unknown>
+    | undefined;
 
-  const fullName =
-    (typeof metadata?.full_name === "string" && metadata.full_name) ||
-    (typeof metadata?.name === "string" && metadata.name) ||
-    null;
-
-  const avatarUrl =
-    (typeof metadata?.avatar_url === "string" && metadata.avatar_url) ||
-    (typeof metadata?.picture === "string" && metadata.picture) ||
-    null;
-
+  const fullName = extractFullName(metadata, identityData);
+  const avatarUrl = extractAvatarUrl(metadata, identityData);
   const role: UserRole = isAdminEmail(email) ? "ADMIN" : "VOTER";
 
+  // Non-blocking / bounded DB profile sync so login redirect never stalls
   try {
-    await query<Profile>(
-      `
-        INSERT INTO profiles (id, email, full_name, avatar_url, role)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (id) DO UPDATE SET
-          email = EXCLUDED.email,
-          full_name = EXCLUDED.full_name,
-          avatar_url = EXCLUDED.avatar_url,
-          role = EXCLUDED.role
-      `,
-      [user.id, email, fullName, avatarUrl, role]
-    );
+    await Promise.race([
+      query<Profile>(
+        `
+          INSERT INTO profiles (id, email, full_name, avatar_url, role)
+          VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT (id) DO UPDATE SET
+            email = EXCLUDED.email,
+            full_name = EXCLUDED.full_name,
+            avatar_url = EXCLUDED.avatar_url,
+            role = EXCLUDED.role
+        `,
+        [user.id, email, fullName, avatarUrl, role]
+      ),
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
   } catch (dbError) {
     console.error("[auth/callback] Failed to upsert profile:", dbError);
   }
 
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const isLocalEnv = process.env.NODE_ENV === "development";
-
-  if (!isLocalEnv && forwardedHost) {
-    return NextResponse.redirect(`https://${forwardedHost}${next}`);
-  }
-
-  return NextResponse.redirect(`${origin}${next}`);
+  return response;
 }

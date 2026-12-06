@@ -1,0 +1,358 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export type DateGroupKey = "Hôm nay" | "Hôm qua" | "Tuần trước";
+
+export type ArtworkAspect =
+  | "square"
+  | "portrait"
+  | "tall"
+  | "landscape"
+  | "wide"
+  | "compact";
+
+export interface GalleryArtwork {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  studentName: string;
+  studentClass: string;
+  category: string;
+  album: string;
+  location: string;
+  imageUrl: string;
+  year: string;
+  dateGroup: DateGroupKey;
+  dateLabel: string;
+  votesCount: number;
+  viewsCount: number;
+  featuredLabel?: string;
+  glowColor: string;
+  aspect: ArtworkAspect;
+}
+
+export const CURATED_ARTWORKS: GalleryArtwork[] = [
+  // Column 1 pair: Square (1:1) -> Tall portrait (3:4)
+  {
+    id: "art-1",
+    title: "HI-FI Chromatic Resonance",
+    slug: "hi-fi-chromatic-resonance",
+    description:
+      "Áp phích triển lãm âm thanh ứng dụng chuyển sắc nhiệt quang giữa cam san hô và xanh dương sâu, kết hợp kiểu chữ hình học đậm.",
+    studentName: "Nguyễn Minh Khôi",
+    studentClass: "ĐH22-A1",
+    category: "Poster & Typography",
+    album: "Chuyển sắc & Ánh sáng",
+    location: "Sảnh trưng bày A",
+    imageUrl: "/images/login-posters/poster-3.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 194,
+    viewsCount: 1420,
+    featuredLabel: "Hôm nay",
+    glowColor: "rgba(251, 146, 60, 0.42)",
+    aspect: "square",
+  },
+  {
+    id: "art-6",
+    title: "Chân dung Ánh sáng Lạnh",
+    slug: "chan-dung-anh-sang-lanh",
+    description:
+      "Chuỗi ảnh chân dung biên tập khai thác ánh sáng biên màu ngọc lam và sắc độ tối giản trong không gian studio.",
+    studentName: "Đặng Quốc Bảo",
+    studentClass: "ĐH22-B1",
+    category: "Nhiếp ảnh Nghệ thuật",
+    album: "Chuyển sắc & Ánh sáng",
+    location: "Phòng triển lãm B2",
+    imageUrl: "/images/login-posters/poster-1.webp",
+    year: "2026",
+    dateGroup: "Hôm qua",
+    dateLabel: "11 Thg 4, 2026",
+    votesCount: 165,
+    viewsCount: 1290,
+    featuredLabel: "11 Thg 4, 2026",
+    glowColor: "rgba(56, 189, 248, 0.36)",
+    aspect: "tall",
+  },
+  // Column 2 pair: Editorial portrait (4:5) -> Portrait (4:5)
+  {
+    id: "art-2",
+    title: "Form & Drape — Điêu khắc Vải",
+    slug: "form-and-drape",
+    description:
+      "Thiết kế áp phích triển lãm thời trang cấu trúc với tương phản xanh cobalt nổi bật trên nền trắng tinh giản.",
+    studentName: "Trần Thảo Vy",
+    studentClass: "ĐH22-B2",
+    category: "Thiết kế Biên tập",
+    album: "Thời trang & Không gian",
+    location: "Phòng triển lãm B2",
+    imageUrl: "/images/login-posters/poster-8.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 205,
+    viewsCount: 1890,
+    glowColor: "rgba(37, 99, 235, 0.36)",
+    aspect: "portrait",
+  },
+  {
+    id: "art-9",
+    title: "Nghiên cứu Ánh sáng Bê tông",
+    slug: "nghien-cuu-anh-sang-be-tong",
+    description:
+      "Ghi nhận giao thoa giữa ánh sáng tự nhiên xuyên giếng trời và đường hắt đèn ấm trong không gian kiến trúc tối giản.",
+    studentName: "Ngô Khánh Linh",
+    studentClass: "ĐH23-A2",
+    category: "Nhiếp ảnh Nghệ thuật",
+    album: "Thời trang & Không gian",
+    location: "Khu trưng bày ngoài trời",
+    imageUrl: "/images/login-posters/poster-10.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 188,
+    viewsCount: 1580,
+    featuredLabel: "08 Thg 4, 2026",
+    glowColor: "rgba(168, 85, 247, 0.36)",
+    aspect: "portrait",
+  },
+  // Column 3 pair: Tall poster (3:4) -> Wide landscape (3:2)
+  {
+    id: "art-4",
+    title: "Form & Noise — In Risograph",
+    slug: "form-and-noise-riso",
+    description:
+      "Tác phẩm đồ họa in lưới Risograph hai màu đỏ thẫm và đen than, mô phỏng nhịp điệu thị giác của tiếng ồn đô thị.",
+    studentName: "Phạm Gia Hân",
+    studentClass: "ĐH22-A2",
+    category: "In ấn & Nghệ thuật",
+    album: "Nghệ thuật In ấn",
+    location: "Studio Đồ họa C1",
+    imageUrl: "/images/login-posters/poster-4.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 238,
+    viewsCount: 2040,
+    glowColor: "rgba(225, 29, 72, 0.36)",
+    aspect: "tall",
+  },
+  {
+    id: "art-7",
+    title: "Monolith Coupe — Kiểu dáng Công nghiệp",
+    slug: "monolith-coupe",
+    description:
+      "Nhiếp ảnh tạo dáng công nghiệp đặt mẫu xe cổ điển trước mảng bê tông trần Brutalist để nhấn mạnh đường nét ngang.",
+    studentName: "Bùi Tuấn Kiệt",
+    studentClass: "ĐH21-A1",
+    category: "Nhiếp ảnh Nghệ thuật",
+    album: "Thời trang & Không gian",
+    location: "Khu trưng bày ngoài trời",
+    imageUrl: "/images/login-posters/poster-5.webp",
+    year: "2026",
+    dateGroup: "Hôm qua",
+    dateLabel: "09 Thg 4, 2026",
+    votesCount: 178,
+    viewsCount: 1510,
+    featuredLabel: "09 Thg 4, 2026",
+    glowColor: "rgba(45, 212, 191, 0.36)",
+    aspect: "wide",
+  },
+  // Column 4 pair: Landscape (4:3) -> Tall editorial book (3:4)
+  {
+    id: "art-10",
+    title: "Italic Serif Specimen — K",
+    slug: "italic-serif-specimen-k",
+    description:
+      "Tờ mẫu giới thiệu bộ chữ có chân nghiêng thiết kế riêng cho tạp chí nghệ thuật đương đại với độ tương phản nét mảnh cao.",
+    studentName: "Trịnh Phương Anh",
+    studentClass: "ĐH22-B2",
+    category: "Poster & Typography",
+    album: "Typography Thực nghiệm",
+    location: "Phòng triển lãm B2",
+    imageUrl: "/images/login-posters/poster-6.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 141,
+    viewsCount: 1090,
+    glowColor: "rgba(113, 113, 122, 0.28)",
+    aspect: "landscape",
+  },
+  {
+    id: "art-8",
+    title: "Form 04 — Catalog Triển lãm",
+    slug: "form-04-catalog",
+    description:
+      "Thiết kế ấn phẩm bìa vải lanh ép nhũ trắng cho tuyển tập đồ án tốt nghiệp khóa 04 ngành Thiết kế Đồ họa.",
+    studentName: "Hoàng Ngọc Diệp",
+    studentClass: "ĐH22-A1",
+    category: "Thiết kế Biên tập",
+    album: "Nghệ thuật In ấn",
+    location: "Sảnh trưng bày A",
+    imageUrl: "/images/login-posters/poster-9.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 216,
+    viewsCount: 1760,
+    glowColor: "rgba(120, 113, 108, 0.34)",
+    aspect: "tall",
+  },
+  // Column 5 pair: Compact (5:4) -> Tall kinetic poster (3:4)
+  {
+    id: "art-3",
+    title: "Swiss Grid Q — Tỉ lệ Vàng",
+    slug: "swiss-grid-q",
+    description:
+      "Nghiên cứu kiểu chữ phong cách Thụy Sĩ Quốc tế, khai thác hình khối chữ Q trên sắc vàng ochre cổ điển.",
+    studentName: "Lê Hoàng Nam",
+    studentClass: "ĐH23-A1",
+    category: "Poster & Typography",
+    album: "Typography Thực nghiệm",
+    location: "Sảnh trưng bày A",
+    imageUrl: "/images/login-posters/poster-2.webp",
+    year: "2026",
+    dateGroup: "Hôm qua",
+    dateLabel: "10 Thg 4, 2026",
+    votesCount: 149,
+    viewsCount: 1150,
+    featuredLabel: "10 Thg 4, 2026",
+    glowColor: "rgba(234, 179, 8, 0.40)",
+    aspect: "compact",
+  },
+  {
+    id: "art-5",
+    title: "Cobalt Kinetic Type",
+    slug: "cobalt-kinetic-type",
+    description:
+      "Thử nghiệm nén kéo con chữ theo trục đứng kết hợp hiệu ứng nhiễu hạt bán sắc trên khung viền xanh cobalt rực rỡ.",
+    studentName: "Võ Đức Anh",
+    studentClass: "ĐH23-B1",
+    category: "Poster & Typography",
+    album: "Typography Thực nghiệm",
+    location: "Studio Đồ họa C1",
+    imageUrl: "/images/login-posters/poster-7.webp",
+    year: "2026",
+    dateGroup: "Hôm nay",
+    dateLabel: "Hôm nay",
+    votesCount: 192,
+    viewsCount: 1630,
+    glowColor: "rgba(59, 130, 246, 0.40)",
+    aspect: "tall",
+  },
+];
+
+interface DbArtworkRow {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  student_name: string;
+  student_class: string | null;
+  image_url: string;
+  votes_count: number | null;
+  views_count: number | null;
+  created_at: string;
+  categories: { name: string } | { name: string }[] | null;
+}
+
+const DEFAULT_GLOWS = [
+  "rgba(234, 88, 12, 0.40)",
+  "rgba(37, 99, 235, 0.38)",
+  "rgba(202, 138, 4, 0.40)",
+  "rgba(225, 29, 72, 0.38)",
+  "rgba(15, 118, 110, 0.38)",
+];
+
+const DEFAULT_ASPECTS: ArtworkAspect[] = [
+  "square",
+  "tall",
+  "portrait",
+  "portrait",
+  "tall",
+  "wide",
+  "landscape",
+  "tall",
+  "compact",
+  "tall",
+];
+
+/**
+ * Tải danh sách tác phẩm từ Supabase (nếu có dữ liệu đã xuất bản),
+ * tự động fallback sang bộ sưu tập triển lãm mẫu khi DB chưa có dữ liệu.
+ */
+export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return CURATED_ARTWORKS;
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("artworks")
+      .select(
+        "id, title, slug, description, student_name, student_class, image_url, votes_count, views_count, created_at, categories(name)"
+      )
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(24);
+
+    if (error || !data || data.length === 0) {
+      return CURATED_ARTWORKS;
+    }
+
+    const rows = data as unknown as DbArtworkRow[];
+    const now = Date.now();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+
+    return rows.map((row, index) => {
+      const createdDate = new Date(row.created_at);
+      const diffMs = Math.max(0, now - createdDate.getTime());
+      const dateGroup: DateGroupKey =
+        diffMs < oneDayMs
+          ? "Hôm nay"
+          : diffMs < oneDayMs * 2
+            ? "Hôm qua"
+            : "Tuần trước";
+
+      const formattedDate =
+        dateGroup === "Hôm nay"
+          ? "Hôm nay"
+          : `${String(createdDate.getDate()).padStart(2, "0")} Thg ${createdDate.getMonth() + 1}, ${createdDate.getFullYear()}`;
+
+      const categoryName = Array.isArray(row.categories)
+        ? row.categories[0]?.name
+        : row.categories?.name;
+
+      return {
+        id: row.id,
+        title: row.title,
+        slug: row.slug,
+        description:
+          row.description ||
+          "Tác phẩm trưng bày tại Triển lãm Đồ họa Sinh viên.",
+        studentName: row.student_name,
+        studentClass: row.student_class || "Đồ họa",
+        category: categoryName || "Thiết kế Đồ họa",
+        album: categoryName || "Bộ sưu tập 2026",
+        location: index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2",
+        imageUrl: row.image_url,
+        year: String(createdDate.getFullYear()),
+        dateGroup,
+        dateLabel: formattedDate,
+        votesCount: row.votes_count ?? 0,
+        viewsCount: row.views_count ?? 0,
+        featuredLabel: index < 5 ? formattedDate : undefined,
+        glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
+        aspect: DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
+      };
+    });
+  } catch {
+    return CURATED_ARTWORKS;
+  }
+}

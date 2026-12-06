@@ -38,15 +38,22 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
   const role: UserRole = isAdminEmail(user.email) ? "ADMIN" : "VOTER";
   const metadata = user.user_metadata as Record<string, unknown> | undefined;
+  const identityData = user.identities?.[0]?.identity_data as
+    | Record<string, unknown>
+    | undefined;
 
   const fullName =
     (typeof metadata?.full_name === "string" && metadata.full_name) ||
     (typeof metadata?.name === "string" && metadata.name) ||
+    (typeof identityData?.full_name === "string" && identityData.full_name) ||
+    (typeof identityData?.name === "string" && identityData.name) ||
     null;
 
   const avatarUrl =
     (typeof metadata?.avatar_url === "string" && metadata.avatar_url) ||
     (typeof metadata?.picture === "string" && metadata.picture) ||
+    (typeof identityData?.avatar_url === "string" && identityData.avatar_url) ||
+    (typeof identityData?.picture === "string" && identityData.picture) ||
     null;
 
   return {

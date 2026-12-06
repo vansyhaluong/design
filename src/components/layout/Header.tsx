@@ -32,7 +32,7 @@ export function Header() {
           </span>
           <div className="flex flex-col leading-tight">
             <span className="text-sm font-bold tracking-tight sm:text-base">
-              Triển lãm Đồ họa
+              Đồ Họa TDC
             </span>
             <span className="hidden text-[11px] text-zinc-500 sm:inline dark:text-zinc-400">
               Student Exhibition Gallery
