@@ -1,4 +1,6 @@
 export type UserRole = "VOTER" | "ADMIN";
+export type ArtworkStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type ArtworkExhibitMode = "VIRTUAL" | "EXHIBITED";
 
 export interface Profile {
   id: string;
@@ -17,45 +19,31 @@ export interface AuthUser {
   role: UserRole;
 }
 
-export interface Category {
+export interface Course {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
-  created_at: string;
+  sort_order: number;
 }
 
-export interface Artwork {
+export interface AdminArtworkRecord {
   id: string;
-  title: string;
   slug: string;
-  description: string | null;
-  student_name: string;
-  student_class: string | null;
-  category_id: string | null;
-  image_url: string;
-  thumbnail_url: string | null;
-  ai_critique: string | null;
-  qr_code_url: string | null;
-  votes_count: number;
-  views_count: number;
-  is_published: boolean;
-  created_by: string | null;
+  title: string;
+  author_name: string;
+  student_id: string | null;
+  class_name: string | null;
+  course_id: string | null;
+  course_name: string | null;
+  concept_description: string | null;
+  cover_image_url: string;
+  cover_thumb_url: string;
+  cover_storage_path: string | null;
+  status: ArtworkStatus;
+  exhibit_mode: ArtworkExhibitMode;
+  exhibit_code: string | null;
+  exhibit_location_note: string | null;
+  vote_count: number;
   created_at: string;
   updated_at: string;
-}
-
-export interface Vote {
-  id: string;
-  artwork_id: string;
-  user_id: string;
-  created_at: string;
-}
-
-export interface Comment {
-  id: string;
-  artwork_id: string;
-  user_id: string;
-  content: string;
-  created_at: string;
 }

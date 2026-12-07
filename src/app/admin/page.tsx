@@ -1,105 +1,115 @@
 import { Suspense } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Mail, ShieldCheck, User } from "lucide-react";
+import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { AdminArtworkManager } from "@/components/admin/AdminArtworkManager";
+import type {
+  AdminArtworkRecord,
+  ArtworkExhibitMode,
+  ArtworkStatus,
+  Course,
+} from "@/types/database";
 
-async function AdminAccountInfo() {
+export const metadata: Metadata = {
+  title: "Quản trị Tác phẩm — Đồ Họa TDC",
+  description:
+    "Khu vực quản trị tác phẩm triển lãm Đồ Họa TDC: tải ảnh lên Supabase, chỉnh sửa và bật/tắt hiển thị.",
+};
+
+interface JoinedArtworkRow {
+  id: string;
+  slug: string;
+  title: string;
+  author_name: string;
+  student_id: string | null;
+  class_name: string | null;
+  course_id: string | null;
+  concept_description: string | null;
+  cover_image_url: string;
+  cover_thumb_url: string;
+  cover_storage_path: string | null;
+  status: ArtworkStatus;
+  exhibit_mode: ArtworkExhibitMode;
+  exhibit_code: string | null;
+  exhibit_location_note: string | null;
+  vote_count: number;
+  created_at: string;
+  updated_at: string;
+  courses: { name: string } | Array<{ name: string }> | null;
+}
+
+async function AdminArtworkStream() {
   const admin = await requireAdmin();
-  const displayName = admin.full_name || admin.email;
-  const fallbackInitial = displayName.charAt(0).toUpperCase();
+  const supabaseAdmin = createSupabaseAdminClient();
+
+  const [artworksRes, coursesRes] = await Promise.all([
+    supabaseAdmin
+      .from("artworks")
+      .select(
+        "id, slug, title, author_name, student_id, class_name, course_id, concept_description, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, vote_count, created_at, updated_at, courses(name)"
+      )
+      .order("created_at", { ascending: false }),
+    supabaseAdmin
+      .from("courses")
+      .select("id, name, slug, sort_order")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+  ]);
+
+  const initialArtworks: AdminArtworkRecord[] = (
+    (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
+  ).map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    author_name: row.author_name,
+    student_id: row.student_id,
+    class_name: row.class_name,
+    course_id: row.course_id,
+    course_name: Array.isArray(row.courses)
+      ? (row.courses[0]?.name ?? null)
+      : (row.courses?.name ?? null),
+    concept_description: row.concept_description,
+    cover_image_url: row.cover_image_url,
+    cover_thumb_url: row.cover_thumb_url,
+    cover_storage_path: row.cover_storage_path,
+    status: row.status,
+    exhibit_mode: row.exhibit_mode,
+    exhibit_code: row.exhibit_code,
+    exhibit_location_note: row.exhibit_location_note,
+    vote_count: row.vote_count ?? 0,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }));
+
+  const initialCourses: Course[] = (coursesRes.data ?? []) as Course[];
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-        {admin.avatar_url ? (
-          <Image
-            src={admin.avatar_url}
-            alt={displayName}
-            width={72}
-            height={72}
-            className="h-18 w-18 rounded-full border border-zinc-200 object-cover dark:border-zinc-700"
-          />
-        ) : (
-          <div className="flex h-18 w-18 items-center justify-center rounded-full bg-zinc-900 text-2xl font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
-            {fallbackInitial}
-          </div>
-        )}
-
-        <div className="flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              {displayName}
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {admin.role}
-            </span>
-          </div>
-
-          <p className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="h-4 w-4" />
-            Phân quyền Admin đang hoạt động chính xác
-          </p>
-        </div>
-      </div>
-
-      <dl className="mt-8 grid gap-4 border-t border-zinc-200 pt-6 sm:grid-cols-2 dark:border-zinc-800">
-        <div className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950">
-          <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            <Mail className="h-3.5 w-3.5" />
-            Email quản trị
-          </dt>
-          <dd className="mt-1.5 font-medium text-zinc-900 dark:text-zinc-100">
-            {admin.email}
-          </dd>
-        </div>
-
-        <div className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950">
-          <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            <User className="h-3.5 w-3.5" />
-            Supabase User ID
-          </dt>
-          <dd className="mt-1.5 truncate font-mono text-sm text-zinc-800 dark:text-zinc-200">
-            {admin.id}
-          </dd>
-        </div>
-      </dl>
-    </div>
+    <AdminArtworkManager
+      admin={admin}
+      initialArtworks={initialArtworks}
+      initialCourses={initialCourses}
+    />
   );
 }
 
 function AdminLoadingSkeleton() {
   return (
-    <div className="h-64 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
+    <div className="gallery-surface min-h-screen bg-white">
+      <div className="h-[68px] border-b border-[#F0F1F4]" />
+      <div className="mx-auto max-w-[1320px] space-y-6 px-5 pt-8 sm:px-8">
+        <div className="h-16 w-72 animate-pulse rounded-2xl bg-[#F5F6F8]" />
+        <div className="h-10 w-full max-w-md animate-pulse rounded-full bg-[#F5F6F8]" />
+        <div className="h-80 animate-pulse rounded-[18px] bg-[#FAFBFD] ring-1 ring-black/[0.04]" />
+      </div>
+    </div>
   );
 }
 
 export default function AdminPage() {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Khu vực quản trị
-          </p>
-          <h2 className="mt-1 text-xl font-bold text-zinc-900 dark:text-zinc-50">
-            Bảng điều khiển Admin
-          </h2>
-        </div>
-
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Trang chủ
-        </Link>
-      </div>
-
-      <Suspense fallback={<AdminLoadingSkeleton />}>
-        <AdminAccountInfo />
-      </Suspense>
-    </main>
+    <Suspense fallback={<AdminLoadingSkeleton />}>
+      <AdminArtworkStream />
+    </Suspense>
   );
 }

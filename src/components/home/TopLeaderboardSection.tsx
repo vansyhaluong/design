@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import { Heart } from "lucide-react";
+import { ArrowUpRight, Heart } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface TopLeaderboardSectionProps {
@@ -37,16 +38,25 @@ export function TopLeaderboardSection({
 
   return (
     <section aria-labelledby="leaderboard-heading" className="mt-14">
-      <div className="mb-5 flex items-baseline justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
         <h2
           id="leaderboard-heading"
           className="text-[18.5px] font-semibold tracking-[-0.005em] text-[#23272F]"
         >
           Top bình chọn
         </h2>
-        <span className="text-[12px] font-normal text-[#98A0AE]">
-          5 tác phẩm dẫn đầu · Cập nhật trực tiếp
-        </span>
+        <div className="flex items-center gap-4">
+          <span className="hidden text-[12px] font-normal text-[#98A0AE] sm:inline">
+            5 tác phẩm dẫn đầu · Cập nhật trực tiếp
+          </span>
+          <Link
+            href="/ranking"
+            className="inline-flex items-center gap-1 rounded-full bg-[#F5F6F8] px-3 py-1 text-[12px] font-semibold text-[#1F242D] transition-colors hover:bg-[#181B22] hover:text-white"
+          >
+            <span>Xem không gian 3D</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">

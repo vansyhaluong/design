@@ -175,3 +175,16 @@ export function SettingsSolidIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function RankingSolidIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5.5 2.75a.75.75 0 0 0-.75.75v.75H3.25a.75.75 0 0 0-.75.75v1.5A3.75 3.75 0 0 0 5.66 10.2a4.52 4.52 0 0 0 3.59 2.51v2.04H7a.75.75 0 0 0 0 1.5h6a.75.75 0 0 0 0-1.5h-2.25v-2.04a4.52 4.52 0 0 0 3.59-2.51A3.75 3.75 0 0 0 17.5 6.5V5a.75.75 0 0 0-.75-.75h-1.5V3.5a.75.75 0 0 0-.75-.75h-9ZM4.75 5.75v2.77A2.25 2.25 0 0 1 4 6.5v-.75h.75Zm10.5 0h.75v.75a2.25 2.25 0 0 1-.75 2.02V5.75Z" />
+    </svg>
+  );
+}

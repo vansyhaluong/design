@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
@@ -11,6 +12,7 @@ import {
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
 import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
+import { ExhibitionKineticRibbon } from "@/components/home/ExhibitionKineticRibbon";
 import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
 import {
   AlbumsSolidIcon,
@@ -21,6 +23,7 @@ import {
   MemoriesSolidIcon,
   PeopleSolidIcon,
   PhotosSolidIcon,
+  RankingSolidIcon,
   SearchSolidIcon,
   SettingsSolidIcon,
 } from "@/components/home/GalleryIcons";
@@ -101,6 +104,20 @@ export function ExhibitionGalleryHome({
   const [showHoverCaptions, setShowHoverCaptions] = useState(true);
   const [compactGrid, setCompactGrid] = useState(false);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("tdc-exhibition-liked-ids");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Record<string, boolean>;
+        if (parsed && typeof parsed === "object") {
+          setLikedIds(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [activeArtworkId, setActiveArtworkId] = useState<string | null>(null);
   const [canScrollThemesLeft, setCanScrollThemesLeft] = useState(false);
   const [canScrollThemesRight, setCanScrollThemesRight] = useState(true);
@@ -237,7 +254,18 @@ export function ExhibitionGalleryHome({
   }
 
   function handleToggleLike(id: string) {
-    setLikedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    setLikedIds((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        window.localStorage.setItem(
+          "tdc-exhibition-liked-ids",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   }
 
   const sectionHeading = useMemo(() => {
@@ -512,6 +540,25 @@ export function ExhibitionGalleryHome({
                     </li>
                   );
                 })}
+                <li className="relative pt-1">
+                  <Link
+                    href="/ranking"
+                    title={isSidebarCollapsed ? "Xếp hạng 3D" : undefined}
+                    className={`group flex w-full items-center gap-3 py-2.5 font-medium text-[#98A0AE] transition-colors duration-200 hover:text-[#1F242D] ${
+                      isSidebarCollapsed ? "justify-center px-4" : "pr-6 pl-10"
+                    }`}
+                  >
+                    <RankingSolidIcon className="h-[15px] w-[15px] shrink-0 text-[#EF4444]/85 transition-colors group-hover:text-[#EF4444]" />
+                    {!isSidebarCollapsed && (
+                      <span className="flex items-center gap-2 truncate text-[13.5px] leading-snug tracking-[-0.005em]">
+                        <span>Xếp hạng 3D</span>
+                        <span className="rounded-full bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#EF4444]">
+                          Mới
+                        </span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
               </ul>
             </div>
           </nav>
@@ -917,6 +964,11 @@ export function ExhibitionGalleryHome({
                 onSelectStudent={handleSelectStudentFromSpotlight}
                 onSelectArtwork={(id) => setActiveArtworkId(id)}
                 onViewAllStudents={handleViewAllStudents}
+              />
+
+              <ExhibitionKineticRibbon
+                artworks={artworks}
+                onSelectArtwork={(id) => setActiveArtworkId(id)}
               />
             </>
           )}

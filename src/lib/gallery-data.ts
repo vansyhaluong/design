@@ -1,4 +1,7 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
 
 export type DateGroupKey = "Hôm nay" | "Hôm qua" | "Tuần trước";
 
@@ -248,14 +251,15 @@ interface DbArtworkRow {
   id: string;
   title: string;
   slug: string;
-  description: string | null;
-  student_name: string;
-  student_class: string | null;
-  image_url: string;
-  votes_count: number | null;
-  views_count: number | null;
+  concept_description: string | null;
+  author_name: string;
+  class_name: string | null;
+  cover_image_url: string;
+  cover_thumb_url: string;
+  exhibit_location_note: string | null;
+  vote_count: number | null;
   created_at: string;
-  categories: { name: string } | { name: string }[] | null;
+  courses: { name: string } | { name: string }[] | null;
 }
 
 const DEFAULT_GLOWS = [
@@ -292,15 +296,17 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("artworks")
       .select(
-        "id, title, slug, description, student_name, student_class, image_url, votes_count, views_count, created_at, categories(name)"
+        "id, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, exhibit_location_note, vote_count, created_at, courses(name)"
       )
-      .eq("is_published", true)
+      .eq("status", "PUBLISHED")
       .order("created_at", { ascending: false })
-      .limit(24);
+      .limit(48);
 
     if (error || !data || data.length === 0) {
       return CURATED_ARTWORKS;
@@ -325,28 +331,30 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
           ? "Hôm nay"
           : `${String(createdDate.getDate()).padStart(2, "0")} Thg ${createdDate.getMonth() + 1}, ${createdDate.getFullYear()}`;
 
-      const categoryName = Array.isArray(row.categories)
-        ? row.categories[0]?.name
-        : row.categories?.name;
+      const courseName = Array.isArray(row.courses)
+        ? row.courses[0]?.name
+        : row.courses?.name;
 
       return {
         id: row.id,
         title: row.title,
         slug: row.slug,
         description:
-          row.description ||
+          row.concept_description ||
           "Tác phẩm trưng bày tại Triển lãm Đồ họa Sinh viên.",
-        studentName: row.student_name,
-        studentClass: row.student_class || "Đồ họa",
-        category: categoryName || "Thiết kế Đồ họa",
-        album: categoryName || "Bộ sưu tập 2026",
-        location: index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2",
-        imageUrl: row.image_url,
+        studentName: row.author_name,
+        studentClass: row.class_name || "Đồ họa",
+        category: courseName || "Thiết kế Đồ họa",
+        album: courseName || "Bộ sưu tập 2026",
+        location:
+          row.exhibit_location_note ||
+          (index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
+        imageUrl: row.cover_image_url,
         year: String(createdDate.getFullYear()),
         dateGroup,
         dateLabel: formattedDate,
-        votesCount: row.votes_count ?? 0,
-        viewsCount: row.views_count ?? 0,
+        votesCount: row.vote_count ?? 0,
+        viewsCount: 0,
         featuredLabel: index < 5 ? formattedDate : undefined,
         glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
         aspect: DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],

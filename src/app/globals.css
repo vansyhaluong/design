@@ -8,8 +8,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta);
+  --font-mono: var(--font-jetbrains-mono);
   --font-gallery: var(--font-plus-jakarta);
 }
 
@@ -23,7 +23,9 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @keyframes savee-float {
@@ -57,11 +59,15 @@ body {
 
 .gallery-surface,
 .gallery-surface button,
-.gallery-surface input {
+.gallery-surface a,
+.gallery-surface input,
+.gallery-surface textarea,
+.gallery-surface select {
   font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.gallery-surface .brand-display {
+.gallery-surface .brand-display,
+.gallery-surface a.brand-display {
   font-family: var(--font-brand-script), cursive;
 }
 
@@ -95,4 +101,51 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes ribbon-scroll-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ribbon-track-right {
+  display: flex;
+  width: max-content;
+  animation: ribbon-scroll-right 38s linear infinite;
+  will-change: transform;
+}
+
+.ribbon-art-wrap:hover .ribbon-track-right {
+  animation-play-state: paused;
+}
+
+.ribbon-art-wrap:hover .ribbon-art-card:not(:hover) {
+  opacity: 0.72;
+}
+
+.ribbon-fade-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 6%,
+    black 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 6%,
+    black 94%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-track-right {
+    animation: none;
+  }
 }

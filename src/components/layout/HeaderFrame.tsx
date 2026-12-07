@@ -6,7 +6,13 @@ import { usePathname } from "next/navigation";
 export function HeaderFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname === "/login" || pathname === "/") {
+  if (
+    pathname === "/login" ||
+    pathname === "/" ||
+    pathname === "/ranking" ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
+  ) {
     return null;
   }
 

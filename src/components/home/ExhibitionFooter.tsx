@@ -140,6 +140,14 @@ export function ExhibitionFooter({
               </button>
             </li>
             <li>
+              <Link
+                href="/ranking"
+                className="transition-colors hover:text-[#181B22]"
+              >
+                Xếp hạng 3D
+              </Link>
+            </li>
+            <li>
               <button
                 type="button"
                 onClick={() => onJumpToSection("leaderboard-heading")}
