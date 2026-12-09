@@ -30,7 +30,7 @@ export default function LoginPage() {
       <header className="fixed top-6 left-1/2 z-20 w-max max-w-[calc(100vw-24px)] -translate-x-1/2">
         <Link
           href="/"
-          className="brand-title inline-flex max-w-full items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-2 text-[13px] font-bold tracking-[-0.01em] text-zinc-50 ring-1 ring-white/10 backdrop-blur-md transition-opacity hover:opacity-85 sm:gap-2.5 sm:px-4 sm:text-[14.5px]"
+          className="brand-title inline-flex max-w-full items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-2 text-[17px] font-bold text-zinc-50 ring-1 ring-white/10 backdrop-blur-md transition-opacity hover:opacity-85 sm:gap-2.5 sm:px-4 sm:text-[19px]"
         >
           <Image
             src="/images/logo-fit-tdc.png"

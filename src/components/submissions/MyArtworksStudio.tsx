@@ -568,8 +568,8 @@ export function MyArtworksStudio({
                             <span>Xem & Tải QR</span>
                           </button>
                           <Link
-                            href={`/?artwork=${encodeURIComponent(art.slug)}`}
-                            title="Mở xem trên triển lãm"
+                            href={`/artwork/${encodeURIComponent(art.slug)}`}
+                            title="Mở trang chi tiết tác phẩm"
                             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e7e7e9] text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />

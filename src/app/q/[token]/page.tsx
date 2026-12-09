@@ -38,7 +38,7 @@ async function QrResolver({ params }: { params: Promise<{ token: string }> }) {
   }
 
   if (data.status === "PUBLISHED") {
-    redirect(`/?artwork=${encodeURIComponent(data.slug)}`);
+    redirect(`/artwork/${encodeURIComponent(data.slug)}`);
   }
 
   return (

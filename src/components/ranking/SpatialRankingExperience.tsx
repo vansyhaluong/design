@@ -544,7 +544,7 @@ export function SpatialRankingExperience({
 
           <Link
             href="/"
-            className={`brand-title hidden md:inline-flex items-center gap-2.5 text-[14px] font-bold leading-none tracking-[-0.01em] ${
+            className={`brand-title hidden md:inline-flex items-center gap-2.5 text-[18.5px] font-bold leading-none ${
               isDark ? "text-white" : "text-[#0d0c22]"
             }`}
           >

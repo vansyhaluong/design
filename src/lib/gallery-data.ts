@@ -418,6 +418,69 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
   }
 }
 
+export async function getPublicArtworkBySlug(slug: string): Promise<{
+  artwork: GalleryArtwork | null;
+  related: GalleryArtwork[];
+  rankedArtworks: GalleryArtwork[];
+  currentRank: number | null;
+  totalInRanking: number;
+}> {
+  const cleanSlug = decodeURIComponent(slug || "").trim();
+  if (!cleanSlug) {
+    return {
+      artwork: null,
+      related: [],
+      rankedArtworks: [],
+      currentRank: null,
+      totalInRanking: 0,
+    };
+  }
+
+  const allArtworks = await getHomeGalleryArtworks();
+  const matched =
+    allArtworks.find(
+      (item) => item.slug === cleanSlug || item.id === cleanSlug
+    ) ?? null;
+
+  if (!matched) {
+    return {
+      artwork: null,
+      related: [],
+      rankedArtworks: [],
+      currentRank: null,
+      totalInRanking: 0,
+    };
+  }
+
+  const sameEvent = allArtworks.filter(
+    (item) =>
+      item.id !== matched.id &&
+      matched.eventId &&
+      item.eventId === matched.eventId
+  );
+  const others = allArtworks.filter(
+    (item) =>
+      item.id !== matched.id &&
+      (!matched.eventId || item.eventId !== matched.eventId)
+  );
+  const related = [...sameEvent, ...others].slice(0, 4);
+
+  const rankingPool = matched.eventId
+    ? allArtworks.filter((item) => item.eventId === matched.eventId)
+    : allArtworks;
+  const sortedPool = [...rankingPool].sort((a, b) => b.votesCount - a.votesCount);
+  const rankIdx = sortedPool.findIndex((item) => item.id === matched.id);
+  const rankedArtworks = sortedPool.slice(0, 10);
+
+  return {
+    artwork: matched,
+    related,
+    rankedArtworks,
+    currentRank: rankIdx >= 0 ? rankIdx + 1 : null,
+    totalInRanking: sortedPool.length,
+  };
+}
+
 export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||

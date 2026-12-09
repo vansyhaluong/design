@@ -46,11 +46,11 @@ export function ExhibitionFooter({
                 height={48}
                 className="h-12 w-12 shrink-0 object-contain"
               />
-              <div className="brand-title min-w-0">
-                <p className="text-[18px] font-bold leading-snug tracking-[-0.015em] text-[#0d0c22] sm:text-[20px]">
+              <div className="min-w-0">
+                <p className="brand-title text-[24px] font-bold leading-[1.2] text-[#0d0c22] sm:text-[27px]">
                   Trường Cao Đẳng Công Nghệ Thủ Đức
                 </p>
-                <p className="mt-0.5 text-[13px] font-semibold text-[#524b63]">
+                <p className="brand-subtitle mt-0.5 text-[13px] font-medium text-[#524b63]">
                   Khoa Công nghệ Thông tin
                 </p>
               </div>

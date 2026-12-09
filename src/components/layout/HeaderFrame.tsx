@@ -14,6 +14,7 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
     pathname.startsWith("/admin/") ||
     pathname === "/my-artworks" ||
     pathname.startsWith("/my-artworks/") ||
+    pathname.startsWith("/artwork/") ||
     pathname.startsWith("/q/")
   ) {
     return null;

@@ -539,7 +539,7 @@ export function EventQrBatchModal({
             </div>
             <p className="mt-1 text-[12.5px] text-[#6e6d7a]">
               Mỗi mã QR tự động gắn với đường dẫn công khai để khách quét mở
-              thẳng popup tác phẩm trên web.
+              thẳng trang chi tiết tác phẩm trên web.
               {generatedCount > 0 && (
                 <span className="ml-2 inline-flex items-center gap-1 font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />

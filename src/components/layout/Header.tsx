@@ -34,11 +34,11 @@ export function Header() {
             height={36}
             className="h-9 w-9 shrink-0 object-contain"
           />
-          <div className="brand-title flex flex-col leading-tight">
-            <span className="text-sm font-bold tracking-[-0.01em] sm:text-[15px]">
+          <div className="flex flex-col leading-tight">
+            <span className="brand-title text-[17.5px] font-bold sm:text-[19.5px]">
               Trường Cao Đẳng Công Nghệ Thủ Đức
             </span>
-            <span className="hidden text-[11px] font-medium text-zinc-500 sm:inline dark:text-zinc-400">
+            <span className="brand-subtitle hidden text-[11px] font-medium text-zinc-500 sm:inline dark:text-zinc-400">
               Khoa Công nghệ Thông tin
             </span>
           </div>

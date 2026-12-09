@@ -484,11 +484,13 @@ export function ExhibitionGalleryHome({
                     priority
                     className="h-9 w-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none"
                   />
-                  <span className="brand-title min-w-0 leading-[1.28]">
-                    <span className="block text-[12.5px] font-bold tracking-[-0.01em] text-[#0d0c22]">
-                      Trường Cao Đẳng Công Nghệ Thủ Đức
+                  <span className="min-w-0 leading-[1.2]">
+                    <span className="brand-title block text-[15.5px] font-bold tracking-[0.005em] text-[#0d0c22]">
+                      Trường Cao Đẳng
+                      <br />
+                      Công Nghệ Thủ Đức
                     </span>
-                    <span className="mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a]">
+                    <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a]">
                       Khoa Công nghệ Thông tin
                     </span>
                   </span>
@@ -708,11 +710,11 @@ export function ExhibitionGalleryHome({
                   height={30}
                   className="h-[30px] w-[30px] shrink-0 object-contain"
                 />
-                <span className="brand-title min-w-0 leading-[1.2]">
-                  <span className="block truncate text-[12px] font-bold text-[#0d0c22]">
+                <span className="min-w-0 leading-[1.12]">
+                  <span className="brand-title block truncate text-[16px] font-bold text-[#0d0c22]">
                     TDC
                   </span>
-                  <span className="block truncate text-[10.5px] font-medium text-[#6e6d7a]">
+                  <span className="brand-subtitle block truncate text-[10.5px] font-medium text-[#6e6d7a]">
                     Khoa CNTT
                   </span>
                 </span>

@@ -118,7 +118,15 @@ body {
 .gallery-surface .brand-title,
 .gallery-surface a.brand-title,
 .gallery-surface button .brand-title {
+  font-family: var(--font-brand-calligraphy), cursive;
+}
+
+.brand-subtitle,
+.gallery-surface .brand-subtitle,
+.gallery-surface a .brand-subtitle,
+.gallery-surface button .brand-subtitle {
   font-family: var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-variation-settings: normal;
 }
 
 .gallery-surface .brand-display,

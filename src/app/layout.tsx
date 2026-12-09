@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
   Be_Vietnam_Pro,
+  Dancing_Script,
   JetBrains_Mono,
   Mona_Sans,
   Pacifico,
@@ -13,6 +14,13 @@ const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const brandCalligraphy = Dancing_Script({
+  variable: "--font-brand-calligraphy",
+  subsets: ["latin", "vietnamese"],
+  weight: ["600", "700"],
   display: "swap",
 });
 
@@ -51,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      className={`${monaSans.variable} ${beVietnamPro.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${beVietnamPro.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>
