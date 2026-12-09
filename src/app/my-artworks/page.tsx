@@ -16,9 +16,9 @@ import type {
 } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: "Tác phẩm của tôi — Đồ Họa TDC",
+  title: "Tác phẩm của tôi — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Nộp tác phẩm ảnh hoặc video YouTube theo sự kiện, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
+    "Nộp tác phẩm ảnh hoặc video YouTube theo sự kiện tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
 };
 
 async function MyArtworksStream() {

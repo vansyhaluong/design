@@ -24,7 +24,11 @@ export function LoginPageClient() {
       const supabase = createSupabaseBrowserClient();
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       if (nextPath && nextPath !== "/") {
-        callbackUrl.searchParams.set("next", nextPath);
+        document.cookie = `auth_next_path=${encodeURIComponent(
+          nextPath
+        )}; Path=/; Max-Age=600; SameSite=Lax`;
+      } else {
+        document.cookie = "auth_next_path=; Path=/; Max-Age=0; SameSite=Lax";
       }
 
       const { error } = await supabase.auth.signInWithOAuth({

@@ -66,7 +66,16 @@ function extractFullName(
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
-  const next = sanitizeNextPath(searchParams.get("next"));
+  const cookieNextRaw = request.cookies.get("auth_next_path")?.value ?? null;
+  let decodedCookieNext: string | null = null;
+  if (cookieNextRaw) {
+    try {
+      decodedCookieNext = decodeURIComponent(cookieNextRaw);
+    } catch {
+      decodedCookieNext = cookieNextRaw;
+    }
+  }
+  const next = sanitizeNextPath(searchParams.get("next") || decodedCookieNext);
   const redirectOrigin = resolveRedirectOrigin(request);
 
   if (!code) {
@@ -75,6 +84,7 @@ export async function GET(request: NextRequest) {
 
   // Create the redirect response upfront so Supabase writes auth cookies directly onto it
   const response = NextResponse.redirect(`${redirectOrigin}${next}`);
+  response.cookies.set("auth_next_path", "", { path: "/", maxAge: 0 });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

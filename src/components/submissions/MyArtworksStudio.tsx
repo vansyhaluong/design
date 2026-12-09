@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   AlertCircle,
   ArrowLeft,
@@ -350,9 +351,18 @@ export function MyArtworksStudio({
               <span>Triển lãm</span>
             </Link>
             <span className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
-            <span className="text-[15px] font-bold text-[#0d0c22]">
-              Tác phẩm của tôi
-            </span>
+            <div className="flex items-center gap-2">
+              <Image
+                src="/images/logo-fit-tdc.png"
+                alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+                width={28}
+                height={28}
+                className="hidden h-7 w-7 shrink-0 object-contain sm:block"
+              />
+              <span className="text-[15px] font-bold text-[#0d0c22]">
+                Tác phẩm của tôi
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -432,7 +442,7 @@ export function MyArtworksStudio({
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-[13.5px] text-[#6e6d7a]">
               Tải lên hình ảnh độ phân giải cao hoặc dán đường dẫn video YouTube
-              của bạn để tham gia triển lãm Đồ Họa TDC.
+              của bạn để tham gia triển lãm Trường Cao Đẳng Công Nghệ Thủ Đức.
             </p>
             <button
               type="button"

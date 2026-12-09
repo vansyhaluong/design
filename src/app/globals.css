@@ -71,7 +71,7 @@
 body {
   background: var(--ds-canvas);
   color: var(--ds-ink);
-  font-family: var(--font-mona-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-mona-sans), var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -111,7 +111,14 @@ body {
 .gallery-surface input,
 .gallery-surface textarea,
 .gallery-surface select {
-  font-family: var(--font-mona-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-mona-sans), var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.brand-title,
+.gallery-surface .brand-title,
+.gallery-surface a.brand-title,
+.gallery-surface button .brand-title {
+  font-family: var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .gallery-surface .brand-display,

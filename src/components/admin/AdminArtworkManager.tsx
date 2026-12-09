@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowLeft,
   Calendar,
@@ -40,6 +41,7 @@ import {
 } from "lucide-react";
 import { AdminEventsPanel } from "@/components/admin/AdminEventsPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
+import { EventQrBatchModal } from "@/components/admin/EventQrBatchModal";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 import type {
   AdminArtworkRecord,
@@ -173,6 +175,7 @@ export function AdminArtworkManager({
   // Quick Approve + Location Modal
   const [approvingTarget, setApprovingTarget] =
     useState<AdminArtworkRecord | null>(null);
+  const [qrBatchEvent, setQrBatchEvent] = useState<ExhibitionEvent | null>(null);
   const [approveLocation, setApproveLocation] = useState(DEFAULT_LOCATIONS[0]);
   const [approveCode, setApproveCode] = useState("");
   const [isApproving, setIsApproving] = useState(false);
@@ -660,7 +663,14 @@ export function AdminArtworkManager({
               <span>Triển lãm</span>
             </Link>
             <div className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <Image
+                src="/images/logo-fit-tdc.png"
+                alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+                width={28}
+                height={28}
+                className="hidden h-7 w-7 shrink-0 object-contain sm:block"
+              />
               <span className="text-[15px] font-bold text-[#0d0c22]">
                 {isAdmin ? "Quản trị Triển lãm" : "Khu vực Duyệt bài"}
               </span>
@@ -872,6 +882,25 @@ export function AdminArtworkManager({
                     </option>
                   ))}
                 </select>
+
+                {events.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetEvent =
+                        events.find((ev) => ev.id === eventFilter) ?? events[0];
+                      if (targetEvent) setQrBatchEvent(targetEvent);
+                    }}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-white px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
+                  >
+                    <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
+                    <span>
+                      {eventFilter !== "ALL" && eventFilter !== "NONE"
+                        ? "Tạo QR sự kiện này"
+                        : "Tạo QR theo sự kiện"}
+                    </span>
+                  </button>
+                )}
 
                 <div className="relative w-56">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#98959f]" />
@@ -1088,6 +1117,7 @@ export function AdminArtworkManager({
             events={events}
             artworks={artworks}
             onEventsChange={setEvents}
+            onOpenEventQr={setQrBatchEvent}
             onNotify={showToast}
           />
         )}
@@ -1659,8 +1689,26 @@ export function AdminArtworkManager({
         </div>
       )}
 
-      {/* QR Code Modal */}
+      {/* Single Artwork QR Code Modal */}
       <ArtworkQrModal artwork={qrTarget} onClose={() => setQrTarget(null)} />
+
+      {/* Bulk Event QR Batch Modal */}
+      <EventQrBatchModal
+        event={qrBatchEvent}
+        onClose={() => setQrBatchEvent(null)}
+        onTokensSynced={(synced) => {
+          const map = new Map(synced.map((item) => [item.id, item.qr_token]));
+          setArtworks((prev) =>
+            prev.map((art) => {
+              const nextToken = map.get(art.id);
+              return nextToken && art.qr_token !== nextToken
+                ? { ...art, qr_token: nextToken }
+                : art;
+            })
+          );
+        }}
+        onNotify={showToast}
+      />
 
       {/* Toast */}
       {toast && (

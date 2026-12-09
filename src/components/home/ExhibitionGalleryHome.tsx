@@ -437,15 +437,15 @@ export function ExhibitionGalleryHome({
           aria-label="Điều hướng triển lãm"
           className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0 ${
             isMobileSidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-          } ${isSidebarCollapsed ? "w-[80px]" : "w-[236px]"}`}
+          } ${isSidebarCollapsed ? "w-[80px]" : "w-[260px]"}`}
         >
-          {/* Top-Left Hamburger + Project Name Lockup */}
+          {/* Top-Left Hamburger + Official FIT TDC Logo & Title Lockup */}
           <div
-            className={`flex h-[72px] items-center justify-between pt-3 ${
-              isSidebarCollapsed ? "px-6" : "pr-5 pl-6"
+            className={`flex min-h-[76px] items-center justify-between pt-3 pb-1 ${
+              isSidebarCollapsed ? "px-6" : "pr-3.5 pl-4"
             }`}
           >
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -458,7 +458,7 @@ export function ExhibitionGalleryHome({
                 aria-label={
                   isSidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"
                 }
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#0d0c22] lg:flex"
               >
                 <HamburgerSoftIcon className="h-[17px] w-[17px]" />
               </button>
@@ -474,11 +474,22 @@ export function ExhibitionGalleryHome({
                     setSelectedYear("2026");
                     setIsMobileSidebarOpen(false);
                   }}
-                  className="group min-w-0 text-left focus:outline-none"
+                  className="group flex min-w-0 cursor-pointer items-center gap-2.5 text-left focus:outline-none"
                 >
-                  <span className="inline-flex origin-left -rotate-[2deg] items-baseline gap-1.5 py-0.5 leading-none transition-transform duration-200 group-hover:rotate-0">
-                    <span className="brand-display text-[21px] font-normal tracking-[0.01em] text-[#0d0c22]">
-                      Đồ Họa TDC
+                  <Image
+                    src="/images/logo-fit-tdc.png"
+                    alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+                    width={36}
+                    height={36}
+                    priority
+                    className="h-9 w-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none"
+                  />
+                  <span className="brand-title min-w-0 leading-[1.28]">
+                    <span className="block text-[12.5px] font-bold tracking-[-0.01em] text-[#0d0c22]">
+                      Trường Cao Đẳng Công Nghệ Thủ Đức
+                    </span>
+                    <span className="mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a]">
+                      Khoa Công nghệ Thông tin
                     </span>
                   </span>
                 </button>
@@ -667,21 +678,50 @@ export function ExhibitionGalleryHome({
 
         {/* Main Gallery Workspace */}
         <main className="min-w-0 flex-1 px-5 pt-4 pb-16 sm:px-9 lg:pr-14 lg:pl-7 lg:pt-5">
-          {/* Top Bar: Pill Search Bar (Left) + Bell & Profile (Top-Right) */}
-          <header className="flex items-center justify-between gap-4 py-1.5">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              {/* Mobile Sidebar Trigger */}
+          {/* Top Bar: Mobile 2-row (Brand/Profile + Full-Width Search), Desktop 1-row */}
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 py-1.5 sm:flex-nowrap sm:gap-4">
+            {/* Mobile & Tablet Hamburger + Mobile Compact Brand */}
+            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
                 aria-label="Mở menu điều hướng"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3f3f6] text-[#7b7194] transition-colors hover:text-[#0d0c22] lg:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3f3f6] text-[#7b7194] transition-colors hover:text-[#0d0c22]"
               >
                 <HamburgerSoftIcon className="h-[17px] w-[17px]" />
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveNav("photos");
+                  setSelectedThemeId(null);
+                  setSelectedChip(null);
+                  setSearchQuery("");
+                  setSelectedYear("2026");
+                }}
+                className="flex min-w-0 items-center gap-2 text-left sm:hidden"
+              >
+                <Image
+                  src="/images/logo-fit-tdc.png"
+                  alt="Logo Khoa Công nghệ Thông tin TDC"
+                  width={30}
+                  height={30}
+                  className="h-[30px] w-[30px] shrink-0 object-contain"
+                />
+                <span className="brand-title min-w-0 leading-[1.2]">
+                  <span className="block truncate text-[12px] font-bold text-[#0d0c22]">
+                    TDC
+                  </span>
+                  <span className="block truncate text-[10.5px] font-medium text-[#6e6d7a]">
+                    Khoa CNTT
+                  </span>
+                </span>
+              </button>
+            </div>
 
-              {/* Soft Pill Search Input — Dribbble Mist Well + Pink Accent */}
-              <div className="relative w-full max-w-[560px]">
+            {/* Soft Pill Search Input — Full-width row 2 on mobile, inline on sm+ */}
+            <div className="order-3 w-full sm:order-2 sm:min-w-0 sm:flex-1">
+              <div className="relative w-full sm:max-w-[560px]">
                 <input
                   type="search"
                   value={searchQuery}
@@ -710,8 +750,8 @@ export function ExhibitionGalleryHome({
               </div>
             </div>
 
-            {/* Top-Right Notification Bell & Profile Section */}
-            {profileSlot}
+            {/* Single Mounted ProfileSlot (Bell + Profile/Login) */}
+            <div className="order-2 shrink-0 sm:order-3">{profileSlot}</div>
           </header>
 
           {/* Section 1: Chủ đề (Themes) — Smooth horizontal scroll-snap rail (3 visible on desktop) */}
@@ -842,11 +882,11 @@ export function ExhibitionGalleryHome({
             aria-labelledby="photos-heading"
             className={showThemesRow ? "mt-9" : "mt-7"}
           >
-            <div className="mb-3.5 flex items-center justify-between gap-4">
+            <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="flex items-center gap-2.5">
                 <h2
                   id="photos-heading"
-                  className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
+                  className="whitespace-nowrap text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
                   {sectionHeading}
                 </h2>
@@ -884,7 +924,7 @@ export function ExhibitionGalleryHome({
                     </button>
 
                     {isEventOpen && (
-                      <div className="absolute right-0 z-40 mt-2 w-60 origin-top-right rounded-xl bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
+                      <div className="absolute left-0 z-40 mt-2 w-60 origin-top-left rounded-xl bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0 sm:left-auto sm:origin-top-right">
                         <button
                           type="button"
                           onClick={() => {

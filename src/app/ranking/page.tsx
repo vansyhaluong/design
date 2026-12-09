@@ -12,9 +12,9 @@ import {
 } from "@/components/home/HomeProfileServer";
 
 export const metadata: Metadata = {
-  title: "Tháp Xếp hạng 3D — Đồ Họa TDC",
+  title: "Bảng Xếp hạng 3D — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Tháp Xoắn ốc 3D tương tác tôn vinh các tác phẩm đồ họa sinh viên dẫn đầu bình chọn tại Triển lãm Đồ họa TDC.",
+    "Không gian 3D tương tác tôn vinh các tác phẩm đồ họa sinh viên dẫn đầu bình chọn tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
 };
 
 async function RankingStream() {
@@ -29,7 +29,7 @@ async function RankingStream() {
       events={events}
       profileSlot={
         <Suspense fallback={<TopRightProfileSkeleton />}>
-          <HomeProfileServer />
+          <HomeProfileServer hideSubmitButton />
         </Suspense>
       }
     />

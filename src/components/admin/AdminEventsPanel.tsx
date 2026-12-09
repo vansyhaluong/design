@@ -7,6 +7,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  QrCode,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ interface AdminEventsPanelProps {
   events: ExhibitionEvent[];
   artworks: AdminArtworkRecord[];
   onEventsChange: (next: ExhibitionEvent[]) => void;
+  onOpenEventQr: (ev: ExhibitionEvent) => void;
   onNotify: (msg: string, tone?: "ok" | "error") => void;
 }
 
@@ -59,6 +61,7 @@ export function AdminEventsPanel({
   events,
   artworks,
   onEventsChange,
+  onOpenEventQr,
   onNotify,
 }: AdminEventsPanelProps) {
   const clientNowMs = useClientNow();
@@ -301,21 +304,32 @@ export function AdminEventsPanel({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center gap-4 border-t border-[#f3f3f6] pt-3 text-[12px] text-[#6e6d7a] tabular-nums">
-                  <span>
-                    <strong className="text-[#0d0c22]">{publishedCount}</strong>{" "}
-                    đã duyệt
-                  </span>
-                  <span>
-                    <strong className="text-[#ea4c89]">{pendingCount}</strong>{" "}
-                    chờ duyệt
-                  </span>
-                  <span>
-                    <strong className="text-[#0d0c22]">
-                      {evArtworks.length}
-                    </strong>{" "}
-                    tổng bài
-                  </span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#f3f3f6] pt-3">
+                  <div className="flex items-center gap-4 text-[12px] text-[#6e6d7a] tabular-nums">
+                    <span>
+                      <strong className="text-[#0d0c22]">{publishedCount}</strong>{" "}
+                      đã duyệt
+                    </span>
+                    <span>
+                      <strong className="text-[#ea4c89]">{pendingCount}</strong>{" "}
+                      chờ duyệt
+                    </span>
+                    <span>
+                      <strong className="text-[#0d0c22]">
+                        {evArtworks.length}
+                      </strong>{" "}
+                      tổng bài
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenEventQr(ev)}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
+                  >
+                    <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
+                    <span>Tạo mã QR ({evArtworks.length})</span>
+                  </button>
                 </div>
               </div>
             );

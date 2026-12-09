@@ -167,43 +167,43 @@ export function StudentSpotlightSection({
               </p>
 
               {/* Personal Info Grid */}
-              <dl className="my-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-[#ecebf0] py-5 sm:grid-cols-4">
-                <div>
+              <dl className="my-6 grid grid-cols-2 gap-x-4 gap-y-4 border-y border-[#ecebf0] py-5 sm:grid-cols-4 sm:gap-x-6">
+                <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
                     Chuyên ngành
                   </dt>
-                  <dd className="mt-1 text-[13px] font-semibold text-[#0d0c22]">
+                  <dd className="mt-1 truncate text-[13px] font-semibold text-[#0d0c22]">
                     {activeStudent.meta.major}
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
                     Sở trường
                   </dt>
-                  <dd className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
+                  <dd className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
                     <Sparkles className="h-3 w-3 shrink-0 text-[#ea4c89]" />
                     <span className="truncate">{activeStudent.meta.specialty}</span>
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
                     Quê quán
                   </dt>
-                  <dd className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
+                  <dd className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
                     <MapPin className="h-3 w-3 shrink-0 text-[#98959f]" />
                     <span className="truncate">{activeStudent.meta.hometown}</span>
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
                     Tổng bình chọn
                   </dt>
-                  <dd className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0d0c22] tabular-nums">
-                    <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
-                    <span>{activeStudent.totalVotes} lượt</span>
+                  <dd className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-[#0d0c22] tabular-nums">
+                    <Heart className="h-3 w-3 shrink-0 fill-[#ea4c89] text-[#ea4c89]" />
+                    <span className="truncate">{activeStudent.totalVotes} lượt</span>
                   </dd>
                 </div>
               </dl>

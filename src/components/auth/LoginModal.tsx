@@ -70,7 +70,11 @@ export function LoginModal({
       const supabase = createSupabaseBrowserClient();
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       if (nextPath && nextPath !== "/") {
-        callbackUrl.searchParams.set("next", nextPath);
+        document.cookie = `auth_next_path=${encodeURIComponent(
+          nextPath
+        )}; Path=/; Max-Age=600; SameSite=Lax`;
+      } else {
+        document.cookie = "auth_next_path=; Path=/; Max-Age=0; SameSite=Lax";
       }
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -232,7 +236,7 @@ export function LoginModal({
             onClick={onClose}
             className="text-zinc-100 underline-offset-2 hover:underline"
           >
-            Đồ Họa TDC
+            Trường Cao Đẳng Công Nghệ Thủ Đức
           </Link>
           .
         </p>

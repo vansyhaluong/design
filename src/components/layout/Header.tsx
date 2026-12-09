@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Palette } from "lucide-react";
+import Image from "next/image";
 import { getCurrentUser } from "@/lib/auth";
 import { AuthControls } from "@/components/layout/AuthControls";
 import { HeaderFrame } from "@/components/layout/HeaderFrame";
@@ -27,15 +27,19 @@ export function Header() {
           href="/"
           className="flex items-center gap-2.5 text-zinc-900 transition-opacity hover:opacity-80 dark:text-zinc-100"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
-            <Palette className="h-5 w-5" />
-          </span>
-          <div className="flex flex-col leading-tight">
-            <span className="text-sm font-bold tracking-tight sm:text-base">
-              Đồ Họa TDC
+          <Image
+            src="/images/logo-fit-tdc.png"
+            alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+            width={36}
+            height={36}
+            className="h-9 w-9 shrink-0 object-contain"
+          />
+          <div className="brand-title flex flex-col leading-tight">
+            <span className="text-sm font-bold tracking-[-0.01em] sm:text-[15px]">
+              Trường Cao Đẳng Công Nghệ Thủ Đức
             </span>
-            <span className="hidden text-[11px] text-zinc-500 sm:inline dark:text-zinc-400">
-              Student Exhibition Gallery
+            <span className="hidden text-[11px] font-medium text-zinc-500 sm:inline dark:text-zinc-400">
+              Khoa Công nghệ Thông tin
             </span>
           </div>
         </Link>

@@ -24,6 +24,17 @@ async function hasReviewerDbRole(userId: string): Promise<boolean> {
 }
 
 export async function proxy(request: NextRequest) {
+  // Safeguard: if Supabase OAuth falls back to Site URL (/?code=...),
+  // forward to /auth/callback so the PKCE code is still exchanged cleanly.
+  if (
+    request.nextUrl.pathname === "/" &&
+    request.nextUrl.searchParams.has("code")
+  ) {
+    const callbackUrl = request.nextUrl.clone();
+    callbackUrl.pathname = "/auth/callback";
+    return NextResponse.redirect(callbackUrl);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });

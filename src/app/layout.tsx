@@ -1,12 +1,20 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
+  Be_Vietnam_Pro,
   JetBrains_Mono,
   Mona_Sans,
   Pacifico,
 } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import "./globals.css";
+
+const beVietnamPro = Be_Vietnam_Pro({
+  variable: "--font-be-vietnam-pro",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 
 const monaSans = Mona_Sans({
   variable: "--font-mona-sans",
@@ -30,16 +38,20 @@ const brandScript = Pacifico({
 });
 
 export const metadata: Metadata = {
-  title: "Đồ Họa TDC — Triển lãm Đồ họa Sinh viên",
+  title: "Trường Cao Đẳng Công Nghệ Thủ Đức — Triển lãm Đồ họa Sinh viên",
   description:
-    "Không gian trưng bày và bình chọn các tác phẩm thiết kế đồ họa sinh viên Đồ Họa TDC.",
+    "Không gian trưng bày và bình chọn các tác phẩm thiết kế đồ họa sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
+  icons: {
+    icon: "/images/logo-fit-tdc.png",
+    apple: "/images/logo-fit-tdc.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      className={`${monaSans.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${beVietnamPro.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>

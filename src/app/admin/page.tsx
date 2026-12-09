@@ -18,9 +18,9 @@ import type {
 } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: "Quản trị & Duyệt tác phẩm — Đồ Họa TDC",
+  title: "Quản trị & Duyệt tác phẩm — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Khu vực quản trị triển lãm Đồ Họa TDC: duyệt bài sinh viên, gán vị trí trưng bày, quản lý sự kiện và phân quyền giáo viên.",
+    "Khu vực quản trị triển lãm Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức: duyệt bài sinh viên, gán vị trí trưng bày, quản lý sự kiện và phân quyền giáo viên.",
 };
 
 async function AdminArtworkStream() {

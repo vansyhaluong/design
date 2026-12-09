@@ -21,6 +21,7 @@ import type { AuthUser } from "@/types/database";
 
 interface TopRightProfileProps {
   user: AuthUser | null;
+  hideSubmitButton?: boolean;
 }
 
 const NOTIFICATIONS = [
@@ -38,7 +39,7 @@ const NOTIFICATIONS = [
   },
   {
     id: "notif-3",
-    title: "Lịch chấm giải Đồ Họa TDC: 15 Thg 4",
+    title: "Lịch chấm giải Khoa CNTT — TDC: 15 Thg 4",
     time: "Hôm qua",
     unread: false,
   },
@@ -101,7 +102,10 @@ function mapSupabaseUserToAuthUser(
   };
 }
 
-export function TopRightProfile({ user }: TopRightProfileProps) {
+export function TopRightProfile({
+  user,
+  hideSubmitButton = false,
+}: TopRightProfileProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(user);
@@ -266,7 +270,7 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
   return (
     <>
       <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-        {currentUser && (
+        {currentUser && !hideSubmitButton && !pathname.startsWith("/ranking") && (
           <Link
             href="/my-artworks"
             className="hidden h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0] md:inline-flex"
@@ -292,13 +296,13 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
           </button>
 
           {isNotifOpen && (
-            <div className="absolute right-0 z-50 mt-2.5 w-80 origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
+            <div className="absolute -right-14 z-50 mt-2.5 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0">
               <div className="flex items-center justify-between px-2 pb-2.5">
                 <span className="text-[13px] font-semibold text-[#0d0c22]">
                   Thông báo
                 </span>
                 <span className="text-[11px] font-normal text-[#98959f]">
-                  Đồ Họa TDC · 2026
+                  Khoa CNTT — TDC
                 </span>
               </div>
               <div className="space-y-1">

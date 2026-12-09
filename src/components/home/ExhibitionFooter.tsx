@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUp, Clock, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { EXHIBITION_THEMES } from "@/lib/gallery-bento";
 
@@ -37,37 +38,53 @@ export function ExhibitionFooter({
       <div className="rounded-[16px] bg-[#faf9fb] p-6 ring-1 ring-black/[0.045] sm:p-8">
         <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
           <div className="max-w-xl">
-            <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-              <span className="brand-display inline-block -rotate-[1.5deg] text-[25px] font-normal leading-none tracking-[0.01em] text-[#0d0c22]">
-                Đồ Họa TDC
-              </span>
-              <span className="text-[13px] font-semibold text-[#524b63]">
-                Trường Cao đẳng Công nghệ Thủ Đức
-              </span>
+            <div className="flex items-center gap-3.5">
+              <Image
+                src="/images/logo-fit-tdc.png"
+                alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+                width={48}
+                height={48}
+                className="h-12 w-12 shrink-0 object-contain"
+              />
+              <div className="brand-title min-w-0">
+                <p className="text-[18px] font-bold leading-snug tracking-[-0.015em] text-[#0d0c22] sm:text-[20px]">
+                  Trường Cao Đẳng Công Nghệ Thủ Đức
+                </p>
+                <p className="mt-0.5 text-[13px] font-semibold text-[#524b63]">
+                  Khoa Công nghệ Thông tin
+                </p>
+              </div>
             </div>
 
-            <p className="mt-3 text-[14px] leading-[1.65] text-[#524b63]">
+            <p className="mt-3.5 text-[14px] leading-[1.65] text-[#524b63]">
               Không gian trưng bày và bình chọn trực tuyến các đồ án thiết kế đồ
-              họa của sinh viên Trường Cao đẳng Công nghệ Thủ Đức (Thu Duc
-              College of Technology), nơi giới thiệu sản phẩm sáng tạo về nhận
-              diện, in ấn, nhiếp ảnh và truyền thông thị giác.
+              họa của sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công
+              Nghệ Thủ Đức (Thu Duc College of Technology), nơi giới thiệu sản
+              phẩm sáng tạo về nhận diện, in ấn, nhiếp ảnh và truyền thông thị
+              giác.
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-4 text-[13px] text-[#6e6d7a]">
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[#6e6d7a]">
               <span>
                 <strong className="font-semibold text-[#0d0c22] tabular-nums">
                   {artworksCount}
                 </strong>{" "}
                 tác phẩm trưng bày
               </span>
-              <span aria-hidden="true" className="h-3.5 w-px bg-[#e7e7e9]" />
+              <span
+                aria-hidden="true"
+                className="hidden h-3.5 w-px bg-[#e7e7e9] sm:inline-block"
+              />
               <span>
                 <strong className="font-semibold text-[#0d0c22] tabular-nums">
                   {totalVotes.toLocaleString("vi-VN")}
                 </strong>{" "}
                 lượt bình chọn
               </span>
-              <span aria-hidden="true" className="h-3.5 w-px bg-[#e7e7e9]" />
+              <span
+                aria-hidden="true"
+                className="hidden h-3.5 w-px bg-[#e7e7e9] sm:inline-block"
+              />
               <span>
                 <strong className="font-semibold text-[#0d0c22] tabular-nums">
                   {EXHIBITION_THEMES.length}
@@ -276,7 +293,7 @@ export function ExhibitionFooter({
 
       {/* Layer 3: Official College Copyright Bar */}
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7e7e9] px-1 pt-5 text-[13px] text-[#6e6d7a]">
-        <p>© 2026 Trường Cao đẳng Công nghệ Thủ Đức (TDC)</p>
+        <p>© 2026 Trường Cao Đẳng Công Nghệ Thủ Đức — Khoa Công nghệ Thông tin</p>
         <p>53 Võ Văn Ngân, P. Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh</p>
       </div>
     </footer>

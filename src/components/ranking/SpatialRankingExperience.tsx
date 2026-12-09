@@ -77,6 +77,8 @@ export function SpatialRankingExperience({
 }: SpatialRankingExperienceProps) {
   const [theme, setTheme] = useState<StageTheme>("dark");
   const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
+  const [isEventMenuOpen, setIsEventMenuOpen] = useState(false);
+  const eventMenuRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0); // 0 = #01 (apex), N-1 = #10 (base)
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [isAutoTouring, setIsAutoTouring] = useState(false);
@@ -103,6 +105,21 @@ export function SpatialRankingExperience({
     return () => mq.removeEventListener("change", onMqChange);
   }, []);
 
+  // Close event filter menu on outside click
+  useEffect(() => {
+    if (!isEventMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        eventMenuRef.current &&
+        !eventMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsEventMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [isEventMenuOpen]);
+
   const toggleLike = useCallback(
     (id: string) => {
       void toggleVote(id);
@@ -121,7 +138,7 @@ export function SpatialRankingExperience({
     return !artworks.some((a) => a.eventId === selectedEventId);
   }, [artworks, selectedEventId]);
 
-  // Descending ranked list (#01 at index 0 -> #N at base)
+  // Descending Top 10 ranked list (#01 at index 0 -> #10 at base)
   const rankedList = useMemo<RankedEntry[]>(() => {
     return [...eventFilteredArtworks]
       .map((artwork) => {
@@ -135,6 +152,7 @@ export function SpatialRankingExperience({
         };
       })
       .sort((a, b) => b.votes - a.votes)
+      .slice(0, 10)
       .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
   }, [eventFilteredArtworks, likedIds, getDisplayVotes]);
 
@@ -526,57 +544,127 @@ export function SpatialRankingExperience({
 
           <Link
             href="/"
-            className={`brand-display hidden md:inline-block text-[21px] font-normal leading-none tracking-[0.01em] ${
+            className={`brand-title hidden md:inline-flex items-center gap-2.5 text-[14px] font-bold leading-none tracking-[-0.01em] ${
               isDark ? "text-white" : "text-[#0d0c22]"
             }`}
           >
-            Đồ Họa TDC
+            <Image
+              src="/images/logo-fit-tdc.png"
+              alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
+              width={28}
+              height={28}
+              className="h-7 w-7 shrink-0 object-contain"
+            />
+            <span>Trường Cao Đẳng Công Nghệ Thủ Đức</span>
           </Link>
         </div>
 
         {/* Center: Clean Exhibition Ranking Status Pill + Event Filter */}
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <div
-            className={`flex items-center gap-2.5 rounded-full px-4 py-1.5 text-[12px] font-medium transition-colors ${
+            className={`hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors sm:flex ${
               isDark
                 ? "bg-white/[0.07] text-white/90 ring-1 ring-white/[0.1]"
                 : "bg-black/[0.05] text-[#0d0c22] ring-1 ring-black/[0.06]"
             }`}
           >
             <span className="inline-flex items-center gap-1.5 font-semibold">
-              <Trophy className="h-3.5 w-3.5 text-[#ea4c89]" />
+              <Trophy className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
               <span>Bảng Xếp hạng</span>
             </span>
           </div>
 
           {events.length > 0 && (
-            <div className="relative inline-flex items-center">
-              <Calendar className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#ea4c89]" />
-              <select
+            <div ref={eventMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-expanded={isEventMenuOpen}
                 aria-label="Lọc bảng xếp hạng theo sự kiện"
-                value={selectedEventId}
-                onChange={(e) => {
-                  setSelectedEventId(e.target.value);
-                  setActiveIndex(0);
-                  setFocusedIndex(null);
-                  animRef.current.targetProgress = 0;
-                  animRef.current.targetOrbitYaw = 0;
-                }}
-                className={`h-8 max-w-[190px] cursor-pointer appearance-none rounded-full pr-6 pl-8 text-[12px] font-medium outline-none transition-colors ${
+                onClick={() => setIsEventMenuOpen((prev) => !prev)}
+                className={`inline-flex h-9 max-w-[175px] cursor-pointer items-center gap-2 rounded-full px-3 text-[12px] font-medium transition-colors sm:h-8 sm:max-w-[200px] ${
                   isDark
                     ? "bg-white/[0.08] text-white ring-1 ring-white/[0.12] hover:bg-white/[0.14]"
                     : "bg-black/[0.05] text-[#0d0c22] ring-1 ring-black/[0.06] hover:bg-black/[0.09]"
                 }`}
               >
-                <option value="ALL" className="text-[#0d0c22]">
-                  Tất cả sự kiện
-                </option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id} className="text-[#0d0c22]">
-                    {ev.name}
-                  </option>
-                ))}
-              </select>
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
+                <span className="truncate">
+                  {selectedEventId === "ALL"
+                    ? "Tất cả sự kiện"
+                    : (events.find((ev) => ev.id === selectedEventId)?.name ??
+                      "Tất cả sự kiện")}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                    isEventMenuOpen ? "rotate-180" : ""
+                  } ${isDark ? "text-white/65" : "text-[#6e6d7a]"}`}
+                />
+              </button>
+
+              {isEventMenuOpen && (
+                <div
+                  className={`absolute left-1/2 z-50 mt-2 w-56 -translate-x-1/2 rounded-xl p-1.5 shadow-xl ring-1 backdrop-blur-xl ${
+                    isDark
+                      ? "bg-[#14122b]/95 text-white ring-white/12"
+                      : "bg-white text-[#0d0c22] ring-black/[0.08]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedEventId("ALL");
+                      setActiveIndex(0);
+                      setFocusedIndex(null);
+                      animRef.current.targetProgress = 0;
+                      animRef.current.targetOrbitYaw = 0;
+                      setIsEventMenuOpen(false);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
+                      selectedEventId === "ALL"
+                        ? isDark
+                          ? "bg-white/12 font-semibold text-white"
+                          : "bg-[#f3f3f6] font-semibold text-[#0d0c22]"
+                        : isDark
+                          ? "text-white/75 hover:bg-white/[0.07] hover:text-white"
+                          : "text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
+                    }`}
+                  >
+                    <span className="truncate">Tất cả sự kiện</span>
+                    {selectedEventId === "ALL" && (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
+                    )}
+                  </button>
+                  {events.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedEventId(ev.id);
+                        setActiveIndex(0);
+                        setFocusedIndex(null);
+                        animRef.current.targetProgress = 0;
+                        animRef.current.targetOrbitYaw = 0;
+                        setIsEventMenuOpen(false);
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
+                        selectedEventId === ev.id
+                          ? isDark
+                            ? "bg-white/12 font-semibold text-white"
+                            : "bg-[#f3f3f6] font-semibold text-[#0d0c22]"
+                          : isDark
+                            ? "text-white/75 hover:bg-white/[0.07] hover:text-white"
+                            : "text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
+                      }`}
+                    >
+                      <span className="truncate">{ev.name}</span>
+                      {selectedEventId === ev.id && (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -999,7 +1087,7 @@ export function SpatialRankingExperience({
       {/* =================================================================== */}
       <div
         data-ui-overlay
-        className={`fixed bottom-5 left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-full px-3 py-2 backdrop-blur-xl transition-colors ${
+        className={`fixed bottom-5 left-1/2 z-30 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-full px-3 py-2 backdrop-blur-xl transition-colors ${
           isDark
             ? "border border-white/12 bg-[#0d0c22]/80 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
             : "border border-black/[0.08] bg-white/88 shadow-[0_14px_38px_rgba(15,23,42,0.1)]"
@@ -1008,7 +1096,7 @@ export function SpatialRankingExperience({
         <button
           type="button"
           onClick={() => setIsAutoTouring((prev) => !prev)}
-          className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold transition ${
+          className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold transition ${
             isAutoTouring
               ? "bg-[#ea4c89] text-white"
               : isDark

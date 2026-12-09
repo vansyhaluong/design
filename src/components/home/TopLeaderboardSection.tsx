@@ -49,7 +49,7 @@ export function TopLeaderboardSection({
         </h2>
         <div className="flex items-center gap-4">
           <span className="hidden text-[12px] font-normal text-[#98959f] sm:inline">
-            5 tác phẩm dẫn đầu · Cập nhật trực tiếp
+            5 tác phẩm dẫn đầu bình chọn
           </span>
           <Link
             href="/ranking"
@@ -97,7 +97,7 @@ export function TopLeaderboardSection({
                 className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]"
               />
               <span className="tabular-nums">01</span>
-              <span className="font-normal text-[#6e6d7a]">· Dẫn đầu</span>
+              <span className="font-normal text-[#6e6d7a]">Dẫn đầu</span>
             </span>
           </div>
 
@@ -107,10 +107,15 @@ export function TopLeaderboardSection({
               <p className="truncate text-[16px] font-semibold tracking-[-0.015em] text-white">
                 {leader.artwork.title}
               </p>
-              <p className="mt-1 truncate text-[12px] font-normal text-white/80">
-                {leader.artwork.studentName} · {leader.artwork.studentClass} ·{" "}
-                {leader.artwork.category}
-              </p>
+              <div className="mt-1 flex items-center gap-1.5 text-[12px] font-normal text-white/80">
+                <span className="truncate">{leader.artwork.studentName}</span>
+                {leader.artwork.studentClass && (
+                  <>
+                    <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-white/35" />
+                    <span className="shrink-0">{leader.artwork.studentClass}</span>
+                  </>
+                )}
+              </div>
             </div>
 
             <button
@@ -162,13 +167,13 @@ export function TopLeaderboardSection({
                     onSelectArtwork(entry.artwork.id);
                   }
                 }}
-                className="group flex cursor-pointer items-center gap-4 py-3.5 transition-colors duration-200 hover:bg-[#faf9fb] focus:outline-none focus-visible:bg-[#faf9fb] sm:px-2.5"
+                className="group flex cursor-pointer items-center gap-3 py-3.5 transition-colors duration-200 hover:bg-[#faf9fb] focus:outline-none focus-visible:bg-[#faf9fb] sm:gap-4 sm:px-2.5"
               >
-                <span className="w-6 shrink-0 text-[13px] font-semibold text-[#beb9ca] tabular-nums transition-colors group-hover:text-[#0d0c22]">
+                <span className="w-5 shrink-0 text-[13px] font-semibold text-[#beb9ca] tabular-nums transition-colors group-hover:text-[#0d0c22] sm:w-6">
                   {rankNumber}
                 </span>
 
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[6px] bg-[#f3f3f6]">
+                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[6px] bg-[#f3f3f6] sm:h-14 sm:w-14">
                   <Image
                     src={entry.artwork.imageUrl}
                     alt={entry.artwork.title}
@@ -184,10 +189,15 @@ export function TopLeaderboardSection({
                   <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22] transition-colors group-hover:text-[#0d0c22]">
                     {entry.artwork.title}
                   </p>
-                  <p className="mt-0.5 truncate text-[12px] font-normal text-[#98959f]">
-                    {entry.artwork.studentName} · {entry.artwork.studentClass} ·{" "}
-                    {entry.artwork.category}
-                  </p>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[12px] font-normal text-[#98959f]">
+                    <span className="truncate">{entry.artwork.studentName}</span>
+                    {entry.artwork.studentClass && (
+                      <>
+                        <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-[#d5d3dc]" />
+                        <span className="shrink-0">{entry.artwork.studentClass}</span>
+                      </>
+                    )}
+                  </div>
                   <div className="mt-2 h-[2px] w-full max-w-[200px] overflow-hidden rounded-full bg-[#e7e7e9]">
                     <div
                       style={{ width: `${barWidthPct}%` }}

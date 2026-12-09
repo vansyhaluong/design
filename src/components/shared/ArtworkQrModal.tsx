@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Check, Copy, Download, ExternalLink, MapPin, QrCode, X } from "lucide-react";
+import { buildArtworkQrUrl } from "@/lib/qr-url";
 
 interface ArtworkQrModalProps {
   artwork: {
@@ -32,18 +33,7 @@ export function ArtworkQrModal({ artwork, onClose }: ArtworkQrModalProps) {
       return;
     }
 
-    const configuredOrigin = (process.env.NEXT_PUBLIC_APP_URL || "")
-      .trim()
-      .replace(/\/+$/, "");
-    const runtimeOrigin =
-      typeof window !== "undefined" ? window.location.origin : "";
-    const isConfiguredPublic =
-      Boolean(configuredOrigin) &&
-      !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredOrigin);
-    const origin = isConfiguredPublic
-      ? configuredOrigin
-      : runtimeOrigin || configuredOrigin;
-    const target = `${origin}/q/${encodeURIComponent(artwork.qr_token)}`;
+    const target = buildArtworkQrUrl(artwork.qr_token);
     setQrTargetUrl(target);
 
     let cancelled = false;
