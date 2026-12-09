@@ -1,76 +1,44 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   removeArtworkStorageFiles,
   resolveOrCreateCourseId,
   uploadArtworkImageToStorage,
 } from "@/lib/admin-artworks";
+import {
+  ARTWORK_ADMIN_SELECT,
+  mapJoinedArtworkRow,
+  type JoinedArtworkRow,
+} from "@/lib/artwork-mapper";
+import { fetchYouTubeVideoInfo } from "@/lib/youtube";
 import type {
-  AdminArtworkRecord,
   ArtworkExhibitMode,
+  ArtworkMediaType,
   ArtworkStatus,
 } from "@/types/database";
 
-interface JoinedArtworkRow {
-  id: string;
-  slug: string;
-  title: string;
-  author_name: string;
-  student_id: string | null;
-  class_name: string | null;
-  course_id: string | null;
-  concept_description: string | null;
-  cover_image_url: string;
-  cover_thumb_url: string;
-  cover_storage_path: string | null;
-  status: ArtworkStatus;
-  exhibit_mode: ArtworkExhibitMode;
-  exhibit_code: string | null;
-  exhibit_location_note: string | null;
-  vote_count: number;
-  created_at: string;
-  updated_at: string;
-  courses: { name: string } | Array<{ name: string }> | null;
-}
-
-function mapArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
-  const courseName = Array.isArray(row.courses)
-    ? (row.courses[0]?.name ?? null)
-    : (row.courses?.name ?? null);
-
-  return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    author_name: row.author_name,
-    student_id: row.student_id,
-    class_name: row.class_name,
-    course_id: row.course_id,
-    course_name: courseName,
-    concept_description: row.concept_description,
-    cover_image_url: row.cover_image_url,
-    cover_thumb_url: row.cover_thumb_url,
-    cover_storage_path: row.cover_storage_path,
-    status: row.status,
-    exhibit_mode: row.exhibit_mode,
-    exhibit_code: row.exhibit_code,
-    exhibit_location_note: row.exhibit_location_note,
-    vote_count: row.vote_count ?? 0,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
-}
+const VALID_STATUSES = new Set<ArtworkStatus>([
+  "DRAFT",
+  "PENDING",
+  "PUBLISHED",
+  "REJECTED",
+  "ARCHIVED",
+]);
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  let actor;
   try {
-    await requireAdmin({ throwError: true });
+    actor = await requireReviewer({ throwError: true });
   } catch {
-    return NextResponse.json({ error: "Không có quyền quản trị." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Không có quyền duyệt hoặc chỉnh sửa tác phẩm." },
+      { status: 403 }
+    );
   }
 
   const { id } = await context.params;
@@ -82,7 +50,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: findErr } = await admin
       .from("artworks")
-      .select("id, title, cover_storage_path")
+      .select("id, title, cover_storage_path, media_type, youtube_url")
       .eq("id", id)
       .single();
 
@@ -94,19 +62,48 @@ export async function PATCH(
     }
 
     const contentType = request.headers.get("content-type") || "";
+    const nowIso = new Date().toISOString();
     const updatePayload: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
     let oldStorageToDelete: string | null = null;
 
     if (contentType.includes("application/json")) {
       const body = (await request.json()) as Record<string, unknown>;
+
       if (typeof body.status === "string") {
-        const s = body.status.toUpperCase();
-        if (s === "PUBLISHED" || s === "DRAFT" || s === "ARCHIVED") {
+        const s = body.status.toUpperCase() as ArtworkStatus;
+        if (VALID_STATUSES.has(s)) {
           updatePayload.status = s;
+          if (s === "PUBLISHED" || s === "REJECTED") {
+            updatePayload.reviewed_by = actor.id;
+            updatePayload.reviewed_at = nowIso;
+          }
+          if (s === "PUBLISHED") {
+            updatePayload.rejection_reason = null;
+          }
         }
       }
+
+      if (body.rejection_reason !== undefined) {
+        updatePayload.rejection_reason =
+          String(body.rejection_reason ?? "").trim() || null;
+      }
+
+      if (body.exhibit_location_note !== undefined) {
+        updatePayload.exhibit_location_note =
+          String(body.exhibit_location_note ?? "").trim() || null;
+      }
+
+      if (body.exhibit_code !== undefined) {
+        updatePayload.exhibit_code =
+          String(body.exhibit_code ?? "").trim() || null;
+      }
+
+      if (body.event_id !== undefined) {
+        updatePayload.event_id = String(body.event_id ?? "").trim() || null;
+      }
+
       if (typeof body.title === "string" && body.title.trim()) {
         updatePayload.title = body.title.trim();
       }
@@ -137,17 +134,35 @@ export async function PATCH(
         String(formData.get("exhibit_location_note") ?? "").trim() || null;
       updatePayload.exhibit_code =
         String(formData.get("exhibit_code") ?? "").trim() || null;
+      updatePayload.event_id =
+        String(formData.get("event_id") ?? "").trim() || null;
 
-      const rawStatus = String(formData.get("status") ?? "PUBLISHED").toUpperCase();
-      updatePayload.status =
-        rawStatus === "DRAFT" || rawStatus === "ARCHIVED"
-          ? rawStatus
-          : "PUBLISHED";
+      const rawStatus = String(
+        formData.get("status") ?? "PUBLISHED"
+      ).toUpperCase() as ArtworkStatus;
+      const finalStatus: ArtworkStatus = VALID_STATUSES.has(rawStatus)
+        ? rawStatus
+        : "PUBLISHED";
+      updatePayload.status = finalStatus;
+      if (finalStatus === "PUBLISHED" || finalStatus === "REJECTED") {
+        updatePayload.reviewed_by = actor.id;
+        updatePayload.reviewed_at = nowIso;
+      }
+      if (finalStatus === "REJECTED") {
+        updatePayload.rejection_reason =
+          String(formData.get("rejection_reason") ?? "").trim() || null;
+      } else {
+        updatePayload.rejection_reason = null;
+      }
 
-      const rawMode = String(formData.get("exhibit_mode") ?? "EXHIBITED").toUpperCase();
-      updatePayload.exhibit_mode = rawMode === "VIRTUAL" ? "VIRTUAL" : "EXHIBITED";
+      const rawMode = String(
+        formData.get("exhibit_mode") ?? "EXHIBITED"
+      ).toUpperCase();
+      updatePayload.exhibit_mode =
+        rawMode === "VIRTUAL" ? "VIRTUAL" : "EXHIBITED";
 
-      const courseIdRaw = String(formData.get("course_id") ?? "").trim() || null;
+      const courseIdRaw =
+        String(formData.get("course_id") ?? "").trim() || null;
       const courseNameRaw =
         String(formData.get("course_name") ?? "").trim() || null;
       updatePayload.course_id = await resolveOrCreateCourseId(
@@ -155,18 +170,45 @@ export async function PATCH(
         courseNameRaw
       );
 
-      const imageEntry = formData.get("image");
-      const fallbackUrl = String(formData.get("image_url") ?? "").trim();
+      const rawMediaType = String(
+        formData.get("media_type") ?? existing.media_type ?? "IMAGE"
+      ).toUpperCase();
+      const mediaType: ArtworkMediaType =
+        rawMediaType === "VIDEO" ? "VIDEO" : "IMAGE";
+      updatePayload.media_type = mediaType;
 
-      if (imageEntry instanceof File && imageEntry.size > 0) {
-        const uploaded = await uploadArtworkImageToStorage(imageEntry, title);
-        updatePayload.cover_image_url = uploaded.coverImageUrl;
-        updatePayload.cover_thumb_url = uploaded.coverThumbUrl;
-        updatePayload.cover_storage_path = uploaded.coverStoragePath;
-        oldStorageToDelete = existing.cover_storage_path;
-      } else if (fallbackUrl) {
-        updatePayload.cover_image_url = fallbackUrl;
-        updatePayload.cover_thumb_url = fallbackUrl;
+      if (mediaType === "VIDEO") {
+        const ytRaw = String(formData.get("youtube_url") ?? "").trim();
+        if (ytRaw && ytRaw !== existing.youtube_url) {
+          const ytInfo = await fetchYouTubeVideoInfo(ytRaw);
+          updatePayload.youtube_url = ytInfo.canonicalUrl;
+          updatePayload.youtube_video_id = ytInfo.videoId;
+          updatePayload.youtube_duration_sec = ytInfo.durationSec;
+          updatePayload.cover_image_url = ytInfo.thumbnailUrl;
+          updatePayload.cover_thumb_url = ytInfo.thumbSmallUrl;
+          if (existing.cover_storage_path) {
+            oldStorageToDelete = existing.cover_storage_path;
+            updatePayload.cover_storage_path = null;
+          }
+        }
+      } else {
+        updatePayload.youtube_url = null;
+        updatePayload.youtube_video_id = null;
+        updatePayload.youtube_duration_sec = null;
+
+        const imageEntry = formData.get("image");
+        const fallbackUrl = String(formData.get("image_url") ?? "").trim();
+
+        if (imageEntry instanceof File && imageEntry.size > 0) {
+          const uploaded = await uploadArtworkImageToStorage(imageEntry, title);
+          updatePayload.cover_image_url = uploaded.coverImageUrl;
+          updatePayload.cover_thumb_url = uploaded.coverThumbUrl;
+          updatePayload.cover_storage_path = uploaded.coverStoragePath;
+          oldStorageToDelete = existing.cover_storage_path;
+        } else if (fallbackUrl) {
+          updatePayload.cover_image_url = fallbackUrl;
+          updatePayload.cover_thumb_url = fallbackUrl;
+        }
       }
     }
 
@@ -174,9 +216,7 @@ export async function PATCH(
       .from("artworks")
       .update(updatePayload)
       .eq("id", id)
-      .select(
-        "id, slug, title, author_name, student_id, class_name, course_id, concept_description, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, vote_count, created_at, updated_at, courses(name)"
-      )
+      .select(ARTWORK_ADMIN_SELECT)
       .single();
 
     if (error || !data) {
@@ -192,14 +232,16 @@ export async function PATCH(
 
     revalidatePath("/");
     revalidatePath("/ranking");
+    revalidatePath("/admin");
+    revalidatePath("/my-artworks");
 
     return NextResponse.json({
-      artwork: mapArtworkRow(data as unknown as JoinedArtworkRow),
+      artwork: mapJoinedArtworkRow(data as unknown as JoinedArtworkRow),
     });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Lỗi cập nhật tác phẩm." },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }
@@ -211,7 +253,10 @@ export async function DELETE(
   try {
     await requireAdmin({ throwError: true });
   } catch {
-    return NextResponse.json({ error: "Không có quyền quản trị." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên mới được xóa tác phẩm." },
+      { status: 403 }
+    );
   }
 
   const { id } = await context.params;
@@ -243,6 +288,8 @@ export async function DELETE(
 
     revalidatePath("/");
     revalidatePath("/ranking");
+    revalidatePath("/admin");
+    revalidatePath("/my-artworks");
 
     return NextResponse.json({ deletedId: id });
   } catch (err) {

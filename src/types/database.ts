@@ -1,6 +1,13 @@
-export type UserRole = "VOTER" | "ADMIN";
-export type ArtworkStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type UserRole = "VOTER" | "TEACHER" | "ADMIN";
+export type ArtworkStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "PUBLISHED"
+  | "REJECTED"
+  | "ARCHIVED";
 export type ArtworkExhibitMode = "VIRTUAL" | "EXHIBITED";
+export type ArtworkMediaType = "IMAGE" | "VIDEO";
+export type EventPhase = "UPCOMING" | "ACTIVE" | "ENDED";
 
 export interface Profile {
   id: string;
@@ -26,6 +33,21 @@ export interface Course {
   sort_order: number;
 }
 
+export interface ExhibitionEvent {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  starts_at: string;
+  ends_at: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  phase?: EventPhase;
+  artwork_count?: number;
+  pending_count?: number;
+}
+
 export interface AdminArtworkRecord {
   id: string;
   slug: string;
@@ -35,7 +57,17 @@ export interface AdminArtworkRecord {
   class_name: string | null;
   course_id: string | null;
   course_name: string | null;
+  event_id: string | null;
+  event_code: string | null;
+  event_name: string | null;
+  event_starts_at: string | null;
+  event_ends_at: string | null;
+  submitted_by: string | null;
   concept_description: string | null;
+  media_type: ArtworkMediaType;
+  youtube_url: string | null;
+  youtube_video_id: string | null;
+  youtube_duration_sec: number | null;
   cover_image_url: string;
   cover_thumb_url: string;
   cover_storage_path: string | null;
@@ -43,6 +75,10 @@ export interface AdminArtworkRecord {
   exhibit_mode: ArtworkExhibitMode;
   exhibit_code: string | null;
   exhibit_location_note: string | null;
+  qr_token: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
   vote_count: number;
   created_at: string;
   updated_at: string;

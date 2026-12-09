@@ -2,6 +2,8 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
+import { enrichEventWithPhase } from "@/lib/events";
+import type { ArtworkMediaType, ExhibitionEvent } from "@/types/database";
 
 export type DateGroupKey = "Hôm nay" | "Hôm qua" | "Tuần trước";
 
@@ -32,6 +34,18 @@ export interface GalleryArtwork {
   featuredLabel?: string;
   glowColor: string;
   aspect: ArtworkAspect;
+  mediaType?: ArtworkMediaType;
+  youtubeUrl?: string | null;
+  youtubeVideoId?: string | null;
+  youtubeDurationSec?: number | null;
+  eventId?: string | null;
+  eventCode?: string | null;
+  eventName?: string | null;
+  eventStartsAt?: string | null;
+  eventEndsAt?: string | null;
+  qrToken?: string | null;
+  exhibitCode?: string | null;
+  isRealDbRecord?: boolean;
 }
 
 export const CURATED_ARTWORKS: GalleryArtwork[] = [
@@ -256,10 +270,33 @@ interface DbArtworkRow {
   class_name: string | null;
   cover_image_url: string;
   cover_thumb_url: string;
+  media_type: ArtworkMediaType | null;
+  youtube_url: string | null;
+  youtube_video_id: string | null;
+  youtube_duration_sec: number | null;
+  event_id: string | null;
+  exhibit_code: string | null;
   exhibit_location_note: string | null;
+  qr_token: string | null;
   vote_count: number | null;
   created_at: string;
   courses: { name: string } | { name: string }[] | null;
+  events:
+    | {
+        id: string;
+        code: string;
+        name: string;
+        starts_at: string;
+        ends_at: string;
+      }
+    | Array<{
+        id: string;
+        code: string;
+        name: string;
+        starts_at: string;
+        ends_at: string;
+      }>
+    | null;
 }
 
 const DEFAULT_GLOWS = [
@@ -302,11 +339,11 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     const { data, error } = await supabase
       .from("artworks")
       .select(
-        "id, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, exhibit_location_note, vote_count, created_at, courses(name)"
+        "id, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
       )
       .eq("status", "PUBLISHED")
       .order("created_at", { ascending: false })
-      .limit(48);
+      .limit(100);
 
     if (error || !data || data.length === 0) {
       return CURATED_ARTWORKS;
@@ -335,6 +372,10 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         ? row.courses[0]?.name
         : row.courses?.name;
 
+      const eventObj = Array.isArray(row.events)
+        ? (row.events[0] ?? null)
+        : (row.events ?? null);
+
       return {
         id: row.id,
         title: row.title,
@@ -345,7 +386,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         studentName: row.author_name,
         studentClass: row.class_name || "Đồ họa",
         category: courseName || "Thiết kế Đồ họa",
-        album: courseName || "Bộ sưu tập 2026",
+        album: eventObj?.name || courseName || "Bộ sưu tập 2026",
         location:
           row.exhibit_location_note ||
           (index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
@@ -358,9 +399,48 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         featuredLabel: index < 5 ? formattedDate : undefined,
         glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
         aspect: DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
+        mediaType: row.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
+        youtubeUrl: row.youtube_url,
+        youtubeVideoId: row.youtube_video_id,
+        youtubeDurationSec: row.youtube_duration_sec,
+        eventId: row.event_id,
+        eventCode: eventObj?.code ?? null,
+        eventName: eventObj?.name ?? null,
+        eventStartsAt: eventObj?.starts_at ?? null,
+        eventEndsAt: eventObj?.ends_at ?? null,
+        qrToken: row.qr_token,
+        exhibitCode: row.exhibit_code,
+        isRealDbRecord: true,
       };
     });
   } catch {
     return CURATED_ARTWORKS;
+  }
+}
+
+export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return [];
+  }
+
+  try {
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+
+    const { data, error } = await supabase
+      .from("events")
+      .select(
+        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
+      )
+      .order("starts_at", { ascending: false });
+
+    if (error || !data) return [];
+    return (data as ExhibitionEvent[]).map(enrichEventWithPhase);
+  } catch {
+    return [];
   }
 }

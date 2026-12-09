@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Loader2, LogOut, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  FolderUp,
+  GraduationCap,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LoginModal } from "@/components/auth/LoginModal";
@@ -256,7 +265,17 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+      <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+        {currentUser && (
+          <Link
+            href="/my-artworks"
+            className="hidden h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0] md:inline-flex"
+          >
+            <Plus className="h-3.5 w-3.5 text-[#ea4c89]" />
+            <span>Nộp tác phẩm</span>
+          </Link>
+        )}
+
         {/* Soft Solid Notification Bell */}
         <div ref={notifRef} className="relative">
           <button
@@ -267,7 +286,7 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
             }}
             aria-label="Thông báo triển lãm"
             aria-expanded={isNotifOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#A5ABB7] transition-colors duration-200 hover:bg-[#F5F6F8] hover:text-[#4B5563]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#524b63]"
           >
             <BellSolidIcon className="h-[18px] w-[18px]" />
           </button>
@@ -275,10 +294,10 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
           {isNotifOpen && (
             <div className="absolute right-0 z-50 mt-2.5 w-80 origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
               <div className="flex items-center justify-between px-2 pb-2.5">
-                <span className="text-[13px] font-semibold text-[#23272F]">
+                <span className="text-[13px] font-semibold text-[#0d0c22]">
                   Thông báo
                 </span>
-                <span className="text-[11px] font-normal text-[#A5ABB7]">
+                <span className="text-[11px] font-normal text-[#98959f]">
                   Đồ Họa TDC · 2026
                 </span>
               </div>
@@ -286,18 +305,18 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                 {NOTIFICATIONS.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#F8F9FB]"
+                    className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#faf9fb]"
                   >
                     <span
                       className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                        item.unread ? "bg-[#EF4444]" : "bg-[#D1D5DB]"
+                        item.unread ? "bg-[#ea4c89]" : "bg-[#d8d6d5]"
                       }`}
                     />
                     <div className="min-w-0">
-                      <p className="text-[12.5px] leading-snug text-[#23272F]">
+                      <p className="text-[12.5px] leading-snug text-[#0d0c22]">
                         {item.title}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#A5ABB7]">
+                      <p className="mt-0.5 text-[11px] text-[#98959f]">
                         {item.time}
                       </p>
                     </div>
@@ -320,20 +339,25 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                 }}
                 aria-expanded={isProfileOpen}
                 aria-label="Mở hồ sơ cá nhân"
-                className="group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#F5F6F8]/90"
+                className="group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#f3f3f6]/90"
               >
                 <div className="hidden text-right sm:block">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span className="max-w-[140px] truncate text-[13px] font-semibold leading-tight text-[#23272F]">
+                    <span className="max-w-[140px] truncate text-[13px] font-semibold leading-tight text-[#0d0c22]">
                       {displayName}
                     </span>
                     {currentUser.role === "ADMIN" && (
-                      <span className="inline-flex items-center rounded-full bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#EF4444]">
+                      <span className="inline-flex items-center rounded-full bg-[#fdedf3] px-1.5 py-0.5 text-[10px] font-medium text-[#ea4c89]">
                         Admin
                       </span>
                     )}
+                    {currentUser.role === "TEACHER" && (
+                      <span className="inline-flex items-center rounded-full bg-[#fdedf3] px-1.5 py-0.5 text-[10px] font-medium text-[#ea4c89]">
+                        Giáo viên
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-0.5 max-w-[175px] truncate text-[11px] font-normal leading-tight text-[#A5ABB7]">
+                  <p className="mt-0.5 max-w-[175px] truncate text-[11px] font-normal leading-tight text-[#98959f]">
                     {displaySubtext}
                   </p>
                 </div>
@@ -343,8 +367,8 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                   <div
                     className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full ring-2 ring-white transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
                       hasValidAvatar
-                        ? "bg-[#F5F6F8] shadow-[0_4px_14px_rgba(15,23,42,0.12)]"
-                        : "bg-[#E64952] text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(230,73,82,0.22)]"
+                        ? "bg-[#f3f3f6] shadow-[0_4px_14px_rgba(15,23,42,0.12)]"
+                        : "bg-[#ea4c89] text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(230,73,82,0.22)]"
                     }`}
                   >
                     {hasValidAvatar && currentUser.avatar_url ? (
@@ -379,8 +403,8 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                       <div
                         className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full ${
                           hasValidAvatar
-                            ? "bg-[#F5F6F8]"
-                            : "bg-[#E64952] text-[13px] font-semibold text-white"
+                            ? "bg-[#f3f3f6]"
+                            : "bg-[#ea4c89] text-[13px] font-semibold text-white"
                         }`}
                       >
                         {hasValidAvatar && currentUser.avatar_url ? (
@@ -403,42 +427,58 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold text-[#23272F]">
+                      <p className="truncate text-[13px] font-semibold text-[#0d0c22]">
                         {displayName}
                       </p>
-                      <p className="truncate text-[11px] text-[#A5ABB7]">
+                      <p className="truncate text-[11px] text-[#98959f]">
                         {currentUser.email}
                       </p>
                     </div>
                   </div>
 
-                  <div className="my-1.5 h-px bg-[#F3F4F6]" />
+                  <div className="my-1.5 h-px bg-[#f3f3f6]" />
 
                   <div className="space-y-0.5">
-                    <div className="flex items-center justify-between rounded-xl px-2.5 py-2 text-[12.5px] text-[#6B7280]">
+                    <div className="flex items-center justify-between rounded-xl px-2.5 py-2 text-[12.5px] text-[#6e6d7a]">
                       <span className="inline-flex items-center gap-2">
                         {currentUser.role === "ADMIN" ? (
-                          <ShieldCheck className="h-4 w-4 text-[#EF4444]" />
+                          <ShieldCheck className="h-4 w-4 text-[#ea4c89]" />
+                        ) : currentUser.role === "TEACHER" ? (
+                          <GraduationCap className="h-4 w-4 text-[#ea4c89]" />
                         ) : (
-                          <Sparkles className="h-4 w-4 text-[#A5ABB7]" />
+                          <Sparkles className="h-4 w-4 text-[#98959f]" />
                         )}
                         Vai trò
                       </span>
-                      <span className="font-medium text-[#23272F]">
+                      <span className="font-medium text-[#0d0c22]">
                         {currentUser.role === "ADMIN"
                           ? "Quản trị viên"
-                          : "Khách bình chọn"}
+                          : currentUser.role === "TEACHER"
+                            ? "Giáo viên"
+                            : "Người dùng / SV"}
                       </span>
                     </div>
 
-                    {currentUser.role === "ADMIN" && (
+                    <Link
+                      href="/my-artworks"
+                      onClick={() => setIsProfileOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
+                    >
+                      <FolderUp className="h-4 w-4 text-[#ea4c89]" />
+                      Tác phẩm của tôi / Nộp bài
+                    </Link>
+
+                    {(currentUser.role === "ADMIN" ||
+                      currentUser.role === "TEACHER") && (
                       <Link
                         href="/admin"
                         onClick={() => setIsProfileOpen(false)}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#23272F] transition-colors hover:bg-[#F5F6F8]"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
                       >
-                        <LayoutDashboard className="h-4 w-4 text-[#6B7280]" />
-                        Bảng điều khiển Admin
+                        <LayoutDashboard className="h-4 w-4 text-[#6e6d7a]" />
+                        {currentUser.role === "ADMIN"
+                          ? "Bảng điều khiển Admin"
+                          : "Duyệt tác phẩm (Giáo viên)"}
                       </Link>
                     )}
 
@@ -446,7 +486,7 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
                       type="button"
                       onClick={handleSignOut}
                       disabled={isSigningOut}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#EF4444] transition-colors hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#ea4c89] transition-colors hover:bg-[#fdedf3] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isSigningOut ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -464,7 +504,7 @@ export function TopRightProfile({ user }: TopRightProfileProps) {
               type="button"
               onClick={handleOpenLogin}
               aria-label="Đăng nhập tài khoản"
-              className="group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#181B22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#2B303C] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#181B22] focus-visible:ring-offset-2"
+              className="group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#3a3546] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d0c22] focus-visible:ring-offset-2"
             >
               <span>Đăng nhập</span>
             </button>

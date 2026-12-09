@@ -49,7 +49,7 @@ export function ExhibitionKineticRibbon({
                 type="button"
                 onClick={() => onSelectArtwork(item.id)}
                 aria-label={`Xem tác phẩm ${item.title} — ${item.studentName}`}
-                className={`ribbon-art-card group relative shrink-0 overflow-hidden rounded-[8px] bg-[#F5F6F8] text-left transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] hover:z-10 hover:-translate-y-1.5 hover:scale-[1.04] hover:shadow-[0_14px_28px_rgba(15,23,42,0.16)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EF4444] focus-visible:ring-offset-2 ${getFilmstripSizeClass(
+                className={`ribbon-art-card group relative shrink-0 overflow-hidden rounded-[8px] bg-[#f3f3f6] text-left transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] hover:z-10 hover:-translate-y-1.5 hover:scale-[1.04] hover:shadow-[0_14px_28px_rgba(15,23,42,0.16)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 ${getFilmstripSizeClass(
                   item.aspect
                 )}`}
               >

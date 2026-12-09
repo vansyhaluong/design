@@ -1,6 +1,27 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminEmail } from "@/lib/auth";
+
+async function hasReviewerDbRole(userId: string): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return false;
+
+  try {
+    const admin = createClient(url, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .maybeSingle();
+    return data?.role === "ADMIN" || data?.role === "TEACHER";
+  } catch {
+    return false;
+  }
+}
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -39,12 +60,25 @@ export async function proxy(request: NextRequest) {
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const isAdminApi =
     pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+  const isMyArtworksPage =
+    pathname === "/my-artworks" || pathname.startsWith("/my-artworks/");
+
+  if (isMyArtworksPage && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = `?next=${encodeURIComponent(pathname)}`;
+    return NextResponse.redirect(loginUrl);
+  }
 
   if (isAdminPage || isAdminApi) {
-    if (!user || !isAdminEmail(user.email)) {
+    const allowed =
+      Boolean(user) &&
+      (isAdminEmail(user?.email) || (user ? await hasReviewerDbRole(user.id) : false));
+
+    if (!allowed) {
       if (isAdminApi) {
         return NextResponse.json(
-          { error: "Forbidden: Admin access required" },
+          { error: "Forbidden: Reviewer or Admin access required" },
           { status: 403 }
         );
       }

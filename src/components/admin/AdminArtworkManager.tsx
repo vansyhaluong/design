@@ -12,36 +12,55 @@ import {
 import Link from "next/link";
 import {
   ArrowLeft,
+  Calendar,
   Check,
+  CheckCircle2,
+  Clock,
   Database,
   Eye,
   EyeOff,
+  GraduationCap,
   Heart,
   ImagePlus,
   Loader2,
+  MapPin,
   Pencil,
+  Play,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   Trash2,
   Trophy,
   UploadCloud,
+  Users,
+  Video,
   X,
+  XCircle,
 } from "lucide-react";
+import { AdminEventsPanel } from "@/components/admin/AdminEventsPanel";
+import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
+import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 import type {
   AdminArtworkRecord,
+  ArtworkMediaType,
   ArtworkStatus,
   AuthUser,
   Course,
+  ExhibitionEvent,
+  Profile,
 } from "@/types/database";
 
 interface AdminArtworkManagerProps {
   admin: AuthUser;
   initialArtworks: AdminArtworkRecord[];
   initialCourses: Course[];
+  initialEvents: ExhibitionEvent[];
+  initialUsers: Profile[];
 }
 
-type StatusFilter = "ALL" | "PUBLISHED" | "HIDDEN";
+type AdminTab = "ARTWORKS" | "EVENTS" | "USERS";
+type StatusFilter = "ALL" | "PENDING" | "PUBLISHED" | "REJECTED" | "HIDDEN";
 
 interface FormState {
   title: string;
@@ -49,9 +68,13 @@ interface FormState {
   class_name: string;
   student_id: string;
   course_name: string;
+  event_id: string;
   exhibit_location_note: string;
+  exhibit_code: string;
   concept_description: string;
   status: ArtworkStatus;
+  media_type: ArtworkMediaType;
+  youtube_url: string;
   image_url: string;
 }
 
@@ -77,28 +100,91 @@ const EMPTY_FORM: FormState = {
   class_name: "",
   student_id: "",
   course_name: DEFAULT_CATEGORIES[0],
+  event_id: "",
   exhibit_location_note: DEFAULT_LOCATIONS[0],
+  exhibit_code: "",
   concept_description: "",
   status: "PUBLISHED",
+  media_type: "IMAGE",
+  youtube_url: "",
   image_url: "",
 };
+
+function renderStatusBadge(status: ArtworkStatus) {
+  switch (status) {
+    case "PENDING":
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-700 ring-1 ring-amber-200">
+          <Clock className="h-3 w-3" />
+          Chờ duyệt
+        </span>
+      );
+    case "PUBLISHED":
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+          <CheckCircle2 className="h-3 w-3" />
+          Đã duyệt
+        </span>
+      );
+    case "REJECTED":
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-rose-700 ring-1 ring-rose-200">
+          <XCircle className="h-3 w-3" />
+          Bị từ chối
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#f3f3f6] px-2.5 py-0.5 text-[11.5px] font-medium text-[#6e6d7a]">
+          <EyeOff className="h-3 w-3" />
+          Đang ẩn
+        </span>
+      );
+  }
+}
 
 export function AdminArtworkManager({
   admin,
   initialArtworks,
   initialCourses,
+  initialEvents,
+  initialUsers,
 }: AdminArtworkManagerProps) {
+  const isAdmin = admin.role === "ADMIN";
+
+  const [activeTab, setActiveTab] = useState<AdminTab>("ARTWORKS");
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
   const [courses, setCourses] = useState<Course[]>(initialCourses);
+  const [events, setEvents] = useState<ExhibitionEvent[]>(initialEvents);
+  const [users, setUsers] = useState<Profile[]>(initialUsers);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [eventFilter, setEventFilter] = useState<string>("ALL");
+
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
   const [deletingTarget, setDeletingTarget] =
     useState<AdminArtworkRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Quick Approve + Location Modal
+  const [approvingTarget, setApprovingTarget] =
+    useState<AdminArtworkRecord | null>(null);
+  const [approveLocation, setApproveLocation] = useState(DEFAULT_LOCATIONS[0]);
+  const [approveCode, setApproveCode] = useState("");
+  const [isApproving, setIsApproving] = useState(false);
+
+  // Quick Reject Modal
+  const [rejectingTarget, setRejectingTarget] =
+    useState<AdminArtworkRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  // QR Modal
+  const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
 
   // Create / Edit Slide-Over Drawer State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -108,6 +194,7 @@ export function AdminArtworkManager({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isResolvingYt, setIsResolvingYt] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -119,57 +206,50 @@ export function AdminArtworkManager({
   const toastTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const notify = useCallback(
+  const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       setToast({ message, tone });
-      toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
     },
     []
   );
 
-  // Cleanup blob preview URL
   useEffect(() => {
     return () => {
-      if (previewUrl && previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(previewUrl);
-      }
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
-  }, [previewUrl]);
+  }, []);
 
-  // Escape closes drawer/delete modal
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        if (deletingTarget && !isDeleting) setDeletingTarget(null);
-        else if (isDrawerOpen && !isSaving) setIsDrawerOpen(false);
-      }
+  const categorySuggestions = useMemo(() => {
+    const names = new Set<string>(DEFAULT_CATEGORIES);
+    for (const c of courses) {
+      if (c.name) names.add(c.name);
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deletingTarget, isDeleting, isDrawerOpen, isSaving]);
-
-  const categoryOptions = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES);
-    for (const c of courses) set.add(c.name);
     for (const a of artworks) {
-      if (a.course_name) set.add(a.course_name);
+      if (a.course_name) names.add(a.course_name);
     }
-    return Array.from(set);
+    return Array.from(names);
   }, [courses, artworks]);
 
-  const stats = useMemo(() => {
+  const counts = useMemo(() => {
+    let pending = 0;
     let published = 0;
+    let rejected = 0;
     let hidden = 0;
     let totalVotes = 0;
-    for (const item of artworks) {
-      if (item.status === "PUBLISHED") published += 1;
+    for (const a of artworks) {
+      totalVotes += a.vote_count ?? 0;
+      if (a.status === "PENDING") pending += 1;
+      else if (a.status === "PUBLISHED") published += 1;
+      else if (a.status === "REJECTED") rejected += 1;
       else hidden += 1;
-      totalVotes += item.vote_count ?? 0;
     }
     return {
       total: artworks.length,
+      pending,
       published,
+      rejected,
       hidden,
       totalVotes,
     };
@@ -177,41 +257,52 @@ export function AdminArtworkManager({
 
   const filteredArtworks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return artworks.filter((item) => {
-      if (statusFilter === "PUBLISHED" && item.status !== "PUBLISHED") {
+    return artworks.filter((a) => {
+      if (statusFilter === "PENDING" && a.status !== "PENDING") return false;
+      if (statusFilter === "PUBLISHED" && a.status !== "PUBLISHED") return false;
+      if (statusFilter === "REJECTED" && a.status !== "REJECTED") return false;
+      if (
+        statusFilter === "HIDDEN" &&
+        a.status !== "DRAFT" &&
+        a.status !== "ARCHIVED"
+      ) {
         return false;
       }
-      if (statusFilter === "HIDDEN" && item.status === "PUBLISHED") {
+
+      if (eventFilter === "NONE" && a.event_id) return false;
+      if (eventFilter !== "ALL" && eventFilter !== "NONE" && a.event_id !== eventFilter) {
         return false;
       }
+
       if (!q) return true;
       return (
-        item.title.toLowerCase().includes(q) ||
-        item.author_name.toLowerCase().includes(q) ||
-        (item.class_name?.toLowerCase().includes(q) ?? false) ||
-        (item.course_name?.toLowerCase().includes(q) ?? false) ||
-        (item.exhibit_location_note?.toLowerCase().includes(q) ?? false)
+        a.title.toLowerCase().includes(q) ||
+        a.author_name.toLowerCase().includes(q) ||
+        (a.student_id ?? "").toLowerCase().includes(q) ||
+        (a.class_name ?? "").toLowerCase().includes(q) ||
+        (a.event_name ?? "").toLowerCase().includes(q) ||
+        (a.exhibit_location_note ?? "").toLowerCase().includes(q)
       );
     });
-  }, [artworks, searchQuery, statusFilter]);
+  }, [artworks, searchQuery, statusFilter, eventFilter]);
 
-  async function refreshFromServer(silent = false) {
+  async function refreshAll() {
     setIsRefreshing(true);
     try {
       const res = await fetch("/api/admin/artworks", { cache: "no-store" });
       const json = (await res.json()) as {
         artworks?: AdminArtworkRecord[];
         courses?: Course[];
+        events?: ExhibitionEvent[];
         error?: string;
       };
-      if (!res.ok) {
-        throw new Error(json.error || "Không thể tải danh sách tác phẩm.");
-      }
-      setArtworks(json.artworks ?? []);
+      if (!res.ok) throw new Error(json.error || "Tải lại thất bại.");
+      if (json.artworks) setArtworks(json.artworks);
       if (json.courses) setCourses(json.courses);
-      if (!silent) notify("Đã đồng bộ dữ liệu mới nhất từ Supabase.");
+      if (json.events) setEvents(json.events);
+      showToast("Đã đồng bộ dữ liệu mới nhất.");
     } catch (err) {
-      notify(
+      showToast(
         err instanceof Error ? err.message : "Lỗi đồng bộ dữ liệu.",
         "error"
       );
@@ -225,17 +316,20 @@ export function AdminArtworkManager({
     try {
       const res = await fetch("/api/admin/artworks/seed", { method: "POST" });
       const json = (await res.json()) as {
-        insertedCount?: number;
+        inserted?: number;
+        artworks?: AdminArtworkRecord[];
         error?: string;
       };
-      if (!res.ok) {
-        throw new Error(json.error || "Không thể nạp dữ liệu mẫu.");
-      }
-      await refreshFromServer(true);
-      notify(`Đã nạp ${json.insertedCount ?? 0} tác phẩm mẫu vào Supabase.`);
+      if (!res.ok) throw new Error(json.error || "Không thể nạp dữ liệu mẫu.");
+      await refreshAll();
+      showToast(
+        json.inserted
+          ? `Đã nạp ${json.inserted} tác phẩm mẫu vào Supabase.`
+          : "Các tác phẩm mẫu đã tồn tại trong Supabase."
+      );
     } catch (err) {
-      notify(
-        err instanceof Error ? err.message : "Lỗi khi nạp dữ liệu mẫu.",
+      showToast(
+        err instanceof Error ? err.message : "Lỗi nạp dữ liệu mẫu.",
         "error"
       );
     } finally {
@@ -243,146 +337,96 @@ export function AdminArtworkManager({
     }
   }
 
-  function openCreateDrawer() {
-    setEditingArtwork(null);
-    setForm(EMPTY_FORM);
-    setSelectedFile(null);
-    setPreviewUrl(null);
-    setFormError(null);
-    setIsDrawerOpen(true);
+  function openApproveModal(art: AdminArtworkRecord) {
+    setApprovingTarget(art);
+    setApproveLocation(art.exhibit_location_note || DEFAULT_LOCATIONS[0]);
+    setApproveCode(art.exhibit_code || "");
   }
 
-  function openEditDrawer(item: AdminArtworkRecord) {
-    setEditingArtwork(item);
-    setForm({
-      title: item.title,
-      author_name: item.author_name,
-      class_name: item.class_name ?? "",
-      student_id: item.student_id ?? "",
-      course_name: item.course_name ?? DEFAULT_CATEGORIES[0],
-      exhibit_location_note: item.exhibit_location_note ?? DEFAULT_LOCATIONS[0],
-      concept_description: item.concept_description ?? "",
-      status: item.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
-      image_url: item.cover_image_url,
-    });
-    setSelectedFile(null);
-    setPreviewUrl(item.cover_thumb_url || item.cover_image_url);
-    setFormError(null);
-    setIsDrawerOpen(true);
-  }
-
-  function handleSelectImageFile(file: File | null) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setFormError("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP hoặc AVIF).");
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      setFormError("Dung lượng ảnh vượt quá 15MB.");
-      return;
-    }
-    setFormError(null);
-    setSelectedFile(file);
-    const nextUrl = URL.createObjectURL(file);
-    setPreviewUrl((prev) => {
-      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return nextUrl;
-    });
-  }
-
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
+  async function handleConfirmApprove(e: FormEvent) {
     e.preventDefault();
-    setIsDraggingFile(false);
-    const file = e.dataTransfer.files?.[0] ?? null;
-    handleSelectImageFile(file);
-  }
-
-  async function handleSaveArtwork(e: FormEvent) {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!form.title.trim()) {
-      setFormError("Vui lòng nhập tên tác phẩm.");
-      return;
-    }
-    if (!form.author_name.trim()) {
-      setFormError("Vui lòng nhập tên sinh viên thực hiện.");
-      return;
-    }
-    if (!editingArtwork && !selectedFile && !form.image_url.trim()) {
-      setFormError("Vui lòng chọn ảnh tải lên (hoặc dán đường dẫn ảnh).");
-      return;
-    }
-
-    setIsSaving(true);
+    if (!approvingTarget) return;
+    setIsApproving(true);
     try {
-      const fd = new FormData();
-      fd.set("title", form.title.trim());
-      fd.set("author_name", form.author_name.trim());
-      fd.set("class_name", form.class_name.trim());
-      fd.set("student_id", form.student_id.trim());
-      fd.set("course_name", form.course_name.trim());
-      fd.set("exhibit_location_note", form.exhibit_location_note.trim());
-      fd.set("concept_description", form.concept_description.trim());
-      fd.set("status", form.status);
-      fd.set("exhibit_mode", "EXHIBITED");
-
-      if (selectedFile) {
-        fd.set("image", selectedFile);
-      } else if (form.image_url.trim()) {
-        fd.set("image_url", form.image_url.trim());
-      }
-
-      const url = editingArtwork
-        ? `/api/admin/artworks/${editingArtwork.id}`
-        : "/api/admin/artworks";
-      const method = editingArtwork ? "PATCH" : "POST";
-
-      const res = await fetch(url, { method, body: fd });
+      const res = await fetch(`/api/admin/artworks/${approvingTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "PUBLISHED",
+          exhibit_location_note: approveLocation.trim() || null,
+          exhibit_code: approveCode.trim() || null,
+        }),
+      });
       const json = (await res.json()) as {
         artwork?: AdminArtworkRecord;
         error?: string;
       };
-
       if (!res.ok || !json.artwork) {
-        throw new Error(json.error || "Lưu tác phẩm thất bại.");
+        throw new Error(json.error || "Duyệt tác phẩm thất bại.");
       }
-
-      const saved = json.artwork;
-      setArtworks((prev) => {
-        if (editingArtwork) {
-          return prev.map((a) => (a.id === saved.id ? saved : a));
-        }
-        return [saved, ...prev];
-      });
-
-      setIsDrawerOpen(false);
-      notify(
-        editingArtwork
-          ? `Đã cập nhật "${saved.title}".`
-          : `Đã đăng "${saved.title}" lên triển lãm.`
+      setArtworks((prev) =>
+        prev.map((a) => (a.id === json.artwork!.id ? json.artwork! : a))
       );
+      showToast(`Đã duyệt "${json.artwork.title}" và mở khóa mã QR.`);
+      setApprovingTarget(null);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Đã có lỗi xảy ra khi lưu."
+      showToast(
+        err instanceof Error ? err.message : "Lỗi duyệt tác phẩm.",
+        "error"
       );
     } finally {
-      setIsSaving(false);
+      setIsApproving(false);
     }
   }
 
-  async function handleToggleStatus(item: AdminArtworkRecord) {
-    const nextStatus: ArtworkStatus =
-      item.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+  function openRejectModal(art: AdminArtworkRecord) {
+    setRejectingTarget(art);
+    setRejectReason(art.rejection_reason || "");
+  }
 
-    setTogglingIds((prev) => ({ ...prev, [item.id]: true }));
-    // Optimistic UI update
-    setArtworks((prev) =>
-      prev.map((a) => (a.id === item.id ? { ...a, status: nextStatus } : a))
-    );
-
+  async function handleConfirmReject(e: FormEvent) {
+    e.preventDefault();
+    if (!rejectingTarget) return;
+    setIsRejecting(true);
     try {
-      const res = await fetch(`/api/admin/artworks/${item.id}`, {
+      const res = await fetch(`/api/admin/artworks/${rejectingTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "REJECTED",
+          rejection_reason:
+            rejectReason.trim() ||
+            "Tác phẩm chưa đạt yêu cầu, vui lòng chỉnh sửa và nộp lại.",
+        }),
+      });
+      const json = (await res.json()) as {
+        artwork?: AdminArtworkRecord;
+        error?: string;
+      };
+      if (!res.ok || !json.artwork) {
+        throw new Error(json.error || "Từ chối tác phẩm thất bại.");
+      }
+      setArtworks((prev) =>
+        prev.map((a) => (a.id === json.artwork!.id ? json.artwork! : a))
+      );
+      showToast(`Đã chuyển "${json.artwork.title}" sang trạng thái bị từ chối.`);
+      setRejectingTarget(null);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Lỗi từ chối tác phẩm.",
+        "error"
+      );
+    } finally {
+      setIsRejecting(false);
+    }
+  }
+
+  async function handleTogglePublish(art: AdminArtworkRecord) {
+    const nextStatus: ArtworkStatus =
+      art.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    setTogglingIds((prev) => ({ ...prev, [art.id]: true }));
+    try {
+      const res = await fetch(`/api/admin/artworks/${art.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -391,32 +435,26 @@ export function AdminArtworkManager({
         artwork?: AdminArtworkRecord;
         error?: string;
       };
-
       if (!res.ok || !json.artwork) {
-        throw new Error(json.error || "Không thể đổi trạng thái.");
+        throw new Error(json.error || "Cập nhật trạng thái thất bại.");
       }
-
       setArtworks((prev) =>
-        prev.map((a) => (a.id === item.id ? json.artwork! : a))
+        prev.map((item) => (item.id === art.id ? json.artwork! : item))
       );
-      notify(
+      showToast(
         nextStatus === "PUBLISHED"
-          ? `Đã hiển thị "${item.title}" trên triển lãm.`
-          : `Đã ẩn "${item.title}" khỏi triển lãm.`
+          ? `Đã hiển thị "${art.title}" trên triển lãm.`
+          : `Đã ẩn "${art.title}" khỏi triển lãm.`
       );
     } catch (err) {
-      // Revert on failure
-      setArtworks((prev) =>
-        prev.map((a) => (a.id === item.id ? { ...a, status: item.status } : a))
-      );
-      notify(
-        err instanceof Error ? err.message : "Lỗi khi cập nhật trạng thái.",
+      showToast(
+        err instanceof Error ? err.message : "Lỗi đổi trạng thái.",
         "error"
       );
     } finally {
       setTogglingIds((prev) => {
         const next = { ...prev };
-        delete next[item.id];
+        delete next[art.id];
         return next;
       });
     }
@@ -430,16 +468,13 @@ export function AdminArtworkManager({
         method: "DELETE",
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        throw new Error(json.error || "Xóa tác phẩm thất bại.");
-      }
-      const deletedTitle = deletingTarget.title;
+      if (!res.ok) throw new Error(json.error || "Không thể xóa tác phẩm.");
       setArtworks((prev) => prev.filter((a) => a.id !== deletingTarget.id));
+      showToast(`Đã xóa "${deletingTarget.title}".`);
       setDeletingTarget(null);
-      notify(`Đã xóa "${deletedTitle}".`);
     } catch (err) {
-      notify(
-        err instanceof Error ? err.message : "Lỗi khi xóa tác phẩm.",
+      showToast(
+        err instanceof Error ? err.message : "Lỗi xóa tác phẩm.",
         "error"
       );
     } finally {
@@ -447,434 +482,942 @@ export function AdminArtworkManager({
     }
   }
 
-  const adminName = admin.full_name || admin.email;
-  const adminInitial = adminName.charAt(0).toUpperCase();
+  function openCreateDrawer() {
+    setEditingArtwork(null);
+    setForm({
+      ...EMPTY_FORM,
+      event_id: events[0]?.id ?? "",
+    });
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setFormError(null);
+    setIsDrawerOpen(true);
+  }
+
+  function openEditDrawer(art: AdminArtworkRecord) {
+    setEditingArtwork(art);
+    setForm({
+      title: art.title,
+      author_name: art.author_name,
+      class_name: art.class_name ?? "",
+      student_id: art.student_id ?? "",
+      course_name: art.course_name ?? DEFAULT_CATEGORIES[0],
+      event_id: art.event_id ?? "",
+      exhibit_location_note: art.exhibit_location_note ?? DEFAULT_LOCATIONS[0],
+      exhibit_code: art.exhibit_code ?? "",
+      concept_description: art.concept_description ?? "",
+      status: art.status,
+      media_type: art.media_type,
+      youtube_url: art.youtube_url ?? "",
+      image_url: art.cover_image_url,
+    });
+    setSelectedFile(null);
+    setPreviewUrl(art.cover_image_url);
+    setFormError(null);
+    setIsDrawerOpen(true);
+  }
+
+  function handleFilePicked(file: File | null) {
+    if (!file) return;
+    setSelectedFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleFilePicked(file);
+  }
+
+  async function handleResolveYouTube() {
+    if (!form.youtube_url.trim()) {
+      setFormError("Vui lòng dán đường dẫn video YouTube trước.");
+      return;
+    }
+    setIsResolvingYt(true);
+    setFormError(null);
+    try {
+      const res = await fetch("/api/youtube/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: form.youtube_url.trim() }),
+      });
+      const json = (await res.json()) as {
+        video?: {
+          canonicalUrl: string;
+          title: string;
+          thumbnailUrl: string;
+        };
+        error?: string;
+      };
+      if (!res.ok || !json.video) {
+        throw new Error(json.error || "Không thể lấy thông tin từ YouTube.");
+      }
+      setForm((prev) => ({
+        ...prev,
+        youtube_url: json.video!.canonicalUrl,
+        title: prev.title || json.video!.title,
+      }));
+      setPreviewUrl(json.video.thumbnailUrl);
+      showToast("Đã tải thành công thông tin video YouTube.");
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Lỗi kết nối YouTube API."
+      );
+    } finally {
+      setIsResolvingYt(false);
+    }
+  }
+
+  async function handleSaveArtwork(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!form.title.trim() || !form.author_name.trim()) {
+      setFormError("Vui lòng nhập Tên tác phẩm và Tên sinh viên.");
+      return;
+    }
+
+    if (form.media_type === "VIDEO" && !form.youtube_url.trim()) {
+      setFormError("Vui lòng dán đường dẫn video YouTube.");
+      return;
+    }
+
+    if (
+      form.media_type === "IMAGE" &&
+      !editingArtwork &&
+      !selectedFile &&
+      !form.image_url.trim()
+    ) {
+      setFormError("Vui lòng tải ảnh tác phẩm lên.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const fd = new FormData();
+      fd.set("title", form.title.trim());
+      fd.set("author_name", form.author_name.trim());
+      fd.set("class_name", form.class_name.trim());
+      fd.set("student_id", form.student_id.trim());
+      fd.set("course_name", form.course_name.trim());
+      fd.set("event_id", form.event_id);
+      fd.set("exhibit_location_note", form.exhibit_location_note.trim());
+      fd.set("exhibit_code", form.exhibit_code.trim());
+      fd.set("concept_description", form.concept_description.trim());
+      fd.set("status", form.status);
+      fd.set("media_type", form.media_type);
+      if (form.media_type === "VIDEO") {
+        fd.set("youtube_url", form.youtube_url.trim());
+      } else {
+        if (selectedFile) fd.set("image", selectedFile);
+        else if (form.image_url.trim()) fd.set("image_url", form.image_url.trim());
+      }
+
+      const endpoint = editingArtwork
+        ? `/api/admin/artworks/${editingArtwork.id}`
+        : "/api/admin/artworks";
+      const method = editingArtwork ? "PATCH" : "POST";
+
+      const res = await fetch(endpoint, { method, body: fd });
+      const json = (await res.json()) as {
+        artwork?: AdminArtworkRecord;
+        error?: string;
+      };
+      if (!res.ok || !json.artwork) {
+        throw new Error(json.error || "Lưu tác phẩm thất bại.");
+      }
+
+      const saved = json.artwork;
+      if (editingArtwork) {
+        setArtworks((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+        showToast(`Đã cập nhật "${saved.title}".`);
+      } else {
+        setArtworks((prev) => [saved, ...prev]);
+        showToast(`Đã thêm "${saved.title}".`);
+      }
+      setIsDrawerOpen(false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Lỗi lưu tác phẩm.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
-    <div className="gallery-surface min-h-screen bg-white text-[#1F242D] selection:bg-[#FFE4E6] selection:text-[#9F1239]">
-      {/* ================================================================= */}
-      {/* STICKY EDITORIAL STUDIO HEADER                                    */}
-      {/* ================================================================= */}
-      <header className="sticky top-0 z-30 border-b border-[#F0F1F4] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex items-center gap-3.5 min-w-0">
+    <div className="gallery-surface min-h-screen bg-white text-[#0d0c22]">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-[66px] max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="brand-display text-[21px] font-normal leading-none tracking-[0.01em] text-[#111318]"
-            >
-              Đồ Họa TDC
-            </Link>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAFBFD] px-2.5 py-1 text-[11.5px] font-semibold text-[#5B6270] ring-1 ring-black/[0.06]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-              Quản trị tác phẩm
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <Link
-              href="/"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-[#F5F6F8] px-3.5 text-[12.5px] font-medium text-[#23272F] transition-colors hover:bg-[#EAECEF] md:inline-flex"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[13px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Trang chủ</span>
+              <span>Triển lãm</span>
             </Link>
-
-            <Link
-              href="/ranking"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-[#F5F6F8] px-3.5 text-[12.5px] font-medium text-[#23272F] transition-colors hover:bg-[#EAECEF] md:inline-flex"
-            >
-              <Trophy className="h-3.5 w-3.5 text-[#EF4444]" />
-              <span>Bảng Xếp hạng</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={openCreateDrawer}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#181B22] px-4 text-[12.5px] font-semibold text-white transition-all hover:bg-[#2B303C] active:scale-[0.98]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Thêm tác phẩm</span>
-            </button>
-
-            {/* Logged-in Admin Identity */}
-            <div
-              title={`${adminName} (${admin.email})`}
-              className="hidden items-center gap-2 rounded-full bg-[#FAFBFD] py-1 pr-3 pl-1 ring-1 ring-black/[0.06] lg:flex"
-            >
-              {admin.avatar_url ? (
-                <img
-                  src={admin.avatar_url}
-                  alt={adminName}
-                  referrerPolicy="no-referrer"
-                  className="h-7 w-7 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#181B22] text-[11px] font-semibold text-white">
-                  {adminInitial}
-                </div>
-              )}
-              <span className="max-w-[120px] truncate text-[12px] font-medium text-[#23272F]">
-                {adminName}
+            <div className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
+            <div className="flex items-center gap-2">
+              <span className="text-[15px] font-bold text-[#0d0c22]">
+                {isAdmin ? "Quản trị Triển lãm" : "Khu vực Duyệt bài"}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  isAdmin
+                    ? "bg-[#0d0c22] text-white"
+                    : "bg-[#fdedf3] text-[#ea4c89]"
+                }`}
+              >
+                {!isAdmin && <GraduationCap className="h-3 w-3" />}
+                {isAdmin ? "Admin" : "Giáo viên"}
               </span>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/ranking"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] sm:inline-flex"
+            >
+              <Trophy className="h-3.5 w-3.5 text-[#ea4c89]" />
+              <span>Bảng Xếp hạng</span>
+            </Link>
+            <span className="hidden max-w-[180px] truncate text-[12.5px] text-[#6e6d7a] md:inline">
+              {admin.email}
+            </span>
           </div>
         </div>
       </header>
 
-      {/* ================================================================= */}
-      {/* MAIN CONTENT AREA                                                 */}
-      {/* ================================================================= */}
-      <main className="mx-auto max-w-[1320px] px-5 pt-8 pb-16 sm:px-8">
-        {/* Title & Quiet Metric Strip */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[#F0F1F4] pb-7 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[#14161B]">
-              Quản lý Tác phẩm
-            </h1>
-            <p className="mt-1 text-[13.5px] text-[#7E8594]">
-              Tải ảnh poster lên Supabase, chỉnh sửa thông tin và bật/tắt hiển
-              thị trực tiếp lên phòng trưng bày &amp; Tháp Xếp hạng 3D.
-            </p>
-          </div>
+      <main className="mx-auto max-w-[1320px] px-5 pt-7 pb-20 sm:px-8">
+        {/* Role Navigation Tabs */}
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-[#e7e7e9] pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("ARTWORKS")}
+              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
+                activeTab === "ARTWORKS"
+                  ? "bg-[#0d0c22] text-white"
+                  : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
+              }`}
+            >
+              <ImagePlus className="h-4 w-4" />
+              <span>Tác phẩm & Duyệt bài</span>
+              {counts.pending > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ea4c89] px-1.5 text-[11px] font-bold text-white tabular-nums">
+                  {counts.pending}
+                </span>
+              )}
+            </button>
 
-          <dl className="flex flex-wrap items-center gap-6 text-[13px]">
-            <div>
-              <dt className="text-[11.5px] font-medium text-[#98A0AE]">
-                Tổng tác phẩm
-              </dt>
-              <dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[#14161B]">
-                {stats.total}
-              </dd>
-            </div>
-            <div className="h-8 w-px bg-[#ECEEF2]" aria-hidden="true" />
-            <div>
-              <dt className="text-[11.5px] font-medium text-[#98A0AE]">
-                Đang hiển thị
-              </dt>
-              <dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-emerald-600">
-                {stats.published}
-              </dd>
-            </div>
-            <div className="h-8 w-px bg-[#ECEEF2]" aria-hidden="true" />
-            <div>
-              <dt className="text-[11.5px] font-medium text-[#98A0AE]">
-                Đang ẩn / Nháp
-              </dt>
-              <dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[#6B7280]">
-                {stats.hidden}
-              </dd>
-            </div>
-            <div className="h-8 w-px bg-[#ECEEF2]" aria-hidden="true" />
-            <div>
-              <dt className="text-[11.5px] font-medium text-[#98A0AE]">
-                Tổng bình chọn
-              </dt>
-              <dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[#EF4444]">
-                {stats.totalVotes.toLocaleString("vi-VN")}
-              </dd>
-            </div>
-          </dl>
-        </div>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("EVENTS")}
+                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
+                    activeTab === "EVENTS"
+                      ? "bg-[#0d0c22] text-white"
+                      : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
+                  }`}
+                >
+                  <Calendar className="h-4 w-4" />
+                  <span>Sự kiện</span>
+                  <span className="text-[11.5px] opacity-70 tabular-nums">
+                    ({events.length})
+                  </span>
+                </button>
 
-        {/* Search + Filter Toolbar */}
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#A0A8B6]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tên tác phẩm, sinh viên, lớp, hạng mục..."
-              className="h-10 w-full rounded-full bg-[#F5F6F8] pr-9 pl-10 text-[13px] text-[#1F242D] placeholder:text-[#A0A8B6] transition-colors focus:bg-[#EEF0F4] focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Xóa tìm kiếm"
-                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[#98A0AE] hover:text-[#181B22]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("USERS")}
+                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
+                    activeTab === "USERS"
+                      ? "bg-[#0d0c22] text-white"
+                      : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
+                  }`}
+                >
+                  <Users className="h-4 w-4" />
+                  <span>Phân quyền Giáo viên</span>
+                </button>
+              </>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center rounded-full bg-[#F5F6F8] p-1">
-              {(
-                [
-                  { id: "ALL", label: `Tất cả (${stats.total})` },
-                  { id: "PUBLISHED", label: `Đang hiển thị (${stats.published})` },
-                  { id: "HIDDEN", label: `Đang ẩn (${stats.hidden})` },
-                ] as const
-              ).map((tab) => {
-                const active = statusFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setStatusFilter(tab.id)}
-                    className={`cursor-pointer rounded-full px-3 py-1.5 text-[12px] tabular-nums transition-all ${
-                      active
-                        ? "bg-white font-semibold text-[#181B22] shadow-xs"
-                        : "font-medium text-[#6B7280] hover:text-[#181B22]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+          {activeTab === "ARTWORKS" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={refreshAll}
+                disabled={isRefreshing}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#524b63] hover:bg-[#faf9fb] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                />
+                <span>Làm mới</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => refreshFromServer(false)}
-              disabled={isRefreshing}
-              title="Đồng bộ lại từ Supabase"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#5B6270] transition-colors hover:bg-[#EAECEF] hover:text-[#181B22] disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-              />
-            </button>
-          </div>
-        </div>
+              {isAdmin && artworks.length === 0 && (
+                <button
+                  type="button"
+                  onClick={handleSeedCurated}
+                  disabled={isSeeding}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-[#faf9fb] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#f3f3f6] disabled:opacity-50"
+                >
+                  {isSeeding ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Database className="h-3.5 w-3.5 text-[#ea4c89]" />
+                  )}
+                  <span>Nạp 10 bài mẫu</span>
+                </button>
+              )}
 
-        {/* =============================================================== */}
-        {/* ARTWORKS LIST / EMPTY STATE                                     */}
-        {/* =============================================================== */}
-        {artworks.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[#DFE3EA] bg-[#FAFBFD] px-6 py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#181B22] shadow-xs ring-1 ring-black/[0.06]">
-              <ImagePlus className="h-5 w-5" />
-            </div>
-            <h2 className="mt-4 text-[17px] font-semibold text-[#14161B]">
-              Cơ sở dữ liệu Supabase chưa có tác phẩm nào
-            </h2>
-            <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#7E8594]">
-              Trang chủ và Tháp 3D hiện đang hiển thị bộ sưu tập mẫu tạm thời.
-              Bạn có thể tải tác phẩm thật lên ngay hoặc nạp nhanh 10 tác phẩm
-              mẫu hiện tại vào Supabase để bắt đầu quản lý.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={openCreateDrawer}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#181B22] px-5 text-[13px] font-semibold text-white transition hover:bg-[#2B303C]"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Thêm tác phẩm mới</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSeedCurated}
-                disabled={isSeeding}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white px-5 text-[13px] font-medium text-[#1F242D] ring-1 ring-black/[0.08] transition hover:bg-[#F5F6F8] disabled:opacity-60"
-              >
-                {isSeeding ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Database className="h-4 w-4 text-[#5B6270]" />
-                )}
-                <span>
-                  {isSeeding
-                    ? "Đang nạp vào Supabase..."
-                    : "Nạp 10 tác phẩm mẫu vào Supabase"}
-                </span>
+                <span>Thêm tác phẩm</span>
               </button>
             </div>
-          </div>
-        ) : filteredArtworks.length === 0 ? (
-          <div className="mt-10 rounded-2xl bg-[#FAFBFD] py-14 text-center ring-1 ring-black/[0.045]">
-            <p className="text-[14px] font-medium text-[#23272F]">
-              Không tìm thấy tác phẩm nào phù hợp.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setStatusFilter("ALL");
-              }}
-              className="mt-3 cursor-pointer rounded-full bg-white px-4 py-1.5 text-[12px] font-medium text-[#5B6270] ring-1 ring-black/[0.07] hover:text-[#181B22]"
-            >
-              Xóa bộ lọc
-            </button>
-          </div>
-        ) : (
-          <div className="mt-6 overflow-hidden rounded-[18px] bg-white ring-1 ring-black/[0.06]">
-            {/* Subtle Table Header (Desktop) */}
-            <div className="hidden grid-cols-12 items-center gap-4 border-b border-[#F0F1F4] bg-[#FAFBFD] px-5 py-3 text-[11.5px] font-semibold text-[#7E8594] md:grid">
-              <div className="col-span-5">Tác phẩm &amp; Tác giả</div>
-              <div className="col-span-3">Hạng mục &amp; Khu vực</div>
-              <div className="col-span-1 text-center">Bình chọn</div>
-              <div className="col-span-2 text-center">Trạng thái</div>
-              <div className="col-span-1 text-right">Thao tác</div>
+          )}
+        </div>
+
+        {/* =============================================================== */}
+        {/* TAB 1: ARTWORKS & MODERATION                                    */}
+        {/* =============================================================== */}
+        {activeTab === "ARTWORKS" && (
+          <div className="space-y-6">
+            {/* Compact Stats Strip */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
+                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
+                  Chờ duyệt
+                </div>
+                <div className="mt-1 text-[24px] font-bold text-[#ea4c89] tabular-nums">
+                  {counts.pending}
+                </div>
+              </div>
+              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
+                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
+                  Đã duyệt công khai
+                </div>
+                <div className="mt-1 text-[24px] font-bold text-[#0d0c22] tabular-nums">
+                  {counts.published}
+                </div>
+              </div>
+              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
+                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
+                  Bị từ chối
+                </div>
+                <div className="mt-1 text-[24px] font-bold text-[#524b63] tabular-nums">
+                  {counts.rejected}
+                </div>
+              </div>
+              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
+                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
+                  Tổng lượt bình chọn
+                </div>
+                <div className="mt-1 text-[24px] font-bold text-[#0d0c22] tabular-nums">
+                  {counts.totalVotes}
+                </div>
+              </div>
             </div>
 
-            <div className="divide-y divide-[#F1F2F5]">
-              {filteredArtworks.map((item) => {
-                const isPublished = item.status === "PUBLISHED";
-                const isToggling = Boolean(togglingIds[item.id]);
-
-                return (
-                  <div
-                    key={item.id}
-                    className="group grid grid-cols-1 items-center gap-4 px-5 py-4 transition-colors hover:bg-[#FAFBFD] md:grid-cols-12"
+            {/* Filter Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "ALL", label: `Tất cả (${counts.total})` },
+                    { key: "PENDING", label: `Chờ duyệt (${counts.pending})` },
+                    { key: "PUBLISHED", label: `Đã duyệt (${counts.published})` },
+                    { key: "REJECTED", label: `Từ chối (${counts.rejected})` },
+                    { key: "HIDDEN", label: `Đang ẩn (${counts.hidden})` },
+                  ] as Array<{ key: StatusFilter; label: string }>
+                ).map((pill) => (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => setStatusFilter(pill.key)}
+                    className={`h-8 cursor-pointer rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
+                      statusFilter === pill.key
+                        ? "bg-[#0d0c22] text-white"
+                        : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0]"
+                    }`}
                   >
-                    {/* Thumbnail + Title + Author */}
-                    <div className="flex items-center gap-3.5 min-w-0 md:col-span-5">
-                      <div className="relative h-[68px] w-[54px] shrink-0 overflow-hidden rounded-[8px] bg-[#F5F6F8] ring-1 ring-black/[0.06]">
-                        <img
-                          src={item.cover_thumb_url || item.cover_image_url}
-                          alt={item.title}
-                          className={`h-full w-full object-cover transition-opacity ${
-                            isPublished ? "opacity-100" : "opacity-55 grayscale"
-                          }`}
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[#181B22]">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 truncate text-[12.5px] text-[#6B7280]">
-                          {item.author_name}
-                          {item.class_name ? ` · ${item.class_name}` : ""}
-                          {item.student_id ? ` · ${item.student_id}` : ""}
-                        </p>
-                      </div>
-                    </div>
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
 
-                    {/* Category & Location */}
-                    <div className="min-w-0 md:col-span-3">
-                      <span className="inline-block max-w-full truncate rounded-full bg-[#F5F6F8] px-2.5 py-0.5 text-[11.5px] font-medium text-[#4B5563]">
-                        {item.course_name || "Thiết kế Đồ họa"}
-                      </span>
-                      <p className="mt-1 truncate text-[12px] text-[#98A0AE]">
-                        {item.exhibit_location_note || "Sảnh trưng bày A"}
-                      </p>
-                    </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={eventFilter}
+                  onChange={(e) => setEventFilter(e.target.value)}
+                  className="h-9 rounded-full border border-[#e7e7e9] bg-[#faf9fb] px-3.5 text-[12.5px] font-medium text-[#0d0c22] outline-none focus:border-[#0d0c22]"
+                >
+                  <option value="ALL">Tất cả sự kiện</option>
+                  <option value="NONE">Chưa gắn sự kiện</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.code} — {ev.name}
+                    </option>
+                  ))}
+                </select>
 
-                    {/* Votes */}
-                    <div className="flex items-center gap-1.5 text-[13px] font-semibold tabular-nums text-[#23272F] md:col-span-1 md:justify-center">
-                      <Heart className="h-3.5 w-3.5 fill-[#EF4444] text-[#EF4444]" />
-                      <span>{item.vote_count}</span>
-                    </div>
-
-                    {/* 1-Click Publish / Hide Toggle */}
-                    <div className="flex items-center md:col-span-2 md:justify-center">
-                      <button
-                        type="button"
-                        disabled={isToggling}
-                        onClick={() => handleToggleStatus(item)}
-                        title={
-                          isPublished
-                            ? "Bấm để ẩn khỏi triển lãm"
-                            : "Bấm để hiển thị lên triển lãm"
-                        }
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition-all active:scale-95 disabled:opacity-60 ${
-                          isPublished
-                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 hover:bg-emerald-100"
-                            : "bg-[#F3F4F6] text-[#6B7280] ring-1 ring-black/[0.06] hover:bg-[#E5E7EB] hover:text-[#181B22]"
-                        }`}
-                      >
-                        {isToggling ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : isPublished ? (
-                          <Eye className="h-3.5 w-3.5" />
-                        ) : (
-                          <EyeOff className="h-3.5 w-3.5" />
-                        )}
-                        <span>{isPublished ? "Đang hiển thị" : "Đang ẩn"}</span>
-                      </button>
-                    </div>
-
-                    {/* Edit & Delete Actions */}
-                    <div className="flex items-center justify-end gap-1.5 md:col-span-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditDrawer(item)}
-                        title="Chỉnh sửa tác phẩm"
-                        aria-label={`Chỉnh sửa ${item.title}`}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#4B5563] transition-colors hover:bg-[#181B22] hover:text-white"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingTarget(item)}
-                        title="Xóa tác phẩm"
-                        aria-label={`Xóa ${item.title}`}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#6B7280] transition-colors hover:bg-[#FEF2F2] hover:text-[#DC2626]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#98959f]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm tên bài, sinh viên, vị trí..."
+                    className="h-9 w-full rounded-full border border-[#e7e7e9] bg-[#faf9fb] pr-3 pl-9 text-[12.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+                  />
+                </div>
+              </div>
             </div>
+
+            {/* Artworks Table */}
+            {filteredArtworks.length === 0 ? (
+              <div className="rounded-[20px] border border-dashed border-[#e7e7e9] bg-[#faf9fb] px-6 py-14 text-center">
+                <p className="text-[14px] font-semibold text-[#0d0c22]">
+                  Không có tác phẩm nào phù hợp bộ lọc hiện tại.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-[18px] border border-[#e7e7e9] bg-white">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[900px] text-left">
+                    <thead>
+                      <tr className="border-b border-[#e7e7e9] bg-[#faf9fb] text-[11.5px] font-semibold text-[#6e6d7a]">
+                        <th className="px-4 py-3">Tác phẩm</th>
+                        <th className="px-4 py-3">Sinh viên</th>
+                        <th className="px-4 py-3">Sự kiện & Vị trí</th>
+                        <th className="px-4 py-3">Trạng thái</th>
+                        <th className="px-4 py-3 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f3f3f6] text-[13px]">
+                      {filteredArtworks.map((art) => {
+                        const isBusy = Boolean(togglingIds[art.id]);
+                        return (
+                          <tr key={art.id} className="hover:bg-[#faf9fb]/60">
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[10px] bg-[#ecebf0] ring-1 ring-black/[0.06]">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={art.cover_thumb_url || art.cover_image_url}
+                                    alt={art.title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                  {art.media_type === "VIDEO" && (
+                                    <span className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0d0c22]/85 text-white">
+                                      <Play className="h-2.5 w-2.5 fill-current" />
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="min-w-0 max-w-[260px]">
+                                  <div className="truncate font-bold text-[#0d0c22]">
+                                    {art.title}
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#6e6d7a]">
+                                    <span>
+                                      {art.media_type === "VIDEO"
+                                        ? "Video YouTube"
+                                        : "Ảnh"}
+                                    </span>
+                                    <span>·</span>
+                                    <span className="inline-flex items-center gap-1 tabular-nums">
+                                      <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
+                                      {art.vote_count}
+                                    </span>
+                                  </div>
+                                  {art.status === "REJECTED" &&
+                                    art.rejection_reason && (
+                                      <p className="mt-1 line-clamp-1 text-[11px] text-rose-600">
+                                        Lý do: {art.rejection_reason}
+                                      </p>
+                                    )}
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3.5">
+                              <div className="font-semibold text-[#0d0c22]">
+                                {art.author_name}
+                              </div>
+                              <div className="mt-0.5 text-[11.5px] text-[#6e6d7a]">
+                                {[art.student_id, art.class_name]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"}
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3.5">
+                              {art.event_name ? (
+                                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#fdedf3] px-2.5 py-0.5 text-[11px] font-semibold text-[#ea4c89]">
+                                  <span>{art.event_code}</span>
+                                  <span className="max-w-[140px] truncate">
+                                    {art.event_name}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-[11.5px] text-[#98959f]">
+                                  Triển lãm chung
+                                </span>
+                              )}
+                              <div className="mt-1 flex items-center gap-1 text-[12px] text-[#524b63]">
+                                <MapPin className="h-3 w-3 text-[#98959f]" />
+                                <span>
+                                  {art.exhibit_location_note || "Chưa gán vị trí"}
+                                  {art.exhibit_code ? ` (${art.exhibit_code})` : ""}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3.5">
+                              {renderStatusBadge(art.status)}
+                            </td>
+
+                            <td className="px-4 py-3.5 text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {(art.status === "PENDING" ||
+                                  art.status === "REJECTED") && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => openApproveModal(art)}
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                                    >
+                                      <Check className="h-3.5 w-3.5" />
+                                      <span>Duyệt</span>
+                                    </button>
+                                    {art.status === "PENDING" && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openRejectModal(art)}
+                                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[12px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                        <span>Từ chối</span>
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+
+                                {art.status === "PUBLISHED" && art.qr_token && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setQrTarget(art)}
+                                    title="Xem & tải mã QR"
+                                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#e7e7e9] bg-white px-2.5 text-[12px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb]"
+                                  >
+                                    <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
+                                    <span>QR</span>
+                                  </button>
+                                )}
+
+                                {(art.status === "PUBLISHED" ||
+                                  art.status === "DRAFT") && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleTogglePublish(art)}
+                                    title={
+                                      art.status === "PUBLISHED"
+                                        ? "Ẩn khỏi trang chủ"
+                                        : "Hiển thị lại"
+                                    }
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#e7e7e9] text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22] disabled:opacity-40"
+                                  >
+                                    {art.status === "PUBLISHED" ? (
+                                      <EyeOff className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Eye className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => openEditDrawer(art)}
+                                  title="Chỉnh sửa & gán vị trí"
+                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#e7e7e9] text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+
+                                {isAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingTarget(art)}
+                                    title="Xóa vĩnh viễn"
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#e7e7e9] text-[#524b63] hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
+        )}
+
+        {/* =============================================================== */}
+        {/* TAB 2: EVENTS (ADMIN ONLY)                                      */}
+        {/* =============================================================== */}
+        {activeTab === "EVENTS" && isAdmin && (
+          <AdminEventsPanel
+            events={events}
+            artworks={artworks}
+            onEventsChange={setEvents}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* =============================================================== */}
+        {/* TAB 3: TEACHER ROLES (ADMIN ONLY)                               */}
+        {/* =============================================================== */}
+        {activeTab === "USERS" && isAdmin && (
+          <AdminUsersPanel
+            users={users}
+            onUsersChange={setUsers}
+            onNotify={showToast}
+          />
         )}
       </main>
 
       {/* ================================================================= */}
-      {/* SLIDE-OVER DRAWER: CREATE / EDIT ARTWORK                          */}
+      {/* APPROVE + ASSIGN LOCATION MODAL                                   */}
+      {/* ================================================================= */}
+      {approvingTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isApproving) {
+              setApprovingTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060318]/55 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleConfirmApprove}
+            className="w-full max-w-[440px] overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]"
+          >
+            <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
+              <h3 className="text-[16px] font-bold text-[#0d0c22]">
+                Duyệt tác phẩm & Gán vị trí
+              </h3>
+              <button
+                type="button"
+                onClick={() => setApprovingTarget(null)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] hover:bg-[#f3f3f6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <div className="rounded-xl bg-[#faf9fb] p-3 text-[13px]">
+                <div className="font-bold text-[#0d0c22]">
+                  {approvingTarget.title}
+                </div>
+                <div className="mt-0.5 text-[12px] text-[#6e6d7a]">
+                  {approvingTarget.author_name}
+                  {approvingTarget.class_name
+                    ? ` · ${approvingTarget.class_name}`
+                    : ""}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Vị trí trưng bày *
+                </label>
+                <input
+                  type="text"
+                  required
+                  list="exhibit-location-suggestions"
+                  value={approveLocation}
+                  onChange={(e) => setApproveLocation(e.target.value)}
+                  placeholder="VD: Sảnh trưng bày A · Bảng 05"
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+                />
+                <datalist id="exhibit-location-suggestions">
+                  {DEFAULT_LOCATIONS.map((loc) => (
+                    <option key={loc} value={loc} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Mã vị trí (tuỳ chọn)
+                </label>
+                <input
+                  type="text"
+                  value={approveCode}
+                  onChange={(e) => setApproveCode(e.target.value.toUpperCase())}
+                  placeholder="VD: A-05"
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 font-mono text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setApprovingTarget(null)}
+                  className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isApproving}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {isApproving && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  <span>Duyệt & Mở QR</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* REJECT MODAL                                                      */}
+      {/* ================================================================= */}
+      {rejectingTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isRejecting) {
+              setRejectingTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060318]/55 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleConfirmReject}
+            className="w-full max-w-[440px] overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]"
+          >
+            <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
+              <h3 className="text-[16px] font-bold text-[#0d0c22]">
+                Từ chối tác phẩm
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectingTarget(null)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] hover:bg-[#f3f3f6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <p className="text-[13px] text-[#524b63]">
+                Sinh viên sẽ thấy lý do này tại trang{" "}
+                <strong>Tác phẩm của tôi</strong> để chỉnh sửa và nộp lại.
+              </p>
+              <textarea
+                rows={3}
+                required
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="VD: Ảnh bị mờ hoặc sai chủ đề sự kiện, vui lòng tải ảnh độ phân giải cao hơn..."
+                className="w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] p-3 text-[13.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectingTarget(null)}
+                  className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRejecting}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-rose-600 px-5 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {isRejecting && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  <span>Xác nhận từ chối</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* DELETE CONFIRM MODAL (ADMIN ONLY)                                 */}
+      {/* ================================================================= */}
+      {deletingTarget && isAdmin && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isDeleting) {
+              setDeletingTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060318]/55 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-[400px] rounded-[20px] bg-white p-6 shadow-2xl ring-1 ring-black/[0.08]">
+            <h3 className="text-[16px] font-bold text-[#0d0c22]">
+              Xóa vĩnh viễn tác phẩm?
+            </h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#6e6d7a]">
+              Tác phẩm <strong>{deletingTarget.title}</strong> cùng toàn bộ lượt
+              bình chọn liên quan sẽ bị xóa vĩnh viễn khỏi Supabase.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeletingTarget(null)}
+                className="h-9 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[12.5px] font-semibold text-[#524b63]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-rose-600 px-4 text-[12.5px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Xóa vĩnh viễn</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* CREATE / EDIT ARTWORK DRAWER                                      */}
       {/* ================================================================= */}
       {isDrawerOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={
-            editingArtwork ? "Chỉnh sửa tác phẩm" : "Thêm tác phẩm mới"
-          }
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSaving) {
               setIsDrawerOpen(false);
             }
           }}
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[#060318]/50 backdrop-blur-xs"
         >
-          <div className="flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-[#F0F1F4] px-6 py-4">
-              <div>
-                <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#14161B]">
-                  {editingArtwork ? "Chỉnh sửa tác phẩm" : "Thêm tác phẩm mới"}
-                </h2>
-                <p className="text-[12px] text-[#7E8594]">
-                  Ảnh tải lên sẽ tự động tối ưu WebP và lưu trên Supabase
-                  Storage.
-                </p>
-              </div>
+          <div className="flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
+              <h3 className="text-[16px] font-bold text-[#0d0c22]">
+                {editingArtwork ? "Chỉnh sửa tác phẩm" : "Thêm tác phẩm mới"}
+              </h3>
               <button
                 type="button"
-                disabled={isSaving}
                 onClick={() => setIsDrawerOpen(false)}
-                aria-label="Đóng biểu mẫu"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#5B6270] hover:bg-[#EAECEF] hover:text-[#181B22]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] hover:bg-[#f3f3f6]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Form Body */}
             <form
-              id="artwork-admin-form"
               onSubmit={handleSaveArtwork}
-              className="flex-1 space-y-5 overflow-y-auto px-6 py-5"
+              className="flex-1 space-y-4 overflow-y-auto p-6"
             >
               {formError && (
-                <div className="rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-[12.5px] font-medium text-[#DC2626] ring-1 ring-[#EF4444]/20">
+                <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
                   {formError}
                 </div>
               )}
 
-              {/* Drag & Drop Image Upload Zone */}
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1F242D]">
-                  Ảnh tác phẩm {!editingArtwork && <span className="text-[#EF4444]">*</span>}
-                </label>
+              {/* Media Type Toggle */}
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#faf9fb] p-1 ring-1 ring-[#e7e7e9]">
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, media_type: "IMAGE" }))}
+                  className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
+                    form.media_type === "IMAGE"
+                      ? "bg-[#0d0c22] text-white"
+                      : "text-[#524b63] hover:text-[#0d0c22]"
+                  }`}
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  <span>Tác phẩm Ảnh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, media_type: "VIDEO" }))}
+                  className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
+                    form.media_type === "VIDEO"
+                      ? "bg-[#0d0c22] text-white"
+                      : "text-[#524b63] hover:text-[#0d0c22]"
+                  }`}
+                >
+                  <Video className="h-4 w-4" />
+                  <span>Video YouTube</span>
+                </button>
+              </div>
 
+              {form.media_type === "VIDEO" ? (
+                <div className="space-y-2.5">
+                  <label className="block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Đường dẫn YouTube *
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={form.youtube_url}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, youtube_url: e.target.value }))
+                      }
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className="h-10 flex-1 rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={isResolvingYt}
+                      onClick={handleResolveYouTube}
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0d0c22] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#3a3546] disabled:opacity-50"
+                    >
+                      {isResolvingYt && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      <span>Lấy video</span>
+                    </button>
+                  </div>
+                  {previewUrl && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={previewUrl}
+                      alt="YouTube preview"
+                      className="h-44 w-full rounded-xl object-cover ring-1 ring-[#e7e7e9]"
+                    />
+                  )}
+                </div>
+              ) : (
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -883,338 +1426,248 @@ export function AdminArtworkManager({
                   onDragLeave={() => setIsDraggingFile(false)}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 transition-colors ${
+                  className={`cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
                     isDraggingFile
-                      ? "border-[#181B22] bg-[#F5F6F8]"
-                      : "border-[#E2E6EE] bg-[#FAFBFD] hover:border-[#B4BAC6]"
+                      ? "border-[#ea4c89] bg-[#fdedf3]/50"
+                      : "border-[#e7e7e9] bg-[#faf9fb] hover:border-[#98959f]"
                   }`}
                 >
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                    accept="image/*"
                     className="hidden"
                     onChange={(e) =>
-                      handleSelectImageFile(e.target.files?.[0] ?? null)
+                      handleFilePicked(e.target.files?.[0] ?? null)
                     }
                   />
-
                   {previewUrl ? (
-                    <div className="flex w-full items-center gap-4">
-                      <img
-                        src={previewUrl}
-                        alt="Xem trước tác phẩm"
-                        className="h-28 w-22 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-black/[0.08]"
-                      />
-                      <div className="min-w-0 flex-1 text-left">
-                        <p className="truncate text-[13px] font-semibold text-[#181B22]">
-                          {selectedFile
-                            ? selectedFile.name
-                            : "Ảnh tác phẩm hiện tại"}
-                        </p>
-                        <p className="mt-0.5 text-[11.5px] text-[#7E8594]">
-                          {selectedFile
-                            ? `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB · Sẵn sàng tải lên`
-                            : "Bấm vào đây hoặc kéo ảnh mới vào để thay thế"}
-                        </p>
-                        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-medium text-[#23272F] ring-1 ring-black/[0.08]">
-                          <UploadCloud className="h-3.5 w-3.5" />
-                          Chọn ảnh khác
-                        </span>
-                      </div>
-                    </div>
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={previewUrl}
+                      alt="Preview"
+                      className="mx-auto max-h-48 rounded-xl object-contain"
+                    />
                   ) : (
-                    <div className="py-3 text-center">
-                      <UploadCloud className="mx-auto h-7 w-7 text-[#98A0AE]" />
-                      <p className="mt-2 text-[13px] font-medium text-[#1F242D]">
-                        Kéo thả ảnh vào đây hoặc bấm để chọn tệp
-                      </p>
-                      <p className="mt-0.5 text-[11.5px] text-[#98A0AE]">
-                        JPG, PNG, WebP, AVIF · Tối đa 15MB
+                    <div className="py-4">
+                      <UploadCloud className="mx-auto h-8 w-8 text-[#98959f]" />
+                      <p className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
+                        Chọn hoặc kéo thả ảnh tác phẩm (tối đa 15MB)
                       </p>
                     </div>
                   )}
                 </div>
-              </div>
+              )}
 
-              {/* Title */}
               <div>
-                <label
-                  htmlFor="art-title"
-                  className="block text-[12.5px] font-semibold text-[#1F242D]"
-                >
-                  Tên tác phẩm <span className="text-[#EF4444]">*</span>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Tên tác phẩm *
                 </label>
                 <input
-                  id="art-title"
                   type="text"
                   required
                   value={form.title}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, title: e.target.value }))
+                    setForm((f) => ({ ...f, title: e.target.value }))
                   }
-                  placeholder="Ví dụ: Form & Noise — In Risograph"
-                  className="mt-1.5 h-10 w-full rounded-xl bg-[#FAFBFD] px-3.5 text-[13px] text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
                 />
               </div>
 
-              {/* Student Name + Class */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="art-author"
-                    className="block text-[12.5px] font-semibold text-[#1F242D]"
-                  >
-                    Tên sinh viên <span className="text-[#EF4444]">*</span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Sinh viên thực hiện *
                   </label>
                   <input
-                    id="art-author"
                     type="text"
                     required
                     value={form.author_name}
                     onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        author_name: e.target.value,
-                      }))
+                      setForm((f) => ({ ...f, author_name: e.target.value }))
                     }
-                    placeholder="Nguyễn Minh Khôi"
-                    className="mt-1.5 h-10 w-full rounded-xl bg-[#FAFBFD] px-3.5 text-[13px] text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
                   />
                 </div>
-
                 <div>
-                  <label
-                    htmlFor="art-class"
-                    className="block text-[12.5px] font-semibold text-[#1F242D]"
-                  >
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                     Lớp
                   </label>
                   <input
-                    id="art-class"
                     type="text"
                     value={form.class_name}
                     onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        class_name: e.target.value,
-                      }))
+                      setForm((f) => ({ ...f, class_name: e.target.value }))
                     }
                     placeholder="ĐH22-A1"
-                    className="mt-1.5 h-10 w-full rounded-xl bg-[#FAFBFD] px-3.5 text-[13px] text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
                   />
                 </div>
               </div>
 
-              {/* Category + Location */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="art-category"
-                    className="block text-[12.5px] font-semibold text-[#1F242D]"
-                  >
-                    Hạng mục
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    MSSV
                   </label>
-                  <select
-                    id="art-category"
+                  <input
+                    type="text"
+                    value={form.student_id}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, student_id: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Thể loại / Môn học
+                  </label>
+                  <input
+                    type="text"
+                    list="admin-category-suggestions"
                     value={form.course_name}
                     onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        course_name: e.target.value,
-                      }))
+                      setForm((f) => ({ ...f, course_name: e.target.value }))
                     }
-                    className="mt-1.5 h-10 w-full rounded-xl bg-[#FAFBFD] px-3 text-[13px] text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
-                  >
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                  />
+                  <datalist id="admin-category-suggestions">
+                    {categorySuggestions.map((cat) => (
+                      <option key={cat} value={cat} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
+              </div>
 
-                <div>
-                  <label
-                    htmlFor="art-location"
-                    className="block text-[12.5px] font-semibold text-[#1F242D]"
-                  >
-                    Khu vực trưng bày
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Sự kiện
+                </label>
+                <select
+                  value={form.event_id}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, event_id: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                >
+                  <option value="">Triển lãm chung (không gắn sự kiện)</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.code} — {ev.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Vị trí trưng bày
                   </label>
-                  <select
-                    id="art-location"
+                  <input
+                    type="text"
                     value={form.exhibit_location_note}
                     onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
+                      setForm((f) => ({
+                        ...f,
                         exhibit_location_note: e.target.value,
                       }))
                     }
-                    className="mt-1.5 h-10 w-full rounded-xl bg-[#FAFBFD] px-3 text-[13px] text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
-                  >
-                    {DEFAULT_LOCATIONS.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="VD: Sảnh A · Bảng 05"
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Mã vị trí
+                  </label>
+                  <input
+                    type="text"
+                    value={form.exhibit_code}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        exhibit_code: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    placeholder="A-05"
+                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 font-mono text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                  />
                 </div>
               </div>
 
-              {/* Description */}
               <div>
-                <label
-                  htmlFor="art-desc"
-                  className="block text-[12.5px] font-semibold text-[#1F242D]"
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Trạng thái
+                </label>
+                <select
+                  value={form.status}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      status: e.target.value as ArtworkStatus,
+                    }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
                 >
+                  <option value="PUBLISHED">Đã duyệt (Hiển thị công khai)</option>
+                  <option value="PENDING">Chờ duyệt</option>
+                  <option value="REJECTED">Bị từ chối</option>
+                  <option value="DRAFT">Đang ẩn (Nháp)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Mô tả ý tưởng
                 </label>
                 <textarea
-                  id="art-desc"
                   rows={3}
                   value={form.concept_description}
                   onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
+                    setForm((f) => ({
+                      ...f,
                       concept_description: e.target.value,
                     }))
                   }
-                  placeholder="Mô tả ngắn gọn ý tưởng, chất liệu in hoặc thông điệp đồ án..."
-                  className="mt-1.5 w-full resize-none rounded-xl bg-[#FAFBFD] p-3 text-[13px] leading-relaxed text-[#181B22] ring-1 ring-black/[0.08] transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#181B22]"
+                  className="w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] p-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
                 />
               </div>
 
-              {/* Publish Status Toggle */}
-              <div>
-                <span className="block text-[12.5px] font-semibold text-[#1F242D]">
-                  Trạng thái hiển thị
-                </span>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, status: "PUBLISHED" }))
-                    }
-                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-[12.5px] font-semibold transition ${
-                      form.status === "PUBLISHED"
-                        ? "bg-[#181B22] text-white"
-                        : "bg-[#F5F6F8] text-[#5B6270] hover:bg-[#EAECEF]"
-                    }`}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>Hiển thị ngay</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, status: "DRAFT" }))
-                    }
-                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-[12.5px] font-semibold transition ${
-                      form.status !== "PUBLISHED"
-                        ? "bg-[#181B22] text-white"
-                        : "bg-[#F5F6F8] text-[#5B6270] hover:bg-[#EAECEF]"
-                    }`}
-                  >
-                    <EyeOff className="h-3.5 w-3.5" />
-                    <span>Lưu nháp / Ẩn</span>
-                  </button>
-                </div>
+              <div className="flex items-center justify-end gap-2 border-t border-[#e7e7e9] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white hover:bg-[#3a3546] disabled:opacity-50"
+                >
+                  {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>
+                    {editingArtwork ? "Lưu cập nhật" : "Lưu tác phẩm"}
+                  </span>
+                </button>
               </div>
             </form>
-
-            {/* Drawer Footer */}
-            <div className="flex items-center justify-end gap-2.5 border-t border-[#F0F1F4] px-6 py-4">
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={() => setIsDrawerOpen(false)}
-                className="h-10 cursor-pointer rounded-full bg-[#F5F6F8] px-4 text-[12.5px] font-medium text-[#23272F] transition hover:bg-[#EAECEF]"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                form="artwork-admin-form"
-                disabled={isSaving}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#181B22] px-5 text-[12.5px] font-semibold text-white transition hover:bg-[#2B303C] disabled:opacity-60"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    <span>
-                      {editingArtwork ? "Lưu thay đổi" : "Đăng tác phẩm"}
-                    </span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
         </div>
       )}
 
-      {/* ================================================================= */}
-      {/* DELETE CONFIRMATION MODAL                                         */}
-      {/* ================================================================= */}
-      {deletingTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xác nhận xóa tác phẩm"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isDeleting) {
-              setDeletingTarget(null);
-            }
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-[400px] rounded-[20px] bg-white p-6 shadow-2xl">
-            <h3 className="text-[16px] font-semibold text-[#14161B]">
-              Xóa tác phẩm này?
-            </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#6B7280]">
-              Tác phẩm{" "}
-              <strong className="font-semibold text-[#181B22]">
-                {deletingTarget.title}
-              </strong>{" "}
-              (của {deletingTarget.author_name}) sẽ bị xóa vĩnh viễn khỏi
-              Supabase và không thể hoàn tác.
-            </p>
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={() => setDeletingTarget(null)}
-                className="h-9 cursor-pointer rounded-full bg-[#F5F6F8] px-4 text-[12.5px] font-medium text-[#23272F] hover:bg-[#EAECEF]"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={handleConfirmDelete}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#EF4444] px-4 text-[12.5px] font-semibold text-white hover:bg-[#DC2626] disabled:opacity-60"
-              >
-                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isDeleting ? "Đang xóa..." : "Xóa vĩnh viễn"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* QR Code Modal */}
+      <ArtworkQrModal artwork={qrTarget} onClose={() => setQrTarget(null)} />
 
-      {/* ================================================================= */}
-      {/* FLOATING TOAST FEEDBACK                                           */}
-      {/* ================================================================= */}
+      {/* Toast */}
       {toast && (
         <div className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
           <div
-            className={`rounded-full px-4 py-2 text-[12.5px] font-medium text-white shadow-xl ${
-              toast.tone === "error" ? "bg-[#DC2626]" : "bg-[#181B22]"
+            className={`rounded-full px-4 py-2 text-[12.5px] font-semibold text-white shadow-xl whitespace-nowrap ${
+              toast.tone === "error" ? "bg-rose-600" : "bg-[#0d0c22]"
             }`}
           >
             {toast.message}

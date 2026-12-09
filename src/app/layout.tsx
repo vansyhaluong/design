@@ -1,16 +1,17 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
   JetBrains_Mono,
+  Mona_Sans,
   Pacifico,
-  Plus_Jakarta_Sans,
 } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta",
+const monaSans = Mona_Sans({
+  variable: "--font-mona-sans",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
+  axes: ["wdth"],
   display: "swap",
 });
 
@@ -38,10 +39,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Header />
+        <Suspense fallback={null}>
+          <Header />
+        </Suspense>
         {children}
       </body>
     </html>

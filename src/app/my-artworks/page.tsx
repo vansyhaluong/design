@@ -1,0 +1,88 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { requireUser } from "@/lib/auth";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import {
+  ARTWORK_ADMIN_SELECT,
+  mapJoinedArtworkRow,
+  type JoinedArtworkRow,
+} from "@/lib/artwork-mapper";
+import { enrichEventWithPhase } from "@/lib/events";
+import { MyArtworksStudio } from "@/components/submissions/MyArtworksStudio";
+import type {
+  AdminArtworkRecord,
+  Course,
+  ExhibitionEvent,
+} from "@/types/database";
+
+export const metadata: Metadata = {
+  title: "Tác phẩm của tôi — Đồ Họa TDC",
+  description:
+    "Nộp tác phẩm ảnh hoặc video YouTube theo sự kiện, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
+};
+
+async function MyArtworksStream() {
+  const user = await requireUser({ nextPath: "/my-artworks" });
+  const admin = createSupabaseAdminClient();
+
+  const [artworksRes, eventsRes, coursesRes] = await Promise.all([
+    admin
+      .from("artworks")
+      .select(ARTWORK_ADMIN_SELECT)
+      .eq("submitted_by", user.id)
+      .order("created_at", { ascending: false }),
+    admin
+      .from("events")
+      .select(
+        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
+      )
+      .order("starts_at", { ascending: false }),
+    admin
+      .from("courses")
+      .select("id, name, slug, sort_order")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+  ]);
+
+  const initialArtworks: AdminArtworkRecord[] = (
+    (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
+  ).map(mapJoinedArtworkRow);
+
+  const initialEvents: ExhibitionEvent[] = (
+    (eventsRes.data ?? []) as ExhibitionEvent[]
+  ).map(enrichEventWithPhase);
+
+  const initialCourses: Course[] = (coursesRes.data ?? []) as Course[];
+
+  return (
+    <MyArtworksStudio
+      user={user}
+      initialArtworks={initialArtworks}
+      initialEvents={initialEvents}
+      initialCourses={initialCourses}
+    />
+  );
+}
+
+function MyArtworksSkeleton() {
+  return (
+    <div className="gallery-surface min-h-screen bg-white">
+      <div className="h-[66px] border-b border-[#e7e7e9]" />
+      <div className="mx-auto max-w-[1140px] space-y-6 px-5 pt-8 sm:px-8">
+        <div className="h-14 w-72 animate-pulse rounded-2xl bg-[#f3f3f6]" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="h-72 animate-pulse rounded-[18px] bg-[#faf9fb]" />
+          <div className="h-72 animate-pulse rounded-[18px] bg-[#faf9fb]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function MyArtworksPage() {
+  return (
+    <Suspense fallback={<MyArtworksSkeleton />}>
+      <MyArtworksStream />
+    </Suspense>
+  );
+}

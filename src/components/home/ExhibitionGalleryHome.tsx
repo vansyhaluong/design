@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Heart, Play, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
+import type { ExhibitionEvent } from "@/types/database";
+import { formatVideoDuration } from "@/lib/youtube";
+import { useArtworkVoting } from "@/hooks/useArtworkVoting";
 import {
   EXHIBITION_THEMES,
   matchesExhibitionTheme,
+  resolveThemeThumbnails,
 } from "@/lib/gallery-bento";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
@@ -38,6 +42,7 @@ export type SidebarNavId =
 
 interface ExhibitionGalleryHomeProps {
   artworks: GalleryArtwork[];
+  events?: ExhibitionEvent[];
   profileSlot: ReactNode;
 }
 
@@ -61,7 +66,13 @@ const COLLECTION_ITEMS: Array<{
   { id: "locations", label: "Không gian", icon: LocationsSolidIcon },
 ];
 
-function getMasonryAspectClass(aspect: ArtworkAspect): string {
+function getMasonryAspectClass(
+  aspect: ArtworkAspect,
+  mediaType?: GalleryArtwork["mediaType"]
+): string {
+  if (mediaType === "VIDEO") {
+    return "aspect-video";
+  }
   switch (aspect) {
     case "square":
       return "aspect-square";
@@ -81,20 +92,24 @@ function getMasonryAspectClass(aspect: ArtworkAspect): string {
 }
 
 function getMasonryColumnsClass(count: number, compact: boolean): string {
-  if (count <= 2) return "columns-1 sm:columns-2";
-  if (count <= 4) return "columns-2 sm:columns-3 lg:columns-4";
+  if (count <= 4) {
+    return "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 xl:gap-6 items-start";
+  }
   return compact
-    ? "columns-2 sm:columns-3 lg:columns-6"
-    : "columns-2 sm:columns-3 lg:columns-5";
+    ? "columns-2 sm:columns-3 lg:columns-6 gap-x-3.5"
+    : "columns-2 sm:columns-3 lg:columns-5 gap-x-5 xl:gap-x-6";
 }
 
 export function ExhibitionGalleryHome({
   artworks,
+  events = [],
   profileSlot,
 }: ExhibitionGalleryHomeProps) {
   const [activeNav, setActiveNav] = useState<SidebarNavId>("photos");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("2026");
+  const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
+  const [isEventOpen, setIsEventOpen] = useState(false);
   const [isYearOpen, setIsYearOpen] = useState(false);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
@@ -103,26 +118,52 @@ export function ExhibitionGalleryHome({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showHoverCaptions, setShowHoverCaptions] = useState(true);
   const [compactGrid, setCompactGrid] = useState(false);
-  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("tdc-exhibition-liked-ids");
-      if (saved) {
-        const parsed = JSON.parse(saved) as Record<string, boolean>;
-        if (parsed && typeof parsed === "object") {
-          setLikedIds(parsed);
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const {
+    likedIds,
+    votingIds,
+    voteErrorMsg,
+    clearVoteError,
+    getDisplayVotes,
+    toggleVote,
+  } = useArtworkVoting(artworks);
+
   const [activeArtworkId, setActiveArtworkId] = useState<string | null>(null);
+
+  // Auto-open ArtworkLightbox when redirected from QR scan (?artwork=<slug>)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const artworkParam = params.get("artwork");
+    if (!artworkParam) return;
+    const matched = artworks.find(
+      (a) => a.slug === artworkParam || a.id === artworkParam
+    );
+    if (matched) {
+      setActiveArtworkId(matched.id);
+    }
+  }, [artworks]);
+
+  const handleCloseLightbox = useCallback(() => {
+    setActiveArtworkId(null);
+    clearVoteError();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("artwork")) {
+        params.delete("artwork");
+        const nextUrl =
+          window.location.pathname +
+          (params.toString() ? `?${params.toString()}` : "") +
+          window.location.hash;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    }
+  }, [clearVoteError]);
   const [canScrollThemesLeft, setCanScrollThemesLeft] = useState(false);
   const [canScrollThemesRight, setCanScrollThemesRight] = useState(true);
 
   const yearRef = useRef<HTMLDivElement>(null);
+  const eventRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const themesRailRef = useRef<HTMLDivElement>(null);
 
@@ -167,6 +208,9 @@ export function ExhibitionGalleryHome({
       if (yearRef.current && !yearRef.current.contains(target)) {
         setIsYearOpen(false);
       }
+      if (eventRef.current && !eventRef.current.contains(target)) {
+        setIsEventOpen(false);
+      }
       if (settingsRef.current && !settingsRef.current.contains(target)) {
         setIsSettingsOpen(false);
       }
@@ -188,6 +232,18 @@ export function ExhibitionGalleryHome({
     [selectedThemeId]
   );
 
+  const themeThumbnailsMap = useMemo(() => {
+    const usedUrls = new Set<string>();
+    const map = new Map<
+      string,
+      ReturnType<typeof resolveThemeThumbnails>
+    >();
+    for (const theme of EXHIBITION_THEMES) {
+      map.set(theme.id, resolveThemeThumbnails(theme, artworks, usedUrls));
+    }
+    return map;
+  }, [artworks]);
+
   const secondaryGroups = useMemo(() => {
     if (activeNav === "albums") {
       return Array.from(new Set(artworks.map((a) => a.album)));
@@ -208,6 +264,10 @@ export function ExhibitionGalleryHome({
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
     return artworks.filter((item) => {
+      if (selectedEventId !== "ALL" && item.eventId !== selectedEventId) {
+        return false;
+      }
+
       if (activeTheme) {
         if (!matchesExhibitionTheme(item, activeTheme)) return false;
       } else if (selectedYear !== "Tất cả" && item.year !== selectedYear) {
@@ -228,10 +288,19 @@ export function ExhibitionGalleryHome({
         item.studentName.toLowerCase().includes(normalizedQuery) ||
         item.category.toLowerCase().includes(normalizedQuery) ||
         item.album.toLowerCase().includes(normalizedQuery) ||
-        item.location.toLowerCase().includes(normalizedQuery)
+        item.location.toLowerCase().includes(normalizedQuery) ||
+        (item.eventName ?? "").toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [artworks, searchQuery, selectedYear, activeNav, selectedChip, activeTheme]);
+  }, [
+    artworks,
+    searchQuery,
+    selectedYear,
+    selectedEventId,
+    activeNav,
+    selectedChip,
+    activeTheme,
+  ]);
 
   const activeArtworkIndex = useMemo(() => {
     if (!activeArtworkId) return -1;
@@ -254,18 +323,7 @@ export function ExhibitionGalleryHome({
   }
 
   function handleToggleLike(id: string) {
-    setLikedIds((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      try {
-        window.localStorage.setItem(
-          "tdc-exhibition-liked-ids",
-          JSON.stringify(next)
-        );
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    void toggleVote(id);
   }
 
   const sectionHeading = useMemo(() => {
@@ -286,12 +344,8 @@ export function ExhibitionGalleryHome({
   }, [activeNav]);
 
   const totalVotes = useMemo(
-    () =>
-      artworks.reduce(
-        (sum, item) => sum + item.votesCount + (likedIds[item.id] ? 1 : 0),
-        0
-      ),
-    [artworks, likedIds]
+    () => artworks.reduce((sum, item) => sum + getDisplayVotes(item), 0),
+    [artworks, getDisplayVotes]
   );
 
   const showThemesRow =
@@ -367,7 +421,7 @@ export function ExhibitionGalleryHome({
   }
 
   return (
-    <div className="gallery-surface min-h-screen w-full bg-white text-[#23272F] selection:bg-[#FFE4E6] selection:text-[#9F1239]">
+    <div className="gallery-surface min-h-screen w-full bg-white text-[#0d0c22] selection:bg-[#fdedf3] selection:text-[#0d0c22]">
       {/* Mobile Sidebar Backdrop */}
       {isMobileSidebarOpen && (
         <div
@@ -404,7 +458,7 @@ export function ExhibitionGalleryHome({
                 aria-label={
                   isSidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"
                 }
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A5ABB7] transition-colors duration-200 hover:bg-[#F5F6F8] hover:text-[#1F242D]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
               >
                 <HamburgerSoftIcon className="h-[17px] w-[17px]" />
               </button>
@@ -423,7 +477,7 @@ export function ExhibitionGalleryHome({
                   className="group min-w-0 text-left focus:outline-none"
                 >
                   <span className="inline-flex origin-left -rotate-[2deg] items-baseline gap-1.5 py-0.5 leading-none transition-transform duration-200 group-hover:rotate-0">
-                    <span className="brand-display text-[21px] font-normal tracking-[0.01em] text-[#111318]">
+                    <span className="brand-display text-[21px] font-normal tracking-[0.01em] text-[#0d0c22]">
                       Đồ Họa TDC
                     </span>
                   </span>
@@ -435,7 +489,7 @@ export function ExhibitionGalleryHome({
               type="button"
               onClick={() => setIsMobileSidebarOpen(false)}
               aria-label="Đóng menu"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A5ABB7] hover:bg-[#F5F6F8] hover:text-[#1F242D] lg:hidden"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#98959f] hover:bg-[#f3f3f6] hover:text-[#0d0c22] lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -446,7 +500,7 @@ export function ExhibitionGalleryHome({
             {/* Group 1: Thư viện (Library) */}
             <div>
               {!isSidebarCollapsed && (
-                <h2 className="mb-3.5 px-7 text-[13.5px] font-semibold tracking-[-0.01em] text-[#1F242D]">
+                <h2 className="mb-3.5 px-7 text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22]">
                   Thư viện
                 </h2>
               )}
@@ -459,7 +513,7 @@ export function ExhibitionGalleryHome({
                       {isActive && (
                         <span
                           aria-hidden="true"
-                          className={`absolute top-1/2 h-6 w-[2.5px] -translate-y-1/2 rounded-full bg-[#EF4444] ${
+                          className={`absolute top-1/2 h-6 w-[2.5px] -translate-y-1/2 rounded-full bg-[#ea4c89] ${
                             isSidebarCollapsed ? "left-2.5" : "left-7"
                           }`}
                         />
@@ -472,13 +526,13 @@ export function ExhibitionGalleryHome({
                           isSidebarCollapsed ? "justify-center px-4" : "pr-6 pl-10"
                         } ${
                           isActive
-                            ? "font-semibold text-[#1F242D]"
-                            : "font-medium text-[#98A0AE] hover:text-[#4B5563]"
+                            ? "font-semibold text-[#0d0c22]"
+                            : "font-medium text-[#98959f] hover:text-[#524b63]"
                         }`}
                       >
                         <Icon
                           className={`h-[15px] w-[15px] shrink-0 transition-colors ${
-                            isActive ? "text-[#1F242D]" : "text-[#A0A8B6]"
+                            isActive ? "text-[#0d0c22]" : "text-[#98959f]"
                           }`}
                         />
                         {!isSidebarCollapsed && (
@@ -496,7 +550,7 @@ export function ExhibitionGalleryHome({
             {/* Group 2: Khám phá (Collections) */}
             <div className="mt-9">
               {!isSidebarCollapsed && (
-                <h2 className="mb-3.5 px-7 text-[13.5px] font-semibold tracking-[-0.01em] text-[#1F242D]">
+                <h2 className="mb-3.5 px-7 text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22]">
                   Khám phá
                 </h2>
               )}
@@ -509,7 +563,7 @@ export function ExhibitionGalleryHome({
                       {isActive && (
                         <span
                           aria-hidden="true"
-                          className={`absolute top-1/2 h-6 w-[2.5px] -translate-y-1/2 rounded-full bg-[#EF4444] ${
+                          className={`absolute top-1/2 h-6 w-[2.5px] -translate-y-1/2 rounded-full bg-[#ea4c89] ${
                             isSidebarCollapsed ? "left-2.5" : "left-7"
                           }`}
                         />
@@ -522,13 +576,13 @@ export function ExhibitionGalleryHome({
                           isSidebarCollapsed ? "justify-center px-4" : "pr-6 pl-10"
                         } ${
                           isActive
-                            ? "font-semibold text-[#1F242D]"
-                            : "font-medium text-[#98A0AE] hover:text-[#4B5563]"
+                            ? "font-semibold text-[#0d0c22]"
+                            : "font-medium text-[#98959f] hover:text-[#524b63]"
                         }`}
                       >
                         <Icon
                           className={`h-[15px] w-[15px] shrink-0 transition-colors ${
-                            isActive ? "text-[#1F242D]" : "text-[#A0A8B6]"
+                            isActive ? "text-[#0d0c22]" : "text-[#98959f]"
                           }`}
                         />
                         {!isSidebarCollapsed && (
@@ -544,15 +598,15 @@ export function ExhibitionGalleryHome({
                   <Link
                     href="/ranking"
                     title={isSidebarCollapsed ? "Xếp hạng 3D" : undefined}
-                    className={`group flex w-full items-center gap-3 py-2.5 font-medium text-[#98A0AE] transition-colors duration-200 hover:text-[#1F242D] ${
+                    className={`group flex w-full items-center gap-3 py-2.5 font-medium text-[#98959f] transition-colors duration-200 hover:text-[#0d0c22] ${
                       isSidebarCollapsed ? "justify-center px-4" : "pr-6 pl-10"
                     }`}
                   >
-                    <RankingSolidIcon className="h-[15px] w-[15px] shrink-0 text-[#EF4444]/85 transition-colors group-hover:text-[#EF4444]" />
+                    <RankingSolidIcon className="h-[15px] w-[15px] shrink-0 text-[#ea4c89]/85 transition-colors group-hover:text-[#ea4c89]" />
                     {!isSidebarCollapsed && (
                       <span className="flex items-center gap-2 truncate text-[13.5px] leading-snug tracking-[-0.005em]">
                         <span>Xếp hạng 3D</span>
-                        <span className="rounded-full bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#EF4444]">
+                        <span className="rounded-full bg-[#fdedf3] px-1.5 py-0.5 text-[10px] font-semibold text-[#ea4c89]">
                           Mới
                         </span>
                       </span>
@@ -569,7 +623,7 @@ export function ExhibitionGalleryHome({
               type="button"
               onClick={() => setIsSettingsOpen((prev) => !prev)}
               title={isSidebarCollapsed ? "Cài đặt" : undefined}
-              className={`flex w-full items-center gap-3 py-2 text-[#98A0AE] transition-colors duration-200 hover:text-[#1F242D] ${
+              className={`flex w-full items-center gap-3 py-2 text-[#98959f] transition-colors duration-200 hover:text-[#0d0c22] ${
                 isSidebarCollapsed ? "justify-center px-4" : "px-7"
               }`}
             >
@@ -583,26 +637,26 @@ export function ExhibitionGalleryHome({
 
             {isSettingsOpen && (
               <div className="absolute bottom-16 left-5 z-50 w-60 rounded-2xl bg-white p-3.5 shadow-[0_14px_38px_rgba(15,23,42,0.10)] ring-1 ring-black/[0.06]">
-                <p className="mb-2.5 text-[12.5px] font-semibold text-[#23272F]">
+                <p className="mb-2.5 text-[12.5px] font-semibold text-[#0d0c22]">
                   Hiển thị thư viện
                 </p>
                 <div className="space-y-2.5">
-                  <label className="flex cursor-pointer items-center justify-between text-[12.5px] text-[#5B6270]">
+                  <label className="flex cursor-pointer items-center justify-between text-[12.5px] text-[#524b63]">
                     <span>Hiện tên khi rê chuột</span>
                     <input
                       type="checkbox"
                       checked={showHoverCaptions}
                       onChange={(e) => setShowHoverCaptions(e.target.checked)}
-                      className="h-4 w-4 accent-[#EF4444]"
+                      className="h-4 w-4 accent-[#ea4c89]"
                     />
                   </label>
-                  <label className="flex cursor-pointer items-center justify-between text-[12.5px] text-[#5B6270]">
+                  <label className="flex cursor-pointer items-center justify-between text-[12.5px] text-[#524b63]">
                     <span>Lưới ảnh dày hơn</span>
                     <input
                       type="checkbox"
                       checked={compactGrid}
                       onChange={(e) => setCompactGrid(e.target.checked)}
-                      className="h-4 w-4 accent-[#EF4444]"
+                      className="h-4 w-4 accent-[#ea4c89]"
                     />
                   </label>
                 </div>
@@ -621,31 +675,37 @@ export function ExhibitionGalleryHome({
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
                 aria-label="Mở menu điều hướng"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F6F8] text-[#7E8594] transition-colors hover:text-[#23272F] lg:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3f3f6] text-[#7b7194] transition-colors hover:text-[#0d0c22] lg:hidden"
               >
                 <HamburgerSoftIcon className="h-[17px] w-[17px]" />
               </button>
 
-              {/* Soft Pill Borderless Search Input */}
+              {/* Soft Pill Search Input — Dribbble Mist Well + Pink Accent */}
               <div className="relative w-full max-w-[560px]">
-                <SearchSolidIcon className="pointer-events-none absolute top-1/2 left-4 h-[14px] w-[14px] -translate-y-1/2 text-[#A5ABB7]" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm kiếm tác phẩm"
+                  placeholder="Tìm kiếm tác phẩm, tác giả, hạng mục..."
                   aria-label="Tìm kiếm tác phẩm"
-                  className="h-10 w-full rounded-full bg-[#F5F6F8] pr-10 pl-10 text-[13px] font-normal text-[#23272F] placeholder:text-[#A5ABB7] transition-colors duration-200 focus:bg-[#EEF0F4] focus:outline-none"
+                  className="h-11 w-full rounded-full bg-[#f3f3f6] pr-12 pl-5 text-[14px] font-normal text-[#060318] placeholder:text-[#6e6d7a] transition-all duration-200 hover:bg-[#faf9fb] hover:ring-1 hover:ring-[#e7e7e9] focus:bg-white focus:ring-2 focus:ring-[#f9ccdd] focus:outline-none"
                 />
-                {searchQuery && (
+                {searchQuery ? (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Xóa từ khóa"
-                    className="absolute top-1/2 right-3 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#A5ABB7] hover:bg-white hover:text-[#23272F]"
+                    className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#ecebf0] text-[#524b63] transition-colors hover:bg-[#0d0c22] hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#ea4c89] text-white"
+                  >
+                    <SearchSolidIcon className="h-[14px] w-[14px]" />
+                  </span>
                 )}
               </div>
             </div>
@@ -660,7 +720,7 @@ export function ExhibitionGalleryHome({
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h1
                   id="themes-heading"
-                  className="text-[18.5px] font-semibold tracking-[-0.005em] text-[#23272F]"
+                  className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
                   Chủ đề
                 </h1>
@@ -670,7 +730,7 @@ export function ExhibitionGalleryHome({
                     <button
                       type="button"
                       onClick={() => setSelectedThemeId(null)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F6F8] px-3 py-1 text-[12px] font-medium text-[#5B6270] transition-colors hover:bg-[#ECEEF2] hover:text-[#1F242D]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-medium text-[#524b63] transition-colors hover:bg-[#ecebf0] hover:text-[#0d0c22]"
                     >
                       <span>Đang xem: {activeTheme.label}</span>
                       <X className="h-3 w-3" />
@@ -684,7 +744,7 @@ export function ExhibitionGalleryHome({
                       onClick={() => handleScrollThemes("prev")}
                       disabled={!canScrollThemesLeft}
                       aria-label="Chủ đề trước"
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F6F8] text-[#23272F] transition-all duration-200 hover:bg-[#ECEEF2] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-[#F5F6F8]"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-all duration-200 hover:bg-[#ecebf0] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-[#f3f3f6]"
                     >
                       <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                     </button>
@@ -693,7 +753,7 @@ export function ExhibitionGalleryHome({
                       onClick={() => handleScrollThemes("next")}
                       disabled={!canScrollThemesRight}
                       aria-label="Chủ đề tiếp theo"
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F6F8] text-[#23272F] transition-all duration-200 hover:bg-[#ECEEF2] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-[#F5F6F8]"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-all duration-200 hover:bg-[#ecebf0] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-[#f3f3f6]"
                     >
                       <ChevronRight className="h-4 w-4" strokeWidth={2} />
                     </button>
@@ -728,14 +788,16 @@ export function ExhibitionGalleryHome({
                       <div
                         className={`relative grid aspect-[2.3/1] w-full grid-cols-3 gap-[2.5px] overflow-hidden rounded-[15px] bg-white shadow-[0_6px_22px_rgba(15,23,42,0.06)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isSelected
-                            ? "-translate-y-0.5 ring-2 ring-[#EF4444] ring-offset-2"
+                            ? "-translate-y-0.5 ring-2 ring-[#ea4c89] ring-offset-2"
                             : "ring-1 ring-black/[0.04] group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)]"
                         }`}
                       >
-                        {theme.thumbnails.map((thumb, thumbIdx) => (
+                        {(
+                          themeThumbnailsMap.get(theme.id) ?? theme.thumbnails
+                        ).map((thumb, thumbIdx) => (
                           <div
                             key={`${theme.id}-${thumbIdx}`}
-                            className="relative h-full w-full overflow-hidden bg-[#F5F6F8]"
+                            className="relative h-full w-full overflow-hidden bg-[#f3f3f6]"
                           >
                             <Image
                               src={thumb.imageUrl}
@@ -758,13 +820,13 @@ export function ExhibitionGalleryHome({
                         <span
                           className={`truncate text-[13.5px] font-semibold tracking-[-0.01em] transition-colors ${
                             isSelected
-                              ? "text-[#EF4444]"
-                              : "text-[#1F242D] group-hover:text-[#111827]"
+                              ? "text-[#ea4c89]"
+                              : "text-[#0d0c22] group-hover:text-[#0d0c22]"
                           }`}
                         >
                           {theme.label}
                         </span>
-                        <span className="shrink-0 text-[12px] font-normal text-[#98A0AE] tabular-nums">
+                        <span className="shrink-0 text-[12px] font-normal text-[#98959f] tabular-nums">
                           {matchCount} tác phẩm
                         </span>
                       </div>
@@ -784,28 +846,98 @@ export function ExhibitionGalleryHome({
               <div className="flex items-center gap-2.5">
                 <h2
                   id="photos-heading"
-                  className="text-[18.5px] font-semibold tracking-[-0.005em] text-[#23272F]"
+                  className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
                   {sectionHeading}
                 </h2>
                 {searchQuery.trim() && (
-                  <span className="text-[12.5px] font-normal text-[#A5ABB7]">
+                  <span className="text-[12.5px] font-normal text-[#98959f]">
                     ({filteredArtworks.length} kết quả)
                   </span>
                 )}
               </div>
 
-              {/* Compact Soft-Gray Pill Year Dropdown ("2026 ▾") */}
-              <div ref={yearRef} className="relative">
+              <div className="flex flex-wrap items-center gap-2">
+                {events.length > 0 && (
+                  <div ref={eventRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEventOpen((prev) => !prev);
+                        setIsYearOpen(false);
+                      }}
+                      aria-expanded={isEventOpen}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#f3f3f6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#0d0c22] transition-colors duration-200 hover:bg-[#ecebf0]"
+                    >
+                      <Calendar className="h-3.5 w-3.5 text-[#ea4c89]" />
+                      <span className="max-w-[160px] truncate">
+                        {selectedEventId === "ALL"
+                          ? "Tất cả sự kiện"
+                          : (events.find((ev) => ev.id === selectedEventId)
+                              ?.name ?? "Tất cả sự kiện")}
+                      </span>
+                      <CaretDownSolidIcon
+                        className={`h-2.5 w-2.5 text-[#0d0c22] transition-transform duration-200 ${
+                          isEventOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {isEventOpen && (
+                      <div className="absolute right-0 z-40 mt-2 w-60 origin-top-right rounded-xl bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedEventId("ALL");
+                            setIsEventOpen(false);
+                          }}
+                          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[12.5px] transition-colors ${
+                            selectedEventId === "ALL"
+                              ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
+                              : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
+                          }`}
+                        >
+                          <span className="truncate">Tất cả sự kiện</span>
+                          {selectedEventId === "ALL" && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
+                          )}
+                        </button>
+                        {events.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedEventId(ev.id);
+                              setIsEventOpen(false);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-[12.5px] transition-colors ${
+                              selectedEventId === ev.id
+                                ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
+                                : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
+                            }`}
+                          >
+                            <span className="truncate">{ev.name}</span>
+                            {selectedEventId === ev.id && (
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Compact Soft-Gray Pill Year Dropdown ("2026 ▾") */}
+                <div ref={yearRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setIsYearOpen((prev) => !prev)}
                   aria-expanded={isYearOpen}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#F5F6F8] px-3.5 py-1.5 text-[12.5px] font-medium text-[#23272F] transition-colors duration-200 hover:bg-[#ECEEF2]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#f3f3f6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#0d0c22] transition-colors duration-200 hover:bg-[#ecebf0]"
                 >
                   <span className="tabular-nums">{selectedYear}</span>
                   <CaretDownSolidIcon
-                    className={`h-2.5 w-2.5 text-[#23272F] transition-transform duration-200 ${
+                    className={`h-2.5 w-2.5 text-[#0d0c22] transition-transform duration-200 ${
                       isYearOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -823,18 +955,19 @@ export function ExhibitionGalleryHome({
                         }}
                         className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[12.5px] transition-colors ${
                           selectedYear === year
-                            ? "bg-[#F5F6F8] font-medium text-[#23272F]"
-                            : "text-[#7E8594] hover:bg-[#F9FAFB] hover:text-[#23272F]"
+                            ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
+                            : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
                         }`}
                       >
                         <span className="tabular-nums">{year}</span>
                         {selectedYear === year && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
                         )}
                       </button>
                     ))}
                   </div>
                 )}
+              </div>
               </div>
             </div>
 
@@ -846,8 +979,8 @@ export function ExhibitionGalleryHome({
                   onClick={() => setSelectedChip(null)}
                   className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                     selectedChip === null
-                      ? "bg-[#23272F] text-white"
-                      : "bg-[#F5F6F8] text-[#7E8594] hover:bg-[#ECEEF2] hover:text-[#23272F]"
+                      ? "bg-[#0d0c22] text-white"
+                      : "bg-[#f3f3f6] text-[#7b7194] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
                   }`}
                 >
                   Tất cả
@@ -861,8 +994,8 @@ export function ExhibitionGalleryHome({
                     }
                     className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                       selectedChip === group
-                        ? "bg-[#23272F] text-white"
-                        : "bg-[#F5F6F8] text-[#7E8594] hover:bg-[#ECEEF2] hover:text-[#23272F]"
+                        ? "bg-[#0d0c22] text-white"
+                        : "bg-[#f3f3f6] text-[#7b7194] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
                     }`}
                   >
                     {group}
@@ -874,48 +1007,103 @@ export function ExhibitionGalleryHome({
             {/* Natural 5-Column Organic Masonry Gallery (Cosmos / Savee inspired) */}
             {filteredArtworks.length > 0 ? (
               <div
-                className={`${getMasonryColumnsClass(filteredArtworks.length, compactGrid)} ${
-                  compactGrid ? "gap-x-3.5" : "gap-x-5 xl:gap-x-6"
-                }`}
+                className={getMasonryColumnsClass(
+                  filteredArtworks.length,
+                  compactGrid
+                )}
               >
                 {filteredArtworks.map((item) => {
-                  const isLiked = Boolean(likedIds[item.id]);
-                  const displayVotes = item.votesCount + (isLiked ? 1 : 0);
+                  const displayVotes = getDisplayVotes(item);
+                  const isVideo = item.mediaType === "VIDEO";
+                  const durationLabel = isVideo
+                    ? formatVideoDuration(item.youtubeDurationSec)
+                    : null;
                   const isPortraitSubject =
                     item.id === "art-6" || item.id === "art-2";
+                  const useGridLayout = filteredArtworks.length <= 4;
 
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveArtworkId(item.id)}
+                      onClick={() => {
+                        clearVoteError();
+                        setActiveArtworkId(item.id);
+                      }}
                       aria-label={`${item.title} — ${item.studentName} (${displayVotes} bình chọn)`}
-                      className={`group relative block w-full break-inside-avoid overflow-hidden rounded-[6px] bg-[#F5F6F8] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EF4444] focus-visible:ring-offset-2 ${
-                        compactGrid ? "mb-3.5" : "mb-5 xl:mb-6"
-                      } ${getMasonryAspectClass(item.aspect)}`}
+                      className={`group block w-full cursor-pointer break-inside-avoid text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 ${
+                        useGridLayout
+                          ? ""
+                          : compactGrid
+                            ? "mb-3.5"
+                            : "mb-5 xl:mb-6"
+                      }`}
                     >
-                      <Image
-                        src={item.imageUrl}
-                        alt={item.title}
-                        fill
-                        sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 19vw"
-                        className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.025] ${
-                          isPortraitSubject ? "object-top" : "object-center"
-                        }`}
-                      />
+                      <div
+                        className={`relative w-full overflow-hidden bg-[#f3f3f6] ring-1 ring-black/[0.05] ${
+                          isVideo ? "rounded-[10px]" : "rounded-[6px]"
+                        } ${getMasonryAspectClass(item.aspect, item.mediaType)}`}
+                      >
+                        <Image
+                          src={item.imageUrl}
+                          alt={item.title}
+                          fill
+                          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 32vw, 24vw"
+                          className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
+                            isPortraitSubject ? "object-top" : "object-center"
+                          }`}
+                        />
 
-                      {showHoverCaptions && (
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/62 via-black/22 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                        {isVideo && (
+                          <>
+                            {/* Subtle vignette & centered crisp Play glass disc */}
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10 transition-opacity duration-300 group-hover:from-black/45" />
+                            <span className="pointer-events-none absolute top-1/2 left-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-[#0d0c22] shadow-[0_8px_24px_rgba(13,12,34,0.28)] backdrop-blur-xs transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#ea4c89] group-hover:text-white">
+                              <Play className="ml-0.5 h-4 w-4 fill-current" />
+                            </span>
+                            {durationLabel && (
+                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#0d0c22]/85 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-white tabular-nums backdrop-blur-xs">
+                                {durationLabel}
+                              </span>
+                            )}
+                          </>
+                        )}
+
+                        {!isVideo && showHoverCaptions && (
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/62 via-black/22 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                            <div className="min-w-0">
+                              <p className="truncate text-[12px] font-medium text-white">
+                                {item.title}
+                              </p>
+                              <p className="truncate text-[10.5px] font-normal text-white/80">
+                                {item.studentName}
+                              </p>
+                            </div>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-white/90 tabular-nums">
+                              <Heart className="h-2.5 w-2.5 fill-white/90 text-white/90" />
+                              {displayVotes}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {isVideo && (
+                        <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
                           <div className="min-w-0">
-                            <p className="truncate text-[12px] font-medium text-white">
+                            <p className="truncate text-[13px] font-semibold text-[#0d0c22] transition-colors group-hover:text-[#ea4c89]">
                               {item.title}
                             </p>
-                            <p className="truncate text-[10.5px] font-normal text-white/80">
-                              {item.studentName}
+                            <p className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-[#6e6d7a]">
+                              <span className="truncate">{item.studentName}</span>
+                              {item.studentClass && (
+                                <span className="shrink-0 text-[#98959f]">
+                                  {item.studentClass}
+                                </span>
+                              )}
                             </p>
                           </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-white/90 tabular-nums">
-                            <Heart className="h-2.5 w-2.5 fill-white/90 text-white/90" />
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[#6e6d7a] tabular-nums">
+                            <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
                             {displayVotes}
                           </span>
                         </div>
@@ -925,11 +1113,11 @@ export function ExhibitionGalleryHome({
                 })}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-2xl bg-[#F8F9FB] px-6 py-16 text-center">
-                <p className="text-[14.5px] font-medium text-[#23272F]">
+              <div className="flex flex-col items-center justify-center rounded-2xl bg-[#faf9fb] px-6 py-16 text-center">
+                <p className="text-[14.5px] font-medium text-[#0d0c22]">
                   Không tìm thấy tác phẩm phù hợp
                 </p>
-                <p className="mt-1 text-[12.5px] text-[#A5ABB7]">
+                <p className="mt-1 text-[12.5px] text-[#98959f]">
                   Thử thay đổi từ khóa tìm kiếm hoặc chọn năm hiển thị khác.
                 </p>
                 <button
@@ -937,10 +1125,11 @@ export function ExhibitionGalleryHome({
                   onClick={() => {
                     setSearchQuery("");
                     setSelectedYear("Tất cả");
+                    setSelectedEventId("ALL");
                     setSelectedThemeId(null);
                     setSelectedChip(null);
                   }}
-                  className="mt-4 rounded-full bg-[#23272F] px-4 py-2 text-[12.5px] font-medium text-white transition-colors hover:bg-[#3B404C]"
+                  className="mt-4 rounded-full bg-[#0d0c22] px-4 py-2 text-[12.5px] font-medium text-white transition-colors hover:bg-[#3a3546]"
                 >
                   Đặt lại bộ lọc
                 </button>
@@ -954,8 +1143,12 @@ export function ExhibitionGalleryHome({
               <TopLeaderboardSection
                 artworks={artworks}
                 likedIds={likedIds}
+                getDisplayVotes={getDisplayVotes}
                 onToggleLike={handleToggleLike}
-                onSelectArtwork={(id) => setActiveArtworkId(id)}
+                onSelectArtwork={(id) => {
+                  clearVoteError();
+                  setActiveArtworkId(id);
+                }}
               />
 
               <StudentSpotlightSection
@@ -988,15 +1181,22 @@ export function ExhibitionGalleryHome({
       <ArtworkLightbox
         artwork={activeArtwork}
         isLiked={activeArtwork ? Boolean(likedIds[activeArtwork.id]) : false}
+        displayVotesOverride={
+          activeArtwork ? getDisplayVotes(activeArtwork) : undefined
+        }
+        isVoting={activeArtwork ? Boolean(votingIds[activeArtwork.id]) : false}
+        voteErrorMsg={voteErrorMsg}
         onToggleLike={handleToggleLike}
-        onClose={() => setActiveArtworkId(null)}
+        onClose={handleCloseLightbox}
         onPrev={() => {
           if (activeArtworkIndex > 0) {
+            clearVoteError();
             setActiveArtworkId(artworks[activeArtworkIndex - 1].id);
           }
         }}
         onNext={() => {
           if (activeArtworkIndex >= 0 && activeArtworkIndex < artworks.length - 1) {
+            clearVoteError();
             setActiveArtworkId(artworks[activeArtworkIndex + 1].id);
           }
         }}

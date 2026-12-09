@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
 import type { AuthUser, UserRole } from "@/types/database";
 
 /**
@@ -22,8 +25,37 @@ export function isAdminEmail(email?: string | null): boolean {
   return adminEmails.includes(normalizedEmail);
 }
 
+export function canReviewArtworks(role: UserRole): boolean {
+  return role === "ADMIN" || role === "TEACHER";
+}
+
+async function resolveProfileRole(
+  userId: string,
+  email: string
+): Promise<UserRole> {
+  if (isAdminEmail(email)) return "ADMIN";
+
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const dbRole = data?.role;
+    if (dbRole === "ADMIN" || dbRole === "TEACHER") {
+      return dbRole;
+    }
+  } catch {
+    // Fallback safely to VOTER
+  }
+
+  return "VOTER";
+}
+
 /**
- * Lấy thông tin người dùng hiện tại từ phiên Supabase trên Server kèm phân quyền role.
+ * Lấy thông tin người dùng hiện tại từ phiên Supabase trên Server kèm phân quyền 3 cấp (VOTER / TEACHER / ADMIN).
  */
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const supabase = await createSupabaseServerClient();
@@ -36,7 +68,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     return null;
   }
 
-  const role: UserRole = isAdminEmail(user.email) ? "ADMIN" : "VOTER";
+  const role = await resolveProfileRole(user.id, user.email);
   const metadata = user.user_metadata as Record<string, unknown> | undefined;
   const identityData = user.identities?.[0]?.identity_data as
     | Record<string, unknown>
@@ -66,9 +98,47 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 }
 
 /**
- * Chặn truy cập nếu chưa đăng nhập hoặc không phải ADMIN.
- * Mặc định điều hướng về `/` (phù hợp cho Server Component / Page).
- * Truyền `{ throwError: true }` khi dùng trong API Route hoặc Server Action.
+ * Yêu cầu đã đăng nhập (bất kỳ role nào: VOTER, TEACHER, ADMIN).
+ */
+export async function requireUser(options?: {
+  throwError?: boolean;
+  nextPath?: string;
+}): Promise<AuthUser> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    if (options?.throwError) {
+      throw new Error("Unauthorized: Login required");
+    }
+    const next = options?.nextPath
+      ? `?next=${encodeURIComponent(options.nextPath)}`
+      : "";
+    redirect(`/login${next}`);
+  }
+
+  return user;
+}
+
+/**
+ * Cho phép ADMIN hoặc TEACHER (duyệt tác phẩm & gán vị trí).
+ */
+export async function requireReviewer(options?: {
+  throwError?: boolean;
+}): Promise<AuthUser> {
+  const user = await getCurrentUser();
+
+  if (!user || !canReviewArtworks(user.role)) {
+    if (options?.throwError) {
+      throw new Error("Forbidden: Reviewer access required");
+    }
+    redirect("/");
+  }
+
+  return user;
+}
+
+/**
+ * Chỉ cho phép ADMIN (quản lý Sự kiện, phân quyền Giáo viên, xóa/seed).
  */
 export async function requireAdmin(options?: {
   throwError?: boolean;

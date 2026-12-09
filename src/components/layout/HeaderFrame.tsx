@@ -11,7 +11,10 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
     pathname === "/" ||
     pathname === "/ranking" ||
     pathname === "/admin" ||
-    pathname.startsWith("/admin/")
+    pathname.startsWith("/admin/") ||
+    pathname === "/my-artworks" ||
+    pathname.startsWith("/my-artworks/") ||
+    pathname.startsWith("/q/")
   ) {
     return null;
   }

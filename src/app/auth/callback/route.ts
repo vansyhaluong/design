@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
   const role: UserRole = isAdminEmail(email) ? "ADMIN" : "VOTER";
 
   // Non-blocking / bounded DB profile sync so login redirect never stalls
+  // Preserve TEACHER role if already assigned in DB
   try {
     await Promise.race([
       query<Profile>(
@@ -122,7 +123,11 @@ export async function GET(request: NextRequest) {
             email = EXCLUDED.email,
             full_name = EXCLUDED.full_name,
             avatar_url = EXCLUDED.avatar_url,
-            role = EXCLUDED.role
+            role = CASE
+              WHEN EXCLUDED.role = 'ADMIN' THEN 'ADMIN'
+              WHEN profiles.role = 'TEACHER' THEN 'TEACHER'
+              ELSE 'VOTER'
+            END
         `,
         [user.id, email, fullName, avatarUrl, role]
       ),

@@ -1,29 +1,77 @@
 @import "tailwindcss";
 
+/* =========================================================================
+   DESIGN.md Tokens — Gallery-First Design Language (Mona Sans + Ink/Lilac)
+   ========================================================================= */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0d0c22;
+
+  /* Brand & Accent */
+  --ds-primary: #0d0c22;
+  --ds-on-primary: #ffffff;
+  --ds-accent: #ea4c89;
+
+  /* Surfaces & Borders */
+  --ds-canvas: #ffffff;
+  --ds-surface-soft: #f3f3f6;
+  --ds-surface-tab: #faf9fb;
+  --ds-surface-muted: #ecebf0;
+  --ds-surface-plum: #3a3546;
+  --ds-promo-tint: #fcf3fb;
+  --ds-pink-tint: #fdedf3;
+  --ds-pink-soft: #f9ccdd;
+  --ds-hairline: #e7e7e9;
+  --ds-hairline-strong: #d8d6d5;
+  --ds-field-border: #dbdade;
+  --ds-toggle-track: #9e9ea7;
+
+  /* Ink Text Hierarchy */
+  --ds-ink: #0d0c22;
+  --ds-ink-deep: #060318;
+  --ds-ink-black: #000000;
+  --ds-ink-soft: #524b63;
+  --ds-ink-muted: #6e6d7a;
+  --ds-ink-tab: #7b7194;
+  --ds-ink-toggle: #766d8f;
+  --ds-ink-caption: #98959f;
+  --ds-ink-faint: #beb9ca;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-plus-jakarta);
-  --font-mono: var(--font-jetbrains-mono);
-  --font-gallery: var(--font-plus-jakarta);
-}
+  --color-primary: var(--ds-primary);
+  --color-on-primary: var(--ds-on-primary);
+  --color-accent: var(--ds-accent);
+  --color-canvas: var(--ds-canvas);
+  --color-surface-soft: var(--ds-surface-soft);
+  --color-surface-tab: var(--ds-surface-tab);
+  --color-surface-muted: var(--ds-surface-muted);
+  --color-surface-plum: var(--ds-surface-plum);
+  --color-promo-tint: var(--ds-promo-tint);
+  --color-pink-tint: var(--ds-pink-tint);
+  --color-pink-soft: var(--ds-pink-soft);
+  --color-hairline: var(--ds-hairline);
+  --color-hairline-strong: var(--ds-hairline-strong);
+  --color-field-border: var(--ds-field-border);
+  --color-ink: var(--ds-ink);
+  --color-ink-deep: var(--ds-ink-deep);
+  --color-ink-soft: var(--ds-ink-soft);
+  --color-ink-muted: var(--ds-ink-muted);
+  --color-ink-tab: var(--ds-ink-tab);
+  --color-ink-caption: var(--ds-ink-caption);
+  --color-ink-faint: var(--ds-ink-faint);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-mona-sans);
+  --font-mono: var(--font-jetbrains-mono);
+  --font-gallery: var(--font-mona-sans);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--ds-canvas);
+  color: var(--ds-ink);
+  font-family: var(--font-mona-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -63,12 +111,18 @@ body {
 .gallery-surface input,
 .gallery-surface textarea,
 .gallery-surface select {
-  font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-mona-sans), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .gallery-surface .brand-display,
 .gallery-surface a.brand-display {
   font-family: var(--font-brand-script), cursive;
+}
+
+/* Optional Mona Sans Expanded cut reserved for story / display accents */
+.font-mona-expanded {
+  font-family: var(--font-mona-sans), sans-serif;
+  font-stretch: 125%;
 }
 
 .gallery-surface {
@@ -86,12 +140,12 @@ body {
 }
 
 .gallery-surface ::-webkit-scrollbar-thumb {
-  background: rgba(161, 167, 179, 0.35);
+  background: rgba(152, 149, 159, 0.35);
   border-radius: 9999px;
 }
 
 .gallery-surface ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 167, 179, 0.58);
+  background: rgba(152, 149, 159, 0.58);
 }
 
 .no-scrollbar {
@@ -144,8 +198,43 @@ body {
   );
 }
 
+@keyframes swiss-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.swiss-reveal {
+  animation: swiss-reveal-up 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swiss-delay-1 {
+  animation-delay: 0.05s;
+}
+
+.swiss-delay-2 {
+  animation-delay: 0.12s;
+}
+
+.swiss-delay-3 {
+  animation-delay: 0.19s;
+}
+
+.swiss-delay-4 {
+  animation-delay: 0.26s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ribbon-track-right {
+    animation: none;
+  }
+
+  .swiss-reveal {
     animation: none;
   }
 }
