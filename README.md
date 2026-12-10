@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Triển lãm đồ họa sinh viên
 
-## Getting Started
+Gallery trưng bày và bình chọn tác phẩm thiết kế đồ họa của sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.
 
-First, run the development server:
+App dùng Next.js 16, React 19 và Tailwind CSS 4. Đăng nhập, tác phẩm, sự kiện và lượt bình chọn nằm trên Supabase. Khi chưa có Supabase, hoặc chưa có bài đã duyệt, trang chủ và bảng xếp hạng hiện bộ sưu tập mẫu.
+
+## Làm được gì
+
+Khách xem gallery, mở lightbox, xem trang chi tiết và đi vào không gian xếp hạng 3D. Bình chọn cần đăng nhập.
+
+Sinh viên nộp ảnh hoặc video YouTube theo sự kiện đang mở, sửa bài khi còn chờ duyệt hoặc bị góp ý, và tải mã QR sau khi bài được duyệt.
+
+Giáo viên duyệt hoặc từ chối bài và gán vị trí trưng bày. Quản trị viên làm thêm việc tạo sự kiện và gán quyền giáo viên. Email trong `ADMIN_EMAIL` luôn là quản trị viên.
+
+## Các trang
+
+| Đường dẫn | Trên màn hình |
+| --- | --- |
+| `/` | Gallery. Thanh tìm kiếm, lọc năm và sự kiện. Tab **Tác phẩm**, **Chủ đề**, **Bộ sưu tập**, **Tác giả**, **Không gian**, và lối **Xếp hạng 3D**. |
+| `/artwork/[slug]` | Ảnh phóng lớn hoặc video YouTube, thông tin tác giả, bình chọn, chia sẻ và bảng Top 10. |
+| `/ranking` | Không gian 3D toàn màn hình. Đổi nền sáng hoặc tối, lọc theo sự kiện, mở danh sách thứ hạng. |
+| `/login` | Nền tối, poster trôi phía sau. Vào bằng Google hoặc liên kết gửi qua email. |
+| `/my-artworks` | Bài của tài khoản đang đăng nhập. Trạng thái **Chờ duyệt**, **Cần chỉnh sửa**, **Đã duyệt**. |
+| `/admin` | **Tác phẩm & Duyệt bài**. Quản trị viên còn có tab **Sự kiện** và **Phân quyền Giáo viên**. |
+| `/q/[token]` | Đường dẫn in trên mã QR. Mở đúng tác phẩm trong gallery. |
+
+Trang chủ, khi không đang tìm kiếm hay lọc chủ đề, còn có dải **Chủ đề**, khối **Top bình chọn**, **Gương mặt tác giả** và chân trang. Bấm một tác phẩm mở lightbox. Quét QR về `/?artwork=<slug>` cũng mở lightbox đó.
+
+Nộp bài chỉ bật khi có sự kiện **Đang diễn ra**. Bài chờ duyệt chưa có QR. Bài đã duyệt hiện vị trí trưng bày, số lượt bình chọn và nút **Xem & Tải QR**.
+
+## Chạy máy local
+
+Cần Node.js.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Mở [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Tạo `.env.local` ở thư mục gốc dự án:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+DATABASE_URL=
+ADMIN_EMAIL=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+YOUTUBE_API_KEY=
+```
 
-## Learn More
+`YOUTUBE_API_KEY` dùng khi nộp video. `NEXT_PUBLIC_APP_URL` là địa chỉ gốc in trong mã QR. Schema bổ sung cho sự kiện, vai trò và bài nộp nằm ở `supabase/migrations/20261208_events_submissions_roles.sql`.
 
-To learn more about Next.js, take a look at the following resources:
+Lệnh khác:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run build
+npm run start
+npm run lint
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Thư mục chính
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app            các trang và API
+src/components     gallery, xếp hạng, đăng nhập, nộp bài, quản trị
+src/lib            quyền, dữ liệu gallery, sự kiện, YouTube, mã QR
+supabase/migrations
+public/images      logo, poster đăng nhập, ảnh triển lãm mẫu
+```
