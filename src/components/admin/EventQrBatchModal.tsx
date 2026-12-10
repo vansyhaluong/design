@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import QRCode from "qrcode";
 import {
   CheckCircle2,
   Download,
@@ -12,6 +11,7 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -19,6 +19,11 @@ import {
   createStoreZipBlob,
   dataUrlToBytes,
 } from "@/lib/qr-url";
+import {
+  generateStandardQrDataUrl,
+  generateVisualQrDataUrl,
+  type QrRenderMode,
+} from "@/lib/visual-qr";
 import type { ExhibitionEvent } from "@/types/database";
 
 export interface BatchQrArtworkItem {
@@ -27,6 +32,7 @@ export interface BatchQrArtworkItem {
   slug: string;
   author_name: string;
   class_name: string | null;
+  cover_image_url?: string | null;
   status: string;
   media_type: string | null;
   exhibit_code: string | null;
@@ -83,7 +89,10 @@ export function EventQrBatchModal({
   const [statusFilter, setStatusFilter] = useState<"PUBLISHED" | "ALL">(
     "PUBLISHED"
   );
+  const [qrMode, setQrMode] = useState<QrRenderMode>("visual");
+  const [rawArtworks, setRawArtworks] = useState<BatchQrArtworkItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRenderingQr, setIsRenderingQr] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [generatedCount, setGeneratedCount] = useState(0);
   const [entries, setEntries] = useState<GeneratedQrEntry[]>([]);
@@ -100,8 +109,10 @@ export function EventQrBatchModal({
   const eventId = event?.id ?? null;
   const eventName = event?.name ?? "";
 
+  // Step 1: Sync & backfill qr_token from backend for all artworks in this event
   useEffect(() => {
     if (!eventId) {
+      setRawArtworks([]);
       setEntries([]);
       setErrorMsg(null);
       setGeneratedCount(0);
@@ -112,7 +123,7 @@ export function EventQrBatchModal({
     setIsLoading(true);
     setErrorMsg(null);
 
-    async function loadAndGenerate() {
+    async function fetchBatch() {
       if (!eventId) return;
       try {
         const res = await fetch(`/api/admin/events/${eventId}/qr-batch`, {
@@ -142,26 +153,7 @@ export function EventQrBatchModal({
 
         const freshlyGenerated = json.generatedCount ?? 0;
         setGeneratedCount(freshlyGenerated);
-
-        const qrItems = await Promise.all(
-          json.artworks
-            .filter((a) => Boolean(a.qr_token))
-            .map(async (artwork) => {
-              const targetUrl = buildArtworkQrUrl(artwork.qr_token!);
-              const pngDataUrl = await QRCode.toDataURL(targetUrl, {
-                width: 720,
-                margin: 2,
-                color: {
-                  dark: "#0d0c22",
-                  light: "#ffffff",
-                },
-              });
-              return { artwork, targetUrl, pngDataUrl };
-            })
-        );
-
-        if (cancelled) return;
-        setEntries(qrItems);
+        setRawArtworks(json.artworks);
 
         if (freshlyGenerated > 0) {
           onNotifyRef.current?.(
@@ -178,12 +170,59 @@ export function EventQrBatchModal({
       }
     }
 
-    void loadAndGenerate();
+    void fetchBatch();
 
     return () => {
       cancelled = true;
     };
   }, [eventId, eventName, syncNonce]);
+
+  // Step 2: Render either Visual QR (artwork embedded) or Standard B&W QR
+  useEffect(() => {
+    if (rawArtworks.length === 0) {
+      setEntries([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRenderingQr(true);
+
+    async function renderAll() {
+      try {
+        const qrItems = await Promise.all(
+          rawArtworks
+            .filter((a) => Boolean(a.qr_token))
+            .map(async (artwork) => {
+              const targetUrl = buildArtworkQrUrl(artwork.qr_token!);
+              const pngDataUrl =
+                qrMode === "visual" && artwork.cover_image_url
+                  ? await generateVisualQrDataUrl(
+                      targetUrl,
+                      artwork.cover_image_url,
+                      { size: 720 }
+                    )
+                  : await generateStandardQrDataUrl(targetUrl, 720);
+              return { artwork, targetUrl, pngDataUrl };
+            })
+        );
+        if (!cancelled) {
+          setEntries(qrItems);
+        }
+      } catch {
+        if (!cancelled) {
+          setErrorMsg("Không thể tạo hình ảnh mã QR.");
+        }
+      } finally {
+        if (!cancelled) setIsRenderingQr(false);
+      }
+    }
+
+    void renderAll();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rawArtworks, qrMode]);
 
   useEffect(() => {
     if (!event) return;
@@ -584,15 +623,44 @@ export function EventQrBatchModal({
             >
               Tất cả bài ({entries.length})
             </button>
+
+            {/* Visual QR vs Standard QR Mode Toggle */}
+            <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#e7e7e9]">
+              <button
+                type="button"
+                onClick={() => setQrMode("visual")}
+                className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors ${
+                  qrMode === "visual"
+                    ? "bg-[#0d0c22] text-white"
+                    : "text-[#524b63] hover:text-[#0d0c22]"
+                }`}
+              >
+                <Sparkles className="h-3 w-3 text-[#ea4c89]" />
+                <span>QR Nghệ thuật</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrMode("standard")}
+                className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors ${
+                  qrMode === "standard"
+                    ? "bg-[#0d0c22] text-white"
+                    : "text-[#524b63] hover:text-[#0d0c22]"
+                }`}
+              >
+                <QrCode className="h-3 w-3" />
+                <span>QR Tiêu chuẩn</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setSyncNonce((n) => n + 1)}
-              disabled={isLoading}
+              disabled={isLoading || isRenderingQr}
               title="Đồng bộ lại mã QR từ hệ thống"
               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-[#524b63] ring-1 ring-[#e7e7e9] transition-colors hover:text-[#0d0c22] disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-3 w-3 ${isLoading ? "animate-spin" : ""}`}
+                className={`h-3 w-3 ${isLoading || isRenderingQr ? "animate-spin" : ""}`}
               />
               <span>Đồng bộ</span>
             </button>
@@ -602,7 +670,9 @@ export function EventQrBatchModal({
             <button
               type="button"
               onClick={handleDownloadZip}
-              disabled={isLoading || isZipping || visibleEntries.length === 0}
+              disabled={
+                isLoading || isRenderingQr || isZipping || visibleEntries.length === 0
+              }
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-white px-4 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#f3f3f6] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isZipping ? (
@@ -616,7 +686,7 @@ export function EventQrBatchModal({
             <button
               type="button"
               onClick={handlePrintA4}
-              disabled={isLoading || visibleEntries.length === 0}
+              disabled={isLoading || isRenderingQr || visibleEntries.length === 0}
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -627,7 +697,7 @@ export function EventQrBatchModal({
 
         {/* Scrollable QR Preview Grid */}
         <div className="flex-1 overflow-y-auto overscroll-y-contain p-5 sm:p-6">
-          {isLoading ? (
+          {isLoading || isRenderingQr ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-[#ea4c89]" />
               <p className="mt-3 text-[14px] font-semibold text-[#0d0c22]">
