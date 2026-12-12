@@ -13,6 +13,12 @@ import {
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
 import { fetchYouTubeVideoInfo } from "@/lib/youtube";
+import {
+  clearArtworkImages,
+  fetchImagesForArtworks,
+  saveArtworkImageRows,
+  type StoredCollectionImage,
+} from "@/lib/artwork-images";
 import type {
   ArtworkExhibitMode,
   ArtworkMediaType,
@@ -67,6 +73,8 @@ export async function PATCH(
       updated_at: nowIso,
     };
     let oldStorageToDelete: string | null = null;
+    let clearCollection = false;
+    let replacementCollection: StoredCollectionImage[] | null = null;
 
     if (contentType.includes("application/json")) {
       const body = (await request.json()) as Record<string, unknown>;
@@ -178,6 +186,7 @@ export async function PATCH(
       updatePayload.media_type = mediaType;
 
       if (mediaType === "VIDEO") {
+        clearCollection = true;
         const ytRaw = String(formData.get("youtube_url") ?? "").trim();
         if (ytRaw && ytRaw !== existing.youtube_url) {
           const ytInfo = await fetchYouTubeVideoInfo(ytRaw);
@@ -205,6 +214,13 @@ export async function PATCH(
           updatePayload.cover_thumb_url = uploaded.coverThumbUrl;
           updatePayload.cover_storage_path = uploaded.coverStoragePath;
           oldStorageToDelete = existing.cover_storage_path;
+          replacementCollection = [
+            {
+              image_url: uploaded.coverImageUrl,
+              thumb_url: uploaded.coverThumbUrl,
+              storage_path: uploaded.coverStoragePath,
+            },
+          ];
         } else if (fallbackUrl) {
           updatePayload.cover_image_url = fallbackUrl;
           updatePayload.cover_thumb_url = fallbackUrl;
@@ -226,6 +242,16 @@ export async function PATCH(
       );
     }
 
+    const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+    if (clearCollection) {
+      await clearArtworkImages(id);
+      artwork.images = [];
+    } else if (replacementCollection) {
+      artwork.images = await saveArtworkImageRows(id, replacementCollection);
+    } else {
+      artwork.images = (await fetchImagesForArtworks([id])).get(id) ?? [];
+    }
+
     if (oldStorageToDelete) {
       await removeArtworkStorageFiles(oldStorageToDelete);
     }
@@ -235,9 +261,7 @@ export async function PATCH(
     revalidatePath("/admin");
     revalidatePath("/my-artworks");
 
-    return NextResponse.json({
-      artwork: mapJoinedArtworkRow(data as unknown as JoinedArtworkRow),
-    });
+    return NextResponse.json({ artwork });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Lỗi cập nhật tác phẩm." },

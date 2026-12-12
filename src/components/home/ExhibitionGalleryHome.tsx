@@ -933,6 +933,11 @@ export function ExhibitionGalleryHome({
                             isPortraitSubject ? "object-top" : "object-center"
                           }`}
                         />
+                        {!isVideo && (item.images?.length ?? 0) > 1 && (
+                          <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-[#0d0c22]/80 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                            {item.images!.length} ảnh
+                          </span>
+                        )}
 
                         {isVideo && (
                           <>

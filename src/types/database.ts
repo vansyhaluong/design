@@ -7,6 +7,14 @@ export type ArtworkStatus =
   | "ARCHIVED";
 export type ArtworkExhibitMode = "VIRTUAL" | "EXHIBITED";
 export type ArtworkMediaType = "IMAGE" | "VIDEO";
+
+export interface ArtworkImage {
+  id: string;
+  image_url: string;
+  thumb_url: string;
+  storage_path: string | null;
+  sort_order: number;
+}
 export type EventPhase = "UPCOMING" | "ACTIVE" | "ENDED";
 
 export interface Profile {
@@ -82,4 +90,5 @@ export interface AdminArtworkRecord {
   vote_count: number;
   created_at: string;
   updated_at: string;
+  images?: ArtworkImage[];
 }

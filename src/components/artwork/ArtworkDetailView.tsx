@@ -52,6 +52,14 @@ export function ArtworkDetailView({
   const clientNowMs = useClientNow();
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [isFullImageOpen, setIsFullImageOpen] = useState(false);
+  const [imageCursor, setImageCursor] = useState({
+    artworkId: artwork.id,
+    index: 0,
+  });
+  if (imageCursor.artworkId !== artwork.id) {
+    setImageCursor({ artworkId: artwork.id, index: 0 });
+  }
+  const imageIndex = imageCursor.artworkId === artwork.id ? imageCursor.index : 0;
   const [isRankingOpen, setIsRankingOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -113,6 +121,14 @@ export function ArtworkDetailView({
   const isVideo = Boolean(
     artwork.mediaType === "VIDEO" && artwork.youtubeVideoId
   );
+  const collectionImages =
+    artwork.images && artwork.images.length > 0
+      ? artwork.images
+      : [{ imageUrl: artwork.imageUrl, thumbUrl: artwork.imageUrl }];
+  const activeImage =
+    collectionImages[Math.min(imageIndex, collectionImages.length - 1)] ??
+    collectionImages[0];
+
   const durationLabel = formatVideoDuration(artwork.youtubeDurationSec);
   const watchOnYouTubeUrl =
     artwork.youtubeUrl ||
@@ -243,7 +259,8 @@ export function ArtworkDetailView({
                 </div>
               </div>
             ) : (
-              <div className="group relative overflow-hidden rounded-[20px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.05] sm:p-7">
+              <div className="overflow-hidden rounded-[20px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.05] sm:p-7">
+                <div className="group relative">
                 <button
                   type="button"
                   onClick={() => setIsFullImageOpen(true)}
@@ -251,7 +268,7 @@ export function ArtworkDetailView({
                   className="relative block aspect-[4/5] w-full max-h-[640px] cursor-zoom-in overflow-hidden rounded-[12px] bg-[#f3f3f6]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] sm:aspect-[4/4]"
                 >
                   <Image
-                    src={artwork.imageUrl}
+                    src={activeImage.imageUrl}
                     alt={artwork.title}
                     fill
                     priority
@@ -269,6 +286,38 @@ export function ArtworkDetailView({
                   <Maximize2 className="h-3.5 w-3.5 text-[#524b63]" />
                   <span>Xem cỡ lớn</span>
                 </button>
+                </div>
+                {collectionImages.length > 1 && (
+                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                    {collectionImages.map((image, index) => {
+                      const isActive =
+                        index ===
+                        Math.min(imageIndex, collectionImages.length - 1);
+                      return (
+                        <button
+                          key={`${image.imageUrl}-${index}`}
+                          type="button"
+                          onClick={() =>
+                            setImageCursor({ artworkId: artwork.id, index })
+                          }
+                          aria-label={`Xem ảnh ${index + 1} trong bộ sưu tập`}
+                          aria-pressed={isActive}
+                          className={`relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-[#f3f3f6] ring-2 ${
+                            isActive ? "ring-[#ea4c89]" : "ring-transparent"
+                          }`}
+                        >
+                          <Image
+                            src={image.thumbUrl || image.imageUrl}
+                            alt=""
+                            fill
+                            sizes="64px"
+                            className="object-cover"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -763,7 +812,7 @@ export function ArtworkDetailView({
           </button>
           <div className="relative h-[86dvh] w-full max-w-[1120px]">
             <Image
-              src={artwork.imageUrl}
+              src={activeImage.imageUrl}
               alt={artwork.title}
               fill
               sizes="100vw"

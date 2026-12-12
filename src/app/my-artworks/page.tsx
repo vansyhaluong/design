@@ -9,6 +9,10 @@ import {
 } from "@/lib/artwork-mapper";
 import { enrichEventWithPhase } from "@/lib/events";
 import { MyArtworksStudio } from "@/components/submissions/MyArtworksStudio";
+import {
+  attachArtworkImages,
+  fetchImagesForArtworks,
+} from "@/lib/artwork-images";
 import type {
   AdminArtworkRecord,
   Course,
@@ -18,7 +22,7 @@ import type {
 export const metadata: Metadata = {
   title: "Tác phẩm của tôi — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Nộp tác phẩm ảnh hoặc video YouTube theo sự kiện tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
+    "Nộp một ảnh, bộ sưu tập nhiều ảnh, hoặc video YouTube theo sự kiện tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
 };
 
 async function MyArtworksStream() {
@@ -44,9 +48,13 @@ async function MyArtworksStream() {
       .order("name", { ascending: true }),
   ]);
 
-  const initialArtworks: AdminArtworkRecord[] = (
+  const mappedArtworks: AdminArtworkRecord[] = (
     (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
   ).map(mapJoinedArtworkRow);
+  const initialArtworks = attachArtworkImages(
+    mappedArtworks,
+    await fetchImagesForArtworks(mappedArtworks.map((artwork) => artwork.id))
+  );
 
   const initialEvents: ExhibitionEvent[] = (
     (eventsRes.data ?? []) as ExhibitionEvent[]

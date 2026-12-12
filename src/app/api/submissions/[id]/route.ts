@@ -5,8 +5,15 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   removeArtworkStorageFiles,
   resolveOrCreateCourseId,
-  uploadArtworkImageToStorage,
 } from "@/lib/admin-artworks";
+import {
+  clearArtworkImages,
+  coverFromImages,
+  fetchImagesForArtworks,
+  materializeImagePlan,
+  readImagePlan,
+  saveArtworkImageRows,
+} from "@/lib/artwork-images";
 import {
   ARTWORK_ADMIN_SELECT,
   mapJoinedArtworkRow,
@@ -40,7 +47,7 @@ export async function PATCH(
     const { data: existing, error: findErr } = await admin
       .from("artworks")
       .select(
-        "id, submitted_by, status, cover_storage_path, media_type, youtube_url, event_id"
+        "id, submitted_by, status, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, event_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -132,6 +139,8 @@ export async function PATCH(
     );
 
     let oldStorageToDelete: string | null = null;
+    let nextCollection: Awaited<ReturnType<typeof materializeImagePlan>> | null =
+      null;
 
     if (mediaType === "VIDEO") {
       const ytRaw = String(formData.get("youtube_url") ?? "").trim();
@@ -158,18 +167,35 @@ export async function PATCH(
       updatePayload.youtube_video_id = null;
       updatePayload.youtube_duration_sec = null;
 
-      const imageEntry = formData.get("image");
-      if (imageEntry instanceof File && imageEntry.size > 0) {
-        const uploaded = await uploadArtworkImageToStorage(imageEntry, title);
-        updatePayload.cover_image_url = uploaded.coverImageUrl;
-        updatePayload.cover_thumb_url = uploaded.coverThumbUrl;
-        updatePayload.cover_storage_path = uploaded.coverStoragePath;
-        oldStorageToDelete = existing.cover_storage_path;
-      } else if (existing.media_type === "VIDEO") {
-        return NextResponse.json(
-          { error: "Vui lòng tải lên ảnh khi chuyển tác phẩm từ Video sang Ảnh." },
-          { status: 400 }
+      const plan = readImagePlan(formData);
+      if (!plan) {
+        if (existing.media_type === "VIDEO") {
+          return NextResponse.json(
+            {
+              error:
+                "Vui lòng tải lên ít nhất một ảnh khi chuyển tác phẩm từ Video sang Ảnh.",
+            },
+            { status: 400 }
+          );
+        }
+      } else {
+        const existingImages =
+          (await fetchImagesForArtworks([id])).get(id) ?? [];
+        nextCollection = await materializeImagePlan(
+          formData,
+          plan,
+          existingImages,
+          {
+            image_url: existing.cover_image_url,
+            thumb_url: existing.cover_thumb_url || existing.cover_image_url,
+            storage_path: existing.cover_storage_path,
+          },
+          title
         );
+        const cover = coverFromImages(nextCollection);
+        updatePayload.cover_image_url = cover.cover_image_url;
+        updatePayload.cover_thumb_url = cover.cover_thumb_url;
+        updatePayload.cover_storage_path = cover.cover_storage_path;
       }
     }
 
@@ -187,6 +213,40 @@ export async function PATCH(
       );
     }
 
+    const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+
+    if (mediaType === "VIDEO") {
+      await clearArtworkImages(id);
+      artwork.images = [];
+    } else if (nextCollection) {
+      try {
+        artwork.images = await saveArtworkImageRows(id, nextCollection);
+        const keptPaths = new Set(
+          nextCollection
+            .map((image) => image.storage_path)
+            .filter((path): path is string => typeof path === "string")
+        );
+        if (
+          existing.cover_storage_path &&
+          !keptPaths.has(existing.cover_storage_path)
+        ) {
+          await removeArtworkStorageFiles(existing.cover_storage_path);
+        }
+      } catch (saveError) {
+        await admin
+          .from("artworks")
+          .update({
+            cover_image_url: existing.cover_image_url,
+            cover_thumb_url: existing.cover_thumb_url,
+            cover_storage_path: existing.cover_storage_path,
+          })
+          .eq("id", id);
+        throw saveError;
+      }
+    } else {
+      artwork.images = (await fetchImagesForArtworks([id])).get(id) ?? [];
+    }
+
     if (oldStorageToDelete) {
       await removeArtworkStorageFiles(oldStorageToDelete);
     }
@@ -194,9 +254,7 @@ export async function PATCH(
     revalidatePath("/admin");
     revalidatePath("/my-artworks");
 
-    return NextResponse.json({
-      artwork: mapJoinedArtworkRow(data as unknown as JoinedArtworkRow),
-    });
+    return NextResponse.json({ artwork });
   } catch (err) {
     return NextResponse.json(
       {
@@ -253,6 +311,8 @@ export async function DELETE(
         { status: 400 }
       );
     }
+
+    await clearArtworkImages(id);
 
     const { error } = await admin.from("artworks").delete().eq("id", id);
     if (error) {

@@ -4,8 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   buildUniqueSlug,
+  removeArtworkStorageFiles,
   resolveOrCreateCourseId,
-  uploadArtworkImageToStorage,
 } from "@/lib/admin-artworks";
 import {
   ARTWORK_ADMIN_SELECT,
@@ -14,6 +14,15 @@ import {
 } from "@/lib/artwork-mapper";
 import { enrichEventWithPhase, getEventPhase } from "@/lib/events";
 import { fetchYouTubeVideoInfo } from "@/lib/youtube";
+import {
+  attachArtworkImages,
+  coverFromImages,
+  fetchImagesForArtworks,
+  materializeImagePlan,
+  readImagePlan,
+  saveArtworkImageRows,
+  type StoredCollectionImage,
+} from "@/lib/artwork-images";
 import type { ArtworkMediaType, ExhibitionEvent } from "@/types/database";
 
 export async function GET() {
@@ -55,9 +64,13 @@ export async function GET() {
       );
     }
 
-    const artworks = (
+    const mappedArtworks = (
       (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
     ).map(mapJoinedArtworkRow);
+    const imagesByArtwork = await fetchImagesForArtworks(
+      mappedArtworks.map((artwork) => artwork.id)
+    );
+    const artworks = attachArtworkImages(mappedArtworks, imagesByArtwork);
     const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).map(
       enrichEventWithPhase
     );
@@ -179,6 +192,7 @@ export async function POST(request: Request) {
     let youtubeUrl: string | null = null;
     let youtubeVideoId: string | null = null;
     let youtubeDurationSec: number | null = null;
+    let collectionImages: StoredCollectionImage[] | null = null;
 
     if (mediaType === "VIDEO") {
       const ytRaw = String(formData.get("youtube_url") ?? "").trim();
@@ -189,17 +203,25 @@ export async function POST(request: Request) {
       coverImageUrl = ytInfo.thumbnailUrl;
       coverThumbUrl = ytInfo.thumbSmallUrl;
     } else {
-      const imageEntry = formData.get("image");
-      if (!(imageEntry instanceof File) || imageEntry.size === 0) {
+      const plan = readImagePlan(formData);
+      if (!plan) {
         return NextResponse.json(
-          { error: "Vui lòng chọn tệp ảnh tác phẩm để tải lên." },
+          { error: "Vui lòng chọn ít nhất một ảnh cho tác phẩm hoặc bộ sưu tập." },
           { status: 400 }
         );
       }
-      const uploaded = await uploadArtworkImageToStorage(imageEntry, title);
-      coverImageUrl = uploaded.coverImageUrl;
-      coverThumbUrl = uploaded.coverThumbUrl;
-      coverStoragePath = uploaded.coverStoragePath;
+      const collection = await materializeImagePlan(
+        formData,
+        plan,
+        [],
+        null,
+        title
+      );
+      const cover = coverFromImages(collection);
+      coverImageUrl = cover.cover_image_url;
+      coverThumbUrl = cover.cover_thumb_url;
+      coverStoragePath = cover.cover_storage_path;
+      collectionImages = collection;
     }
 
     const courseId = await resolveOrCreateCourseId(courseIdRaw, courseNameRaw);
@@ -234,19 +256,38 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
+      if (collectionImages) {
+        await Promise.all(
+          collectionImages.map((image) =>
+            removeArtworkStorageFiles(image.storage_path)
+          )
+        );
+      }
       return NextResponse.json(
         { error: error?.message || "Không thể gửi tác phẩm. Vui lòng thử lại." },
         { status: 500 }
       );
     }
 
+    const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+    if (collectionImages) {
+      try {
+        artwork.images = await saveArtworkImageRows(artwork.id, collectionImages);
+      } catch (saveError) {
+        await admin.from("artworks").delete().eq("id", artwork.id);
+        await Promise.all(
+          collectionImages.map((image) =>
+            removeArtworkStorageFiles(image.storage_path)
+          )
+        );
+        throw saveError;
+      }
+    }
+
     revalidatePath("/admin");
     revalidatePath("/my-artworks");
 
-    return NextResponse.json(
-      { artwork: mapJoinedArtworkRow(data as unknown as JoinedArtworkRow) },
-      { status: 201 }
-    );
+    return NextResponse.json({ artwork }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       {

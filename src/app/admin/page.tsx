@@ -9,6 +9,10 @@ import {
 } from "@/lib/artwork-mapper";
 import { enrichEventWithPhase } from "@/lib/events";
 import { AdminArtworkManager } from "@/components/admin/AdminArtworkManager";
+import {
+  attachArtworkImages,
+  fetchImagesForArtworks,
+} from "@/lib/artwork-images";
 import type {
   AdminArtworkRecord,
   Course,
@@ -52,9 +56,13 @@ async function AdminArtworkStream() {
       : Promise.resolve({ data: [] as Profile[] }),
   ]);
 
-  const initialArtworks: AdminArtworkRecord[] = (
+  const mappedArtworks: AdminArtworkRecord[] = (
     (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
   ).map(mapJoinedArtworkRow);
+  const initialArtworks = attachArtworkImages(
+    mappedArtworks,
+    await fetchImagesForArtworks(mappedArtworks.map((artwork) => artwork.id))
+  );
 
   const initialCourses: Course[] = (coursesRes.data ?? []) as Course[];
   const initialEvents: ExhibitionEvent[] = (

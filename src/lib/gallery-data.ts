@@ -2,8 +2,13 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
+import { fetchImagesForArtworks } from "@/lib/artwork-images";
 import { enrichEventWithPhase } from "@/lib/events";
-import type { ArtworkMediaType, ExhibitionEvent } from "@/types/database";
+import type {
+  ArtworkImage,
+  ArtworkMediaType,
+  ExhibitionEvent,
+} from "@/types/database";
 
 export type DateGroupKey = "Hôm nay" | "Hôm qua" | "Tuần trước";
 
@@ -46,6 +51,7 @@ export interface GalleryArtwork {
   qrToken?: string | null;
   exhibitCode?: string | null;
   isRealDbRecord?: boolean;
+  images?: Array<{ imageUrl: string; thumbUrl: string }>;
 }
 
 export const CURATED_ARTWORKS: GalleryArtwork[] = [
@@ -350,6 +356,13 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     }
 
     const rows = data as unknown as DbArtworkRow[];
+    let imagesByArtwork = new Map<string, ArtworkImage[]>();
+    try {
+      imagesByArtwork = await fetchImagesForArtworks(rows.map((row) => row.id));
+    } catch (imageError) {
+      console.error("[artwork_images]", imageError);
+      imagesByArtwork = new Map();
+    }
     const now = Date.now();
     const oneDayMs = 24 * 60 * 60 * 1000;
 
@@ -411,6 +424,10 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         qrToken: row.qr_token,
         exhibitCode: row.exhibit_code,
         isRealDbRecord: true,
+        images: (imagesByArtwork.get(row.id) ?? []).map((image) => ({
+          imageUrl: image.image_url,
+          thumbUrl: image.thumb_url,
+        })),
       };
     });
   } catch {

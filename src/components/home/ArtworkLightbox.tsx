@@ -56,18 +56,39 @@ export function ArtworkLightbox({
   hasNext,
 }: ArtworkLightboxProps) {
   const clientNowMs = useClientNow();
-  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
+  const [playback, setPlayback] = useState({
+    artworkId: artwork?.id ?? null,
+    playing: false,
+  });
+  const [imageCursor, setImageCursor] = useState({
+    artworkId: artwork?.id ?? null,
+    index: 0,
+  });
+  if ((artwork?.id ?? null) !== playback.artworkId) {
+    setPlayback({ artworkId: artwork?.id ?? null, playing: false });
+  }
+  if ((artwork?.id ?? null) !== imageCursor.artworkId) {
+    setImageCursor({ artworkId: artwork?.id ?? null, index: 0 });
+  }
+  const isPlayingVideo =
+    playback.artworkId === (artwork?.id ?? null) && playback.playing;
+  const imageIndex =
+    imageCursor.artworkId === (artwork?.id ?? null) ? imageCursor.index : 0;
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const isVideo = Boolean(
     artwork && artwork.mediaType === "VIDEO" && artwork.youtubeVideoId
   );
-
-  // Reset playback facade whenever switching artworks
-  useEffect(() => {
-    setIsPlayingVideo(false);
-  }, [artwork?.id]);
+  const collectionImages =
+    artwork?.images && artwork.images.length > 0
+      ? artwork.images
+      : artwork
+        ? [{ imageUrl: artwork.imageUrl, thumbUrl: artwork.imageUrl }]
+        : [];
+  const activeImage =
+    collectionImages[Math.min(imageIndex, Math.max(collectionImages.length - 1, 0))] ??
+    null;
 
   // Warm preconnect to youtube-nocookie when video modal opens
   useEffect(() => {
@@ -234,7 +255,12 @@ export function ArtworkLightbox({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setIsPlayingVideo(true)}
+                  onClick={() =>
+                    setPlayback({
+                      artworkId: artwork.id,
+                      playing: true,
+                    })
+                  }
                   aria-label={`Phát video: ${artwork.title}`}
                   className="group relative block h-full w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea4c89]"
                 >
@@ -574,15 +600,49 @@ export function ArtworkLightbox({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain md:flex-row md:overflow-hidden">
           {/* Image Stage */}
           <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 md:min-h-[460px] md:flex-1 md:p-8">
-            <div className="relative h-[250px] w-full max-w-[540px] sm:h-[340px] md:h-[480px]">
+            <div className="flex w-full max-w-[540px] flex-col">
+            <div className="relative h-[250px] w-full sm:h-[340px] md:h-[480px]">
               <Image
-                src={artwork.imageUrl}
+                src={activeImage?.imageUrl || artwork.imageUrl}
                 alt={artwork.title}
                 fill
                 sizes="(max-width: 768px) 92vw, 600px"
                 className="rounded-lg object-contain"
                 priority
               />
+            </div>
+            {collectionImages.length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                {collectionImages.map((image, index) => {
+                  const isActive = index === imageIndex;
+                  return (
+                    <button
+                      key={`${image.imageUrl}-${index}`}
+                      type="button"
+                      onClick={() =>
+                        setImageCursor({
+                          artworkId: artwork?.id ?? null,
+                          index,
+                        })
+                      }
+                      aria-label={`Ảnh ${index + 1} trong bộ sưu tập`}
+                      aria-pressed={isActive}
+                      className={`relative h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-[#f3f3f6] ring-2 ${
+                        isActive ? "ring-[#ea4c89]" : "ring-transparent"
+                      }`}
+                    >
+                      <Image
+                        src={image.thumbUrl || image.imageUrl}
+                        alt=""
+                        fill
+                        sizes="56px"
+                        className="object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             </div>
 
             {hasPrev && (

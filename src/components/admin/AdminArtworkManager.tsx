@@ -963,7 +963,9 @@ export function AdminArtworkManager({
                                     <span>
                                       {art.media_type === "VIDEO"
                                         ? "Video YouTube"
-                                        : "Ảnh"}
+                                        : (art.images?.length ?? 0) > 1
+                                          ? `Bộ sưu tập · ${art.images!.length} ảnh`
+                                          : "Ảnh"}
                                     </span>
                                     <span>·</span>
                                     <span className="inline-flex items-center gap-1 tabular-nums">

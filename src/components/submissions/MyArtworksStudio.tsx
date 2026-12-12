@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Heart,
   ImagePlus,
+  Images,
   Loader2,
   Lock,
   MapPin,
@@ -35,6 +36,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
+import { MAX_COLLECTION_IMAGES } from "@/lib/artwork-collection-limits";
 import { formatEventTimeRange, getEventPhase } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type {
@@ -62,6 +64,39 @@ interface SubmissionFormState {
   concept_description: string;
   media_type: ArtworkMediaType;
   youtube_url: string;
+}
+
+type DraftImage =
+  | { key: string; kind: "existing"; id: string; url: string }
+  | { key: string; kind: "cover"; url: string }
+  | { key: string; kind: "new"; file: File; url: string };
+
+function draftsFromArtwork(art: AdminArtworkRecord): DraftImage[] {
+  if (art.images && art.images.length > 0) {
+    return [...art.images]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((image) => ({
+        key: image.id,
+        kind: "existing" as const,
+        id: image.id,
+        url: image.thumb_url || image.image_url,
+      }));
+  }
+  if (art.media_type !== "VIDEO" && art.cover_image_url) {
+    return [{ key: "cover", kind: "cover", url: art.cover_image_url }];
+  }
+  return [];
+}
+
+function revokeDroppedDrafts(previous: DraftImage[], next: DraftImage[]) {
+  const kept = new Set(
+    next.filter((item) => item.kind === "new").map((item) => item.url)
+  );
+  for (const item of previous) {
+    if (item.kind === "new" && !kept.has(item.url)) {
+      URL.revokeObjectURL(item.url);
+    }
+  }
 }
 
 const DEFAULT_CATEGORIES = [
@@ -122,7 +157,7 @@ export function MyArtworksStudio({
   );
 
   const [form, setForm] = useState<SubmissionFormState>(buildEmptyForm);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [draftImages, setDraftImages] = useState<DraftImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isResolvingYt, setIsResolvingYt] = useState(false);
@@ -139,6 +174,11 @@ export function MyArtworksStudio({
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function replaceDrafts(next: DraftImage[]) {
+    revokeDroppedDrafts(draftImages, next);
+    setDraftImages(next);
+  }
 
   const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
@@ -158,7 +198,7 @@ export function MyArtworksStudio({
   function openCreateDrawer() {
     setEditingArtwork(null);
     setForm(buildEmptyForm());
-    setSelectedFile(null);
+    replaceDrafts([]);
     setPreviewUrl(null);
     setYtResolvedMeta(null);
     setFormError(null);
@@ -178,24 +218,64 @@ export function MyArtworksStudio({
       media_type: art.media_type,
       youtube_url: art.youtube_url ?? "",
     });
-    setSelectedFile(null);
-    setPreviewUrl(art.cover_image_url);
+    replaceDrafts(draftsFromArtwork(art));
+    setPreviewUrl(art.media_type === "VIDEO" ? art.cover_image_url : null);
     setYtResolvedMeta(null);
     setFormError(null);
     setIsDrawerOpen(true);
   }
 
-  function handleFilePicked(file: File | null) {
-    if (!file) return;
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+  function addDraftFiles(files: FileList | File[]) {
+    const incoming = Array.from(files).filter((file) =>
+      file.type.startsWith("image/")
+    );
+    if (incoming.length === 0) {
+      setFormError("Chỉ nhận tệp ảnh JPG, PNG, WebP hoặc AVIF.");
+      return;
+    }
+    const room = MAX_COLLECTION_IMAGES - draftImages.length;
+    if (room <= 0) {
+      setFormError(`Một bộ sưu tập tối đa ${MAX_COLLECTION_IMAGES} ảnh.`);
+      return;
+    }
+    const accepted = incoming.slice(0, room);
+    const next = [
+      ...draftImages,
+      ...accepted.map((file) => ({
+        key: `n${Math.random().toString(36).slice(2, 10)}`,
+        kind: "new" as const,
+        file,
+        url: URL.createObjectURL(file),
+      })),
+    ];
+    replaceDrafts(next);
+    if (incoming.length > room) {
+      setFormError(
+        `Chỉ thêm được ${room} ảnh nữa. Tối đa ${MAX_COLLECTION_IMAGES} ảnh.`
+      );
+    } else {
+      setFormError(null);
+    }
+  }
+
+  function makeDraftCover(key: string) {
+    const current = draftImages;
+    const index = current.findIndex((item) => item.key === key);
+    if (index <= 0) return;
+    const next = [...current];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    replaceDrafts(next);
+  }
+
+  function removeDraft(key: string) {
+    replaceDrafts(draftImages.filter((item) => item.key !== key));
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleFilePicked(file);
+    if (e.dataTransfer.files?.length) addDraftFiles(e.dataTransfer.files);
   }
 
   async function handleResolveYouTube() {
@@ -259,8 +339,8 @@ export function MyArtworksStudio({
       setFormError("Vui lòng dán đường dẫn video YouTube.");
       return;
     }
-    if (form.media_type === "IMAGE" && !editingArtwork && !selectedFile) {
-      setFormError("Vui lòng chọn ảnh tác phẩm để tải lên.");
+    if (form.media_type === "IMAGE" && draftImages.length === 0) {
+      setFormError("Vui lòng chọn ít nhất một ảnh cho tác phẩm hoặc bộ sưu tập.");
       return;
     }
 
@@ -277,8 +357,24 @@ export function MyArtworksStudio({
       fd.set("media_type", form.media_type);
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
-      } else if (selectedFile) {
-        fd.set("image", selectedFile);
+      } else {
+        fd.set(
+          "image_plan",
+          JSON.stringify(
+            draftImages.map((item) => {
+              if (item.kind === "existing") {
+                return { kind: "existing", id: item.id };
+              }
+              if (item.kind === "cover") return { kind: "cover" };
+              return { kind: "new", key: item.key };
+            })
+          )
+        );
+        for (const item of draftImages) {
+          if (item.kind === "new") {
+            fd.set(`image_file_${item.key}`, item.file);
+          }
+        }
       }
 
       const endpoint = editingArtwork
@@ -441,8 +537,8 @@ export function MyArtworksStudio({
               Bạn chưa nộp tác phẩm nào
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-[13.5px] text-[#6e6d7a]">
-              Tải lên hình ảnh độ phân giải cao hoặc dán đường dẫn video YouTube
-              của bạn để tham gia triển lãm Trường Cao Đẳng Công Nghệ Thủ Đức.
+              Tải lên một ảnh, một bộ sưu tập nhiều ảnh, hoặc dán đường dẫn video
+              YouTube để tham gia triển lãm Trường Cao Đẳng Công Nghệ Thủ Đức.
             </p>
             <button
               type="button"
@@ -475,6 +571,12 @@ export function MyArtworksStudio({
                       alt={art.title}
                       className="h-full w-full object-cover"
                     />
+                    {(art.images?.length ?? 0) > 1 && (
+                      <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        <Images className="h-3 w-3" />
+                        {art.images!.length} ảnh
+                      </span>
+                    )}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
                       {isPublished && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-xs">
@@ -695,7 +797,7 @@ export function MyArtworksStudio({
                     }`}
                   >
                     <ImagePlus className="h-4 w-4" />
-                    <span>Ảnh tác phẩm</span>
+                    <span>Bộ sưu tập</span>
                   </button>
                   <button
                     type="button"
@@ -771,45 +873,93 @@ export function MyArtworksStudio({
                   )}
                 </div>
               ) : (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
-                    isDragging
-                      ? "border-[#ea4c89] bg-[#fdedf3]/50"
-                      : "border-[#e7e7e9] bg-[#faf9fb] hover:border-[#98959f]"
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      handleFilePicked(e.target.files?.[0] ?? null)
-                    }
-                  />
-                  {previewUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={previewUrl}
-                      alt="Xem trước ảnh"
-                      className="mx-auto max-h-48 rounded-xl object-contain"
-                    />
-                  ) : (
-                    <div className="py-4">
-                      <UploadCloud className="mx-auto h-8 w-8 text-[#98959f]" />
-                      <p className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
-                        Chọn hoặc kéo thả ảnh tác phẩm (JPG, PNG, WebP — tối đa
-                        15MB)
-                      </p>
-                    </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[12.5px] font-semibold text-[#0d0c22]">
+                      Ảnh trong bộ sưu tập
+                    </p>
+                    <p className="text-[11.5px] text-[#6e6d7a] tabular-nums">
+                      {draftImages.length}/{MAX_COLLECTION_IMAGES}
+                    </p>
+                  </div>
+                  <p className="text-[11.5px] leading-relaxed text-[#6e6d7a]">
+                    Một ảnh vẫn là một tác phẩm. Thêm từ hai ảnh để tạo bộ sưu
+                    tập. Ảnh đầu tiên là ảnh bìa trên gallery.
+                  </p>
+                  {draftImages.length > 0 && (
+                    <ul className="grid grid-cols-3 gap-2">
+                      {draftImages.map((item, index) => (
+                        <li
+                          key={item.key}
+                          className="relative aspect-square overflow-hidden rounded-xl bg-[#f3f3f6] ring-1 ring-[#e7e7e9]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.url}
+                            alt={index === 0 ? "Ảnh bìa" : `Ảnh ${index + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute top-1.5 left-1.5 rounded-full bg-[#0d0c22]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            {index === 0 ? "Bìa" : index + 1}
+                          </span>
+                          <div className="absolute right-1 bottom-1 flex gap-1">
+                            {index > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => makeDraftCover(item.key)}
+                                className="cursor-pointer rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-[#0d0c22] shadow-sm"
+                              >
+                                Đặt bìa
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeDraft(item.key)}
+                              aria-label={`Xóa ảnh ${index + 1}`}
+                              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-sm"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`cursor-pointer rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
+                      isDragging
+                        ? "border-[#ea4c89] bg-[#fdedf3]/50"
+                        : "border-[#e7e7e9] bg-[#faf9fb] hover:border-[#98959f]"
+                    }`}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files?.length) addDraftFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <UploadCloud className="mx-auto h-7 w-7 text-[#98959f]" />
+                    <p className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
+                      {draftImages.length === 0
+                        ? "Chọn hoặc kéo thả ảnh"
+                        : "Thêm ảnh vào bộ sưu tập"}
+                    </p>
+                    <p className="mt-1 text-[11.5px] text-[#6e6d7a]">
+                      JPG, PNG, WebP. Mỗi ảnh tối đa 15MB, cả bộ tối đa 60MB.
+                    </p>
+                  </div>
                 </div>
               )}
 

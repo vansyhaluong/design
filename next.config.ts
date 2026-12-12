@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  experimental: {
+    // Bộ sưu tập gửi nhiều ảnh trong một request. Proxy mặc định chỉ giữ 10MB.
+    proxyClientMaxBodySize: "80mb",
+  },
   cacheComponents: true,
   partialPrefetching: true,
   images: {
