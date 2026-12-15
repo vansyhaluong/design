@@ -1,5 +1,7 @@
 "use client";
 
+import { CollectionFrame } from "@/components/shared/CollectionFrame";
+
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
@@ -599,9 +601,11 @@ export function ArtworkLightbox({
         {/* Scrollable Content Region on Mobile; 2-Column Split on Desktop */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain md:flex-row md:overflow-hidden">
           {/* Image Stage */}
-          <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 md:min-h-[460px] md:flex-1 md:p-8">
-            <div className="flex w-full max-w-[540px] flex-col">
-            <div className="relative h-[250px] w-full sm:h-[340px] md:h-[480px]">
+          <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 min-w-0 md:flex-1 md:overflow-y-auto md:p-8">
+            <div className="flex min-w-0 w-full max-w-[540px] flex-col md:max-h-full">
+            <CollectionFrame images={collectionImages} index={imageIndex}
+                onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
+                <div className="relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
               <Image
                 src={activeImage?.imageUrl || artwork.imageUrl}
                 alt={artwork.title}
@@ -611,8 +615,9 @@ export function ArtworkLightbox({
                 priority
               />
             </div>
-            {collectionImages.length > 1 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            </CollectionFrame>
+              {collectionImages.length > 1 && (
+              <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto p-1">
                 {collectionImages.map((image, index) => {
                   const isActive = index === imageIndex;
                   return (

@@ -1,3 +1,4 @@
+import { coverPreviews, type Theme } from "@/lib/themes";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 export type BentoVariant = "hero" | "wide" | "standard";
@@ -16,223 +17,22 @@ export interface ThemeThumbnail {
 export interface ExhibitionTheme {
   id: string;
   label: string;
-  thumbnails: [ThemeThumbnail, ThemeThumbnail, ThemeThumbnail];
-  glowColor: string;
-  matchKeywords: string[];
+  thumbnails: ThemeThumbnail[];
 }
 
-export const EXHIBITION_THEMES: ExhibitionTheme[] = [
-  {
-    id: "typography-poster",
-    label: "Typography & Poster",
-    thumbnails: [
-      {
-        imageUrl: "/images/exhibition-artworks/art-11-bauhaus-grid.webp",
-        alt: "Bauhaus 26 Hệ lưới Hình học",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-15-kinetic-vinyl.webp",
-        alt: "Pulse 04 Bìa đĩa Vinyl Quang học",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-20-kinetic-3d-chrome.webp",
-        alt: "Meta Form Đồ họa 3D Chrome",
-      },
-    ],
-    glowColor: "rgba(225, 29, 72, 0.16)",
-    matchKeywords: [
-      "typography",
-      "poster",
-      "serif",
-      "type",
-      "bauhaus",
-      "vinyl",
-      "chrome",
-      "motion",
-      "chuyển động",
-    ],
-  },
-  {
-    id: "nhiep-anh-anh-sang",
-    label: "Nhiếp ảnh & Ánh sáng",
-    thumbnails: [
-      {
-        imageUrl: "/images/login-posters/poster-1.webp",
-        alt: "Chân dung Ánh sáng Lạnh",
-        objectPosition: "top",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-18-arch-shadow.webp",
-        alt: "Bóng đổ Kiến trúc Tường Đất nung",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-19-ceramic-form.webp",
-        alt: "Tĩnh vật Gốm Hình học Cobalt",
-      },
-    ],
-    glowColor: "rgba(56, 189, 248, 0.16)",
-    matchKeywords: [
-      "nhiếp ảnh",
-      "chân dung",
-      "ánh sáng",
-      "bóng đổ",
-      "gốm",
-      "bê tông",
-      "công nghiệp",
-    ],
-  },
-  {
-    id: "bien-tap-khong-gian",
-    label: "Biên tập & Nhận diện",
-    thumbnails: [
-      {
-        imageUrl: "/images/exhibition-artworks/art-12-matcha-packaging.webp",
-        alt: "Bao bì Trà Matcha Thủ công",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-14-editorial-spread.webp",
-        alt: "Ấn phẩm Biên tập Architectonics 04",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-17-brand-stationery.webp",
-        alt: "Hệ thống Nhận diện Ấn phẩm Văn phòng",
-      },
-    ],
-    glowColor: "rgba(251, 146, 60, 0.16)",
-    matchKeywords: [
-      "biên tập",
-      "nhận diện",
-      "bao bì",
-      "thương hiệu",
-      "catalog",
-      "chuyển sắc",
-      "hi-fi",
-      "thời trang",
-    ],
-  },
-  {
-    id: "nghe-thuat-in-an",
-    label: "Nghệ thuật In ấn",
-    thumbnails: [
-      {
-        imageUrl: "/images/login-posters/poster-4.webp",
-        alt: "Form & Noise In Risograph",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-13-riso-botanical.webp",
-        alt: "Riso Thực vật Nhiệt đới",
-      },
-      {
-        imageUrl: "/images/exhibition-artworks/art-16-brutalist-jazz.webp",
-        alt: "Sound Lab Poster Lễ hội Jazz",
-      },
-    ],
-    glowColor: "rgba(168, 85, 247, 0.16)",
-    matchKeywords: [
-      "in ấn",
-      "risograph",
-      "riso",
-      "in lụa",
-      "halftone",
-      "serif",
-      "jazz",
-    ],
-  },
-  {
-    id: "khong-gian-kien-truc",
-    label: "Không gian & Chuyển động",
-    thumbnails: [
-      {
-        imageUrl: "/images/login-posters/poster-10.webp",
-        alt: "Nghiên cứu Ánh sáng Bê tông",
-      },
-      {
-        imageUrl: "/images/login-posters/poster-5.webp",
-        alt: "Monolith Coupe",
-      },
-      {
-        imageUrl: "/images/login-posters/poster-8.webp",
-        alt: "Form & Drape",
-        objectPosition: "top",
-      },
-    ],
-    glowColor: "rgba(45, 212, 191, 0.16)",
-    matchKeywords: [
-      "không gian",
-      "kiến trúc",
-      "chuyển động",
-      "motion",
-      "video",
-      "triển lãm",
-      "bê tông",
-    ],
-  },
-];
-
-export function resolveThemeThumbnails(
-  theme: ExhibitionTheme,
-  artworks: GalleryArtwork[],
-  usedImageUrls: Set<string>
-): [ThemeThumbnail, ThemeThumbnail, ThemeThumbnail] {
-  const matchingImages = artworks.filter(
-    (art) => art.mediaType !== "VIDEO" && matchesExhibitionTheme(art, theme)
-  );
-  const matchingAny = artworks.filter((art) =>
-    matchesExhibitionTheme(art, theme)
-  );
-  const pool = [...matchingImages, ...matchingAny];
-
-  const picked: ThemeThumbnail[] = [];
-  const localSeen = new Set<string>();
-
-  // Pass 1: pick globally unique real DB artwork images
-  for (const art of pool) {
-    if (picked.length >= 3) break;
-    if (!art.imageUrl || localSeen.has(art.imageUrl) || usedImageUrls.has(art.imageUrl)) {
-      continue;
-    }
-    localSeen.add(art.imageUrl);
-    usedImageUrls.add(art.imageUrl);
-    picked.push({
-      imageUrl: art.imageUrl,
-      alt: art.title,
-      objectPosition:
-        art.slug === "chan-dung-anh-sang-lanh" || art.slug === "form-and-drape"
-          ? "top"
-          : "center",
-    });
-  }
-
-  // Pass 2: allow remaining matching DB artworks if needed
-  for (const art of pool) {
-    if (picked.length >= 3) break;
-    if (!art.imageUrl || localSeen.has(art.imageUrl)) continue;
-    localSeen.add(art.imageUrl);
-    picked.push({
-      imageUrl: art.imageUrl,
-      alt: art.title,
-      objectPosition:
-        art.slug === "chan-dung-anh-sang-lanh" || art.slug === "form-and-drape"
-          ? "top"
-          : "center",
-    });
-  }
-
-  // Pass 3: fill any missing slots with curated fallbacks
-  for (const fb of theme.thumbnails) {
-    if (picked.length >= 3) break;
-    picked.push(fb);
-  }
-
-  return [picked[0], picked[1], picked[2]];
+export function galleryThemes(themes: Theme[], artworks: GalleryArtwork[]): ExhibitionTheme[] {
+  const library = new Map(artworks.map(a => [a.id, a.imageUrl]));
+  return themes.flatMap(theme => {
+    const members = artworks.filter(a => a.themeIds?.includes(theme.id));
+    if (!theme.active || !members.length) return [];
+    const automatic = members.sort((a,b) => Number(a.mediaType === "VIDEO") - Number(b.mediaType === "VIDEO")).map(a => a.imageUrl);
+    const thumbnails = coverPreviews(theme.covers, library, automatic).map(imageUrl => ({imageUrl, alt: theme.name}));
+    return thumbnails.length ? [{id:theme.id, label:theme.name, thumbnails}] : [];
+  });
 }
 
-export function matchesExhibitionTheme(
-  artwork: GalleryArtwork,
-  theme: ExhibitionTheme
-): boolean {
-  const haystack = `${artwork.title} ${artwork.category} ${artwork.album} ${artwork.description}`.toLowerCase();
-  return theme.matchKeywords.some((keyword) => haystack.includes(keyword));
+export function matchesExhibitionTheme(artwork: GalleryArtwork, theme: ExhibitionTheme) {
+  return artwork.themeIds?.includes(theme.id) ?? false;
 }
 
 /**

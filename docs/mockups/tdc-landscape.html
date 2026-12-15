@@ -1,0 +1,323 @@
+<style>
+  .tdc-intro {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 20px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #faf9fd 0%, #f5f3fa 52%, #efecf7 100%);
+    color: #0d0c22;
+    font-family: inherit;
+  }
+
+  .tdc-intro *,
+  .tdc-intro *::before,
+  .tdc-intro *::after {
+    box-sizing: border-box;
+  }
+
+  .tdc-intro__landscape {
+    position: absolute;
+    bottom: 0;
+    left: -5.5%;
+    z-index: 0;
+    display: block;
+    width: 130%;
+    max-width: none;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.14) 18%,
+      #000 46%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.14) 18%,
+      #000 46%
+    );
+  }
+
+  .tdc-intro__content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    padding: 22px 20px 41%;
+  }
+
+  .tdc-intro__eyebrow {
+    margin: 0 0 8px;
+    font-family: inherit;
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #545366;
+  }
+
+  .tdc-intro__title {
+    margin: 0 0 8px;
+    font-family: inherit;
+    font-size: clamp(1.625rem, 7.45vw, 2rem);
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    font-kerning: normal;
+    font-feature-settings: "kern" 1;
+    color: #0d0c22;
+  }
+
+  .tdc-intro__line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .tdc-intro__year {
+    color: #be2d66;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .tdc-intro__copy {
+    margin: 0;
+    max-width: 34rem;
+    font-family: inherit;
+    font-size: 0.84375rem;
+    font-weight: 400;
+    line-height: 1.48;
+    color: #524b63;
+    text-wrap: balance;
+  }
+
+  /* Compact phones (320px–359px) */
+  @media (max-width: 359px) {
+    .tdc-intro__content {
+      padding: 18px 16px 43%;
+    }
+
+    .tdc-intro__eyebrow {
+      margin-bottom: 7px;
+      font-size: 0.59375rem;
+      letter-spacing: 0.08em;
+    }
+
+    .tdc-intro__title {
+      margin-bottom: 7px;
+      font-size: 1.5625rem;
+      line-height: 1.15;
+    }
+
+    .tdc-intro__copy {
+      font-size: 0.78125rem;
+      line-height: 1.48;
+    }
+  }
+
+  /* Tablet portrait (600px–899px, including 768px) */
+  @media (min-width: 600px) and (max-width: 899px) {
+    .tdc-intro {
+      margin-bottom: 24px;
+    }
+
+    .tdc-intro__landscape {
+      left: 0;
+      width: 100%;
+    }
+
+    .tdc-intro__content {
+      padding: 26px 32px 30.5%;
+    }
+
+    .tdc-intro__eyebrow {
+      margin-bottom: 10px;
+      font-size: 0.6875rem;
+      letter-spacing: 0.13em;
+    }
+
+    .tdc-intro__title {
+      margin-bottom: 10px;
+      font-size: clamp(2rem, 4.6vw, 2.375rem);
+    }
+
+    .tdc-intro__copy {
+      max-width: 30.5rem;
+      font-size: 0.90625rem;
+      line-height: 1.52;
+    }
+  }
+
+  /* Integrated horizontal panorama (900px+, tuned for 1024px, 1280px, 1440px) */
+  @media (min-width: 900px) {
+    .tdc-intro {
+      display: flex;
+      align-items: center;
+      min-height: 232px;
+      margin-bottom: 24px;
+      background: linear-gradient(180deg, #f7f6fc 0%, #f3f1f9 58%, #eeebf6 100%);
+    }
+
+    .tdc-intro__landscape {
+      left: auto;
+      right: 0;
+      bottom: 0;
+      width: 62%;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        transparent 1%,
+        rgba(0, 0, 0, 0.14) 4%,
+        rgba(0, 0, 0, 0.58) 9%,
+        rgba(0, 0, 0, 0.92) 14%,
+        #000 19%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        transparent 1%,
+        rgba(0, 0, 0, 0.14) 4%,
+        rgba(0, 0, 0, 0.58) 9%,
+        rgba(0, 0, 0, 0.92) 14%,
+        #000 19%
+      );
+    }
+
+    .tdc-intro__content {
+      max-width: 39%;
+      padding: 26px 0 28px 34px;
+    }
+
+    .tdc-intro__eyebrow {
+      margin-bottom: 10px;
+      font-size: 0.65625rem;
+      letter-spacing: 0.13em;
+    }
+
+    .tdc-intro__title {
+      margin-bottom: 11px;
+      font-size: clamp(2rem, 3.55vw, 3.1875rem);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+    }
+
+    .tdc-intro__copy {
+      max-width: 20.5rem;
+      font-size: 0.84375rem;
+      line-height: 1.52;
+    }
+  }
+
+  /* Tablet landscape / small desktop (1024px–1179px) */
+  @media (min-width: 1024px) {
+    .tdc-intro {
+      min-height: 242px;
+    }
+
+    .tdc-intro__landscape {
+      width: 62%;
+    }
+
+    .tdc-intro__content {
+      max-width: 38%;
+      padding: 28px 0 30px 36px;
+    }
+
+    .tdc-intro__eyebrow {
+      font-size: 0.6875rem;
+    }
+
+    .tdc-intro__copy {
+      max-width: 20.75rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  /* Laptop desktop (1180px–1319px) */
+  @media (min-width: 1180px) {
+    .tdc-intro {
+      min-height: 268px;
+    }
+
+    .tdc-intro__landscape {
+      width: 63%;
+    }
+
+    .tdc-intro__content {
+      max-width: 36.8%;
+      padding: 28px 0 30px 38px;
+    }
+
+    .tdc-intro__eyebrow {
+      margin-bottom: 11px;
+    }
+
+    .tdc-intro__title {
+      margin-bottom: 12px;
+    }
+
+    .tdc-intro__copy {
+      max-width: 23.25rem;
+      font-size: 0.90625rem;
+      line-height: 1.54;
+    }
+  }
+
+  /* Full desktop panorama (1320px+, 1360×~286 at 1440px) */
+  @media (min-width: 1320px) {
+    .tdc-intro {
+      min-height: 286px;
+    }
+
+    .tdc-intro__landscape {
+      width: 63%;
+    }
+
+    .tdc-intro__content {
+      max-width: 36.8%;
+      padding: 28px 0 30px 40px;
+    }
+
+    .tdc-intro__eyebrow {
+      margin-bottom: 11px;
+      font-size: 0.6875rem;
+      letter-spacing: 0.135em;
+    }
+
+    .tdc-intro__title {
+      margin-bottom: 13px;
+    }
+
+    .tdc-intro__copy {
+      max-width: 24.75rem;
+      font-size: 0.9375rem;
+      line-height: 1.54;
+    }
+  }
+</style>
+
+<section class="tdc-intro" aria-labelledby="tdc-intro-heading">
+  <img
+    class="tdc-intro__landscape"
+    src="/images/footer-graphic-landscape.jpg"
+    alt=""
+    aria-hidden="true"
+    width="1344"
+    height="756"
+    decoding="async"
+  />
+  <div class="tdc-intro__content">
+    <p class="tdc-intro__eyebrow">KHOA CÔNG NGHỆ THÔNG TIN · TDC</p>
+    <h1 id="tdc-intro-heading" class="tdc-intro__title">
+      <span class="tdc-intro__line">Triển lãm sáng tạo</span>
+      <span class="tdc-intro__line">sinh viên <span class="tdc-intro__year">2026</span></span>
+    </h1>
+    <p class="tdc-intro__copy">
+      Khám phá và bình chọn cho các đồ án thiết kế đồ họa của sinh viên Trường
+      Cao đẳng Công nghệ Thủ Đức.
+    </p>
+  </div>
+</section>

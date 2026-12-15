@@ -9,6 +9,8 @@ export type ArtworkExhibitMode = "VIRTUAL" | "EXHIBITED";
 export type ArtworkMediaType = "IMAGE" | "VIDEO";
 
 export interface ArtworkImage {
+  title?: string | null;
+  caption?: string | null;
   id: string;
   image_url: string;
   thumb_url: string;
@@ -57,6 +59,8 @@ export interface ExhibitionEvent {
 }
 
 export interface AdminArtworkRecord {
+  theme_ids: string[];
+  theme_suggestion: string | null;
   id: string;
   slug: string;
   title: string;

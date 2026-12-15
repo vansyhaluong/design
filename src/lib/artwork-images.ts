@@ -4,12 +4,15 @@ import {
   uploadArtworkImageToStorage,
 } from "@/lib/admin-artworks";
 import {
-  MAX_COLLECTION_IMAGES,
+  type ImageText,
+  type ImagePlanItem,
   MAX_COLLECTION_TOTAL_BYTES,
 } from "@/lib/artwork-collection-limits";
 import type { ArtworkImage } from "@/types/database";
 
-interface ArtworkImageRow {
+export { readImagePlan } from "@/lib/artwork-collection-limits";
+
+interface ArtworkImageRow extends ImageText {
   id: string;
   artwork_id: string;
   image_url: string;
@@ -18,24 +21,17 @@ interface ArtworkImageRow {
   sort_order: number;
 }
 
-export interface StoredCollectionImage {
+export interface StoredCollectionImage extends ImageText {
   image_url: string;
   thumb_url: string;
   storage_path: string | null;
 }
 
-export type ImagePlanItem =
-  | { kind: "existing"; id: string }
-  | { kind: "cover" }
-  | { kind: "new"; key: string };
-
-const KEY_RE = /^[a-zA-Z0-9_-]{1,40}$/;
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function mapRow(row: ArtworkImageRow): ArtworkImage {
   return {
     id: row.id,
+    title: row.title,
+    caption: row.caption,
     image_url: row.image_url,
     thumb_url: row.thumb_url,
     storage_path: row.storage_path,
@@ -43,11 +39,20 @@ function mapRow(row: ArtworkImageRow): ArtworkImage {
   };
 }
 
-export function friendlyImageTableError(message: string): string {
-  if (/artwork_images|schema cache|does not exist/i.test(message)) {
-    return "Chưa có bảng bộ sưu tập trên Supabase. Hãy chạy file supabase/migrations/20261210_artwork_images.sql.";
+function friendlyImageTableError(error: { code: string; message: string } | null): string {
+  console.error("[artwork_images]", error?.code, error?.message);
+  switch (error?.code) {
+    case "42P01":
+    case "PGRST205":
+      return "Không tìm thấy bảng lưu ảnh. Vui lòng báo quản trị viên.";
+    case "42703":
+    case "PGRST204":
+      return "Bảng lưu ảnh thiếu cột cần thiết. Vui lòng báo quản trị viên.";
+    case "42501":
+      return "Hệ thống chưa có quyền lưu ảnh. Vui lòng báo quản trị viên.";
+    default:
+      return "Không lưu được bộ sưu tập. Vui lòng thử lại.";
   }
-  return message;
 }
 
 export async function fetchImagesForArtworks(
@@ -61,7 +66,7 @@ export async function fetchImagesForArtworks(
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("artwork_images")
-    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order")
+    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order, title, caption")
     .in("artwork_id", artworkIds)
     .order("sort_order", { ascending: true });
 
@@ -86,67 +91,6 @@ export function attachArtworkImages<T extends { id: string }>(
     ...artwork,
     images: imagesByArtwork.get(artwork.id) ?? [],
   }));
-}
-
-export function readImagePlan(formData: FormData): ImagePlanItem[] | null {
-  const raw = String(formData.get("image_plan") ?? "").trim();
-  if (!raw) {
-    const single = formData.get("image");
-    if (single instanceof File && single.size > 0) {
-      return [{ kind: "new", key: "legacy" }];
-    }
-    return null;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
-  }
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error("Bộ sưu tập cần ít nhất một ảnh.");
-  }
-  if (parsed.length > MAX_COLLECTION_IMAGES) {
-    throw new Error(
-      `Một bộ sưu tập tối đa ${MAX_COLLECTION_IMAGES} ảnh.`
-    );
-  }
-
-  let coverCount = 0;
-  const seenIds = new Set<string>();
-  return parsed.map((item) => {
-    if (!item || typeof item !== "object") {
-      throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
-    }
-    const kind = (item as { kind?: string }).kind;
-    if (kind === "cover") {
-      coverCount += 1;
-      if (coverCount > 1) {
-        throw new Error("Ảnh bìa hiện tại bị gửi trùng.");
-      }
-      return { kind: "cover" };
-    }
-    if (kind === "existing") {
-      const id = String((item as { id?: string }).id ?? "");
-      if (!UUID_RE.test(id)) {
-        throw new Error("Ảnh đã lưu không hợp lệ.");
-      }
-      if (seenIds.has(id)) {
-        throw new Error("Một ảnh bị lặp trong bộ sưu tập.");
-      }
-      seenIds.add(id);
-      return { kind: "existing", id };
-    }
-    if (kind === "new") {
-      const key = String((item as { key?: string }).key ?? "");
-      if (!KEY_RE.test(key)) {
-        throw new Error("Ảnh mới không hợp lệ.");
-      }
-      return { kind: "new", key };
-    }
-    throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
-  });
 }
 
 function fileForPlanItem(formData: FormData, key: string): File {
@@ -186,6 +130,8 @@ export async function materializeImagePlan(
           throw new Error("Một ảnh trong bộ sưu tập không còn tồn tại.");
         }
         uploaded.push({
+          title: item.title === undefined ? found.title : item.title,
+          caption: item.caption === undefined ? found.caption : item.caption,
           image_url: found.image_url,
           thumb_url: found.thumb_url,
           storage_path: found.storage_path,
@@ -193,10 +139,10 @@ export async function materializeImagePlan(
         continue;
       }
       if (item.kind === "cover") {
-        if (!coverFallback?.image_url) {
+        if (existing.length || !coverFallback?.image_url) {
           throw new Error("Không tìm thấy ảnh bìa hiện tại để giữ lại.");
         }
-        uploaded.push(coverFallback);
+        uploaded.push({ ...coverFallback, title: item.title, caption: item.caption });
         continue;
       }
       const stored = await uploadArtworkImageToStorage(
@@ -204,6 +150,8 @@ export async function materializeImagePlan(
         title
       );
       uploaded.push({
+        title: item.title,
+        caption: item.caption,
         image_url: stored.coverImageUrl,
         thumb_url: stored.coverThumbUrl,
         storage_path: stored.coverStoragePath,
@@ -245,11 +193,11 @@ export async function saveArtworkImageRows(
   const admin = createSupabaseAdminClient();
   const { data: previous, error: prevErr } = await admin
     .from("artwork_images")
-    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order")
+    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order, title, caption")
     .eq("artwork_id", artworkId);
 
   if (prevErr) {
-    throw new Error(friendlyImageTableError(prevErr.message));
+    throw new Error(friendlyImageTableError(prevErr));
   }
 
   const previousRows = (previous ?? []) as ArtworkImageRow[];
@@ -264,13 +212,15 @@ export async function saveArtworkImageRows(
     .insert(
       images.map((img, index) => ({
         artwork_id: artworkId,
+        title: img.title ?? null,
+        caption: img.caption ?? null,
         image_url: img.image_url,
         thumb_url: img.thumb_url,
         storage_path: img.storage_path,
         sort_order: index,
       }))
     )
-    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order");
+    .select("id, artwork_id, image_url, thumb_url, storage_path, sort_order, title, caption");
 
   if (insertErr || !inserted) {
     const freshPaths = images
@@ -280,9 +230,7 @@ export async function saveArtworkImageRows(
           typeof path === "string" && !previousPaths.has(path)
       );
     await Promise.all(freshPaths.map((path) => removeArtworkStorageFiles(path)));
-    throw new Error(
-      friendlyImageTableError(insertErr?.message || "Không lưu được bộ sưu tập.")
-    );
+    throw new Error(friendlyImageTableError(insertErr));
   }
 
   const insertedRows = inserted as ArtworkImageRow[];
@@ -311,7 +259,7 @@ export async function saveArtworkImageRows(
       await Promise.all(
         freshPaths.map((path) => removeArtworkStorageFiles(path))
       );
-      throw new Error(friendlyImageTableError(deleteErr.message));
+      throw new Error(friendlyImageTableError(deleteErr));
     }
   }
 

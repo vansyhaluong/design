@@ -3,9 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUp, Globe, Mail, Phone } from "lucide-react";
-import { EXHIBITION_THEMES } from "@/lib/gallery-bento";
+import type { ExhibitionTheme } from "@/lib/gallery-bento";
 
 interface ExhibitionFooterProps {
+  themes: ExhibitionTheme[];
   artworksCount: number;
   totalVotes: number;
   onSelectTheme: (themeId: string) => void;
@@ -22,6 +23,7 @@ const EXHIBITION_HALLS = [
 ];
 
 export function ExhibitionFooter({
+  themes,
   artworksCount,
   totalVotes,
   onSelectTheme,
@@ -158,7 +160,7 @@ export function ExhibitionFooter({
                   Tất cả tác phẩm
                 </button>
               </li>
-              <li>
+              {themes.length > 0 && <li>
                 <button
                   type="button"
                   onClick={() => onJumpToSection("themes-heading")}
@@ -166,7 +168,7 @@ export function ExhibitionFooter({
                 >
                   Chủ đề trưng bày
                 </button>
-              </li>
+              </li>}
               <li>
                 <button
                   type="button"
@@ -197,12 +199,12 @@ export function ExhibitionFooter({
           </nav>
 
           {/* Column 2: Chủ đề */}
-          <nav aria-label="Chủ đề nổi bật">
+          {themes.length > 0 && <nav aria-label="Chủ đề nổi bật">
             <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#6e6d7a] uppercase">
               Chủ đề
             </h3>
             <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#6e6d7a]">
-              {EXHIBITION_THEMES.map((theme) => (
+              {themes.map((theme) => (
                 <li key={theme.id}>
                   <button
                     type="button"
@@ -214,7 +216,7 @@ export function ExhibitionFooter({
                 </li>
               ))}
             </ul>
-          </nav>
+          </nav>}
 
           {/* Column 3: Không gian */}
           <nav aria-label="Không gian trưng bày">

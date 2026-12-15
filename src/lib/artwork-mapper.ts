@@ -6,7 +6,7 @@ import type {
 } from "@/types/database";
 
 export const ARTWORK_ADMIN_SELECT =
-  "id, slug, title, author_name, student_id, class_name, course_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_by, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
+  "id, slug, title, author_name, student_id, class_name, theme_ids, theme_suggestion, course_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_by, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
 
 export interface JoinedArtworkRow {
   id: string;
@@ -15,6 +15,8 @@ export interface JoinedArtworkRow {
   author_name: string;
   student_id: string | null;
   class_name: string | null;
+  theme_ids: string[];
+  theme_suggestion: string | null;
   course_id: string | null;
   event_id: string | null;
   submitted_by: string | null;
@@ -72,6 +74,8 @@ export function mapJoinedArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
     author_name: row.author_name,
     student_id: row.student_id,
     class_name: row.class_name,
+    theme_ids: row.theme_ids,
+    theme_suggestion: row.theme_suggestion,
     course_id: row.course_id,
     course_name: courseName,
     event_id: row.event_id,

@@ -1,5 +1,7 @@
 "use client";
 
+import { CollectionFrame } from "@/components/shared/CollectionFrame";
+
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -260,6 +262,8 @@ export function ArtworkDetailView({
               </div>
             ) : (
               <div className="overflow-hidden rounded-[20px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.05] sm:p-7">
+                <CollectionFrame images={collectionImages} index={imageIndex}
+                onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
                 <div className="group relative">
                 <button
                   type="button"
@@ -287,8 +291,9 @@ export function ArtworkDetailView({
                   <span>Xem cỡ lớn</span>
                 </button>
                 </div>
-                {collectionImages.length > 1 && (
-                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                </CollectionFrame>
+              {collectionImages.length > 1 && (
+                  <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto p-1">
                     {collectionImages.map((image, index) => {
                       const isActive =
                         index ===

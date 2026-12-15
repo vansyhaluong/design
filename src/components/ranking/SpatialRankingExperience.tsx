@@ -884,8 +884,7 @@ export function SpatialRankingExperience({
                       {entry.artwork.title}
                     </p>
                     <p className="mt-0.5 truncate text-[12px] font-normal text-white/75">
-                      {entry.artwork.studentName} · {entry.artwork.studentClass} ·{" "}
-                      {entry.artwork.category}
+                      {[entry.artwork.studentName, entry.artwork.studentClass, entry.artwork.category].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
@@ -937,7 +936,7 @@ export function SpatialRankingExperience({
             }`}
           >
             {displayEntry.artwork.studentName} ·{" "}
-            {displayEntry.artwork.studentClass} · {displayEntry.artwork.category}
+            {[displayEntry.artwork.studentClass, displayEntry.artwork.category].filter(Boolean).join(" · ")}
           </p>
           <p
             className={`mt-2 line-clamp-2 text-[12px] font-normal leading-[1.6] ${

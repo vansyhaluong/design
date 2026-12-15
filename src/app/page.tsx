@@ -1,3 +1,5 @@
+import { galleryThemes } from "@/lib/gallery-bento";
+import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import {
   CURATED_ARTWORKS,
@@ -11,13 +13,15 @@ import {
 } from "@/components/home/HomeProfileServer";
 
 async function HomeGalleryStream() {
-  const [artworks, events] = await Promise.all([
+  const [artworks, events, themes] = await Promise.all([
     getHomeGalleryArtworks(),
     getPublicExhibitionEvents(),
+    listThemes().catch(() => []),
   ]);
 
   return (
     <ExhibitionGalleryHome
+      themes={galleryThemes(themes, artworks)}
       artworks={artworks}
       events={events}
       profileSlot={

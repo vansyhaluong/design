@@ -43,4 +43,9 @@ next-env.d.ts
 
 /.agents/
 /.grok/
-/supabase/
+/supabase/*
+!/supabase/migrations/
+/supabase/migrations/*
+!/supabase/migrations/20261215_exhibition_themes.sql
+!/supabase/migrations/20261215_repair_artwork_images.sql
+!/supabase/migrations/20261216_collection_metadata.sql

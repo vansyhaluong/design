@@ -21,6 +21,7 @@ export type ArtworkAspect =
   | "compact";
 
 export interface GalleryArtwork {
+  themeIds?: string[];
   id: string;
   title: string;
   slug: string;
@@ -51,7 +52,7 @@ export interface GalleryArtwork {
   qrToken?: string | null;
   exhibitCode?: string | null;
   isRealDbRecord?: boolean;
-  images?: Array<{ imageUrl: string; thumbUrl: string }>;
+  images?: Array<{ imageUrl: string; thumbUrl: string; title?: string | null; caption?: string | null }>;
 }
 
 export const CURATED_ARTWORKS: GalleryArtwork[] = [
@@ -268,6 +269,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
 ];
 
 interface DbArtworkRow {
+  theme_ids: string[];
   id: string;
   title: string;
   slug: string;
@@ -345,11 +347,11 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     const { data, error } = await supabase
       .from("artworks")
       .select(
-        "id, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
+        "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
       )
       .eq("status", "PUBLISHED")
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(1000);
 
     if (error || !data || data.length === 0) {
       return CURATED_ARTWORKS;
@@ -393,11 +395,12 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         id: row.id,
         title: row.title,
         slug: row.slug,
+        themeIds: row.theme_ids,
         description:
           row.concept_description ||
           "Tác phẩm trưng bày tại Triển lãm Đồ họa Sinh viên.",
         studentName: row.author_name,
-        studentClass: row.class_name || "Đồ họa",
+        studentClass: row.class_name?.trim() ?? "",
         category: courseName || "Thiết kế Đồ họa",
         album: eventObj?.name || courseName || "Bộ sưu tập 2026",
         location:
@@ -427,6 +430,8 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         images: (imagesByArtwork.get(row.id) ?? []).map((image) => ({
           imageUrl: image.image_url,
           thumbUrl: image.thumb_url,
+          title: image.title,
+          caption: image.caption,
         })),
       };
     });

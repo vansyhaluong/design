@@ -58,7 +58,7 @@ export function StudentSpotlightSection({
 
         return {
           name,
-          studentClass: topWork?.studentClass || "Đồ họa",
+          studentClass: topWork?.studentClass ?? "",
           primaryCategory: topWork?.category || "Thiết kế Đồ họa",
           location: topWork?.location || "Sảnh trưng bày A",
           totalVotes,
@@ -151,9 +151,11 @@ export function StudentSpotlightSection({
                   <h3 className="text-[22px] font-semibold tracking-[-0.025em] text-[#0d0c22] sm:text-[26px]">
                     {activeStudent.name}
                   </h3>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#524b63] ring-1 ring-black/[0.06]">
-                    {activeStudent.studentClass}
-                  </span>
+                  {activeStudent.studentClass && (
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#524b63] ring-1 ring-black/[0.06]">
+                      {activeStudent.studentClass}
+                    </span>
+                  )}
                 </div>
 
                 <span className="text-[12.5px] font-normal text-[#98959f]">

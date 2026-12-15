@@ -1,12 +1,17 @@
 "use client";
 
+import { FormatPicker, type Format, FormatFilter } from "@/components/shared/ArtworkFormatViews";
+import { formatOf, useArtworkDraft, ReviewMedia } from "@/components/shared/ArtworkDraft";
+import { ThemePicker } from "@/components/submissions/ThemePicker";
+import { readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
+import { AdminThemesPanel, ThemeResolution } from "./AdminThemesPanel";
+
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type DragEvent,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -33,9 +38,7 @@ import {
   Search,
   Trash2,
   Trophy,
-  UploadCloud,
   Users,
-  Video,
   X,
   XCircle,
 } from "lucide-react";
@@ -45,10 +48,8 @@ import { EventQrBatchModal } from "@/components/admin/EventQrBatchModal";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 import type {
   AdminArtworkRecord,
-  ArtworkMediaType,
   ArtworkStatus,
   AuthUser,
-  Course,
   ExhibitionEvent,
   Profile,
 } from "@/types/database";
@@ -56,38 +57,29 @@ import type {
 interface AdminArtworkManagerProps {
   admin: AuthUser;
   initialArtworks: AdminArtworkRecord[];
-  initialCourses: Course[];
+  initialThemes: Theme[];
   initialEvents: ExhibitionEvent[];
   initialUsers: Profile[];
 }
 
-type AdminTab = "ARTWORKS" | "EVENTS" | "USERS";
+type AdminTab = "ARTWORKS" | "THEMES" | "EVENTS" | "USERS";
 type StatusFilter = "ALL" | "PENDING" | "PUBLISHED" | "REJECTED" | "HIDDEN";
 
 interface FormState {
   title: string;
   author_name: string;
-  class_name: string;
   student_id: string;
-  course_name: string;
+  selection: ThemeSelection;
   event_id: string;
   exhibit_location_note: string;
   exhibit_code: string;
   concept_description: string;
   status: ArtworkStatus;
-  media_type: ArtworkMediaType;
+  media_type: Format;
   youtube_url: string;
   image_url: string;
 }
 
-const DEFAULT_CATEGORIES = [
-  "Poster & Typography",
-  "In ấn & Nghệ thuật",
-  "Thiết kế Biên tập",
-  "Nhiếp ảnh Nghệ thuật",
-  "Nhận diện Thương hiệu",
-  "Đồ họa Chuyển động",
-];
 
 const DEFAULT_LOCATIONS = [
   "Sảnh trưng bày A",
@@ -99,9 +91,8 @@ const DEFAULT_LOCATIONS = [
 const EMPTY_FORM: FormState = {
   title: "",
   author_name: "",
-  class_name: "",
   student_id: "",
-  course_name: DEFAULT_CATEGORIES[0],
+  selection: {theme_ids: [], theme_suggestion: null},
   event_id: "",
   exhibit_location_note: DEFAULT_LOCATIONS[0],
   exhibit_code: "",
@@ -148,7 +139,7 @@ function renderStatusBadge(status: ArtworkStatus) {
 export function AdminArtworkManager({
   admin,
   initialArtworks,
-  initialCourses,
+  initialThemes,
   initialEvents,
   initialUsers,
 }: AdminArtworkManagerProps) {
@@ -157,7 +148,7 @@ export function AdminArtworkManager({
   const [activeTab, setActiveTab] = useState<AdminTab>("ARTWORKS");
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
-  const [courses, setCourses] = useState<Course[]>(initialCourses);
+  const [themes, setThemes] = useState<Theme[]>(initialThemes);
   const [events, setEvents] = useState<ExhibitionEvent[]>(initialEvents);
   const [users, setUsers] = useState<Profile[]>(initialUsers);
 
@@ -194,9 +185,9 @@ export function AdminArtworkManager({
   const [editingArtwork, setEditingArtwork] =
     useState<AdminArtworkRecord | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
   const [isResolvingYt, setIsResolvingYt] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -207,7 +198,8 @@ export function AdminArtworkManager({
     tone: "ok" | "error";
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const draft = useArtworkDraft(form.media_type, setFormError);
+  const [formatFilter, setFormatFilter] = useState<Format | "ALL">("ALL");
 
   const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
@@ -224,16 +216,6 @@ export function AdminArtworkManager({
     };
   }, []);
 
-  const categorySuggestions = useMemo(() => {
-    const names = new Set<string>(DEFAULT_CATEGORIES);
-    for (const c of courses) {
-      if (c.name) names.add(c.name);
-    }
-    for (const a of artworks) {
-      if (a.course_name) names.add(a.course_name);
-    }
-    return Array.from(names);
-  }, [courses, artworks]);
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -258,7 +240,7 @@ export function AdminArtworkManager({
     };
   }, [artworks]);
 
-  const filteredArtworks = useMemo(() => {
+  const matchingArtworks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return artworks.filter((a) => {
       if (statusFilter === "PENDING" && a.status !== "PENDING") return false;
@@ -289,19 +271,26 @@ export function AdminArtworkManager({
     });
   }, [artworks, searchQuery, statusFilter, eventFilter]);
 
+  const formatCounts = { ALL: matchingArtworks.length, IMAGE: 0, COLLECTION: 0, VIDEO: 0 };
+  for (const art of matchingArtworks) formatCounts[formatOf(art)]++;
+  const filteredArtworks = matchingArtworks.filter(art => formatFilter === "ALL" || formatOf(art) === formatFilter);
+
   async function refreshAll() {
     setIsRefreshing(true);
     try {
       const res = await fetch("/api/admin/artworks", { cache: "no-store" });
       const json = (await res.json()) as {
         artworks?: AdminArtworkRecord[];
-        courses?: Course[];
+        themes?: Theme[];
         events?: ExhibitionEvent[];
         error?: string;
       };
       if (!res.ok) throw new Error(json.error || "Tải lại thất bại.");
-      if (json.artworks) setArtworks(json.artworks);
-      if (json.courses) setCourses(json.courses);
+      if (json.artworks) {
+        setArtworks(json.artworks);
+        setApprovingTarget(prev=>prev ? json.artworks?.find(art=>art.id===prev.id) ?? null : null);
+      }
+      if (json.themes) setThemes(json.themes);
       if (json.events) setEvents(json.events);
       showToast("Đã đồng bộ dữ liệu mới nhất.");
     } catch (err) {
@@ -348,7 +337,7 @@ export function AdminArtworkManager({
 
   async function handleConfirmApprove(e: FormEvent) {
     e.preventDefault();
-    if (!approvingTarget) return;
+    if (!approvingTarget || approvingTarget.theme_suggestion) return;
     setIsApproving(true);
     try {
       const res = await fetch(`/api/admin/artworks/${approvingTarget.id}`, {
@@ -491,48 +480,38 @@ export function AdminArtworkManager({
       ...EMPTY_FORM,
       event_id: events[0]?.id ?? "",
     });
-    setSelectedFile(null);
+    draft.reset();
     setPreviewUrl(null);
     setFormError(null);
     setIsDrawerOpen(true);
   }
 
   function openEditDrawer(art: AdminArtworkRecord) {
+    if (art.theme_suggestion && !isAdmin) {
+      showToast("Cần quản trị viên xử lý đề xuất chủ đề trước.", "error");
+      return;
+    }
     setEditingArtwork(art);
     setForm({
       title: art.title,
       author_name: art.author_name,
-      class_name: art.class_name ?? "",
       student_id: art.student_id ?? "",
-      course_name: art.course_name ?? DEFAULT_CATEGORIES[0],
+      selection: {theme_ids: art.theme_ids,theme_suggestion: null},
       event_id: art.event_id ?? "",
       exhibit_location_note: art.exhibit_location_note ?? DEFAULT_LOCATIONS[0],
       exhibit_code: art.exhibit_code ?? "",
       concept_description: art.concept_description ?? "",
       status: art.status,
-      media_type: art.media_type,
+      media_type: formatOf(art),
       youtube_url: art.youtube_url ?? "",
       image_url: art.cover_image_url,
     });
-    setSelectedFile(null);
-    setPreviewUrl(art.cover_image_url);
+    draft.reset(art);
+    setPreviewUrl(art.media_type === "VIDEO" ? art.cover_image_url : null);
     setFormError(null);
     setIsDrawerOpen(true);
   }
 
-  function handleFilePicked(file: File | null) {
-    if (!file) return;
-    setSelectedFile(file);
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-  }
-
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setIsDraggingFile(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleFilePicked(file);
-  }
 
   async function handleResolveYouTube() {
     if (!form.youtube_url.trim()) {
@@ -588,24 +567,16 @@ export function AdminArtworkManager({
       return;
     }
 
-    if (
-      form.media_type === "IMAGE" &&
-      !editingArtwork &&
-      !selectedFile &&
-      !form.image_url.trim()
-    ) {
-      setFormError("Vui lòng tải ảnh tác phẩm lên.");
-      return;
-    }
 
     setIsSaving(true);
     try {
       const fd = new FormData();
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
-      fd.set("class_name", form.class_name.trim());
       fd.set("student_id", form.student_id.trim());
-      fd.set("course_name", form.course_name.trim());
+      const selection = readSelection(form.selection, false);
+      for (const id of selection.theme_ids) fd.append("theme_ids",id);
+      if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
       fd.set("event_id", form.event_id);
       fd.set("exhibit_location_note", form.exhibit_location_note.trim());
       fd.set("exhibit_code", form.exhibit_code.trim());
@@ -615,8 +586,7 @@ export function AdminArtworkManager({
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
       } else {
-        if (selectedFile) fd.set("image", selectedFile);
-        else if (form.image_url.trim()) fd.set("image_url", form.image_url.trim());
+        draft.append(fd);
       }
 
       const endpoint = editingArtwork
@@ -726,6 +696,8 @@ export function AdminArtworkManager({
 
             {isAdmin && (
               <>
+                <button type="button" onClick={()=>setActiveTab("THEMES")} aria-pressed={activeTab==="THEMES"}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] aria-pressed:bg-[#0d0c22] aria-pressed:text-white">Quản lý chủ đề ({themes.length})</button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("EVENTS")}
@@ -915,7 +887,7 @@ export function AdminArtworkManager({
               </div>
             </div>
 
-            {/* Artworks Table */}
+            <FormatFilter value={formatFilter} onChange={setFormatFilter} counts={formatCounts} />
             {filteredArtworks.length === 0 ? (
               <div className="rounded-[20px] border border-dashed border-[#e7e7e9] bg-[#faf9fb] px-6 py-14 text-center">
                 <p className="text-[14px] font-semibold text-[#0d0c22]">
@@ -965,7 +937,7 @@ export function AdminArtworkManager({
                                         ? "Video YouTube"
                                         : (art.images?.length ?? 0) > 1
                                           ? `Bộ sưu tập · ${art.images!.length} ảnh`
-                                          : "Ảnh"}
+                                          : "Tác phẩm đơn"}
                                     </span>
                                     <span>·</span>
                                     <span className="inline-flex items-center gap-1 tabular-nums">
@@ -986,6 +958,7 @@ export function AdminArtworkManager({
                             <td className="px-4 py-3.5">
                               <div className="font-semibold text-[#0d0c22]">
                                 {art.author_name}
+                                {art.theme_suggestion && <p className="text-xs text-amber-800">Đề xuất: {art.theme_suggestion}</p>}
                               </div>
                               <div className="mt-0.5 text-[11.5px] text-[#6e6d7a]">
                                 {[art.student_id, art.class_name]
@@ -1114,6 +1087,8 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {/* TAB 2: EVENTS (ADMIN ONLY)                                      */}
         {/* =============================================================== */}
+        {activeTab === "THEMES" && isAdmin && <AdminThemesPanel themes={themes} artworks={artworks} onRefresh={refreshAll} />}
+
         {activeTab === "EVENTS" && isAdmin && (
           <AdminEventsPanel
             events={events}
@@ -1152,7 +1127,7 @@ export function AdminArtworkManager({
         >
           <form
             onSubmit={handleConfirmApprove}
-            className="w-full max-w-[440px] overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]"
+            className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]"
           >
             <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
               <h3 className="text-[16px] font-bold text-[#0d0c22]">
@@ -1178,7 +1153,11 @@ export function AdminArtworkManager({
                     : ""}
                 </div>
               </div>
-
+              <ReviewMedia art={approvingTarget} />
+              <p className="text-sm">{themes.filter(t=>approvingTarget.theme_ids.includes(t.id)).map(t=>t.name).join(" · ")}</p>
+              {approvingTarget.theme_suggestion && (isAdmin && approvingTarget.status==="PENDING" ?
+                <ThemeResolution art={approvingTarget} themes={themes} onResolved={refreshAll} /> :
+                <p className="text-sm text-amber-800">Đề xuất “{approvingTarget.theme_suggestion}” cần được quản trị viên xử lý trước khi duyệt.</p>)}
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Vị trí trưng bày *
@@ -1222,7 +1201,7 @@ export function AdminArtworkManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={isApproving}
+                  disabled={isApproving || !!approvingTarget.theme_suggestion}
                   className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {isApproving && (
@@ -1385,34 +1364,10 @@ export function AdminArtworkManager({
                 </div>
               )}
 
-              {/* Media Type Toggle */}
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#faf9fb] p-1 ring-1 ring-[#e7e7e9]">
-                <button
-                  type="button"
-                  onClick={() => setForm((f) => ({ ...f, media_type: "IMAGE" }))}
-                  className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
-                    form.media_type === "IMAGE"
-                      ? "bg-[#0d0c22] text-white"
-                      : "text-[#524b63] hover:text-[#0d0c22]"
-                  }`}
-                >
-                  <ImagePlus className="h-4 w-4" />
-                  <span>Tác phẩm Ảnh</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm((f) => ({ ...f, media_type: "VIDEO" }))}
-                  className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
-                    form.media_type === "VIDEO"
-                      ? "bg-[#0d0c22] text-white"
-                      : "text-[#524b63] hover:text-[#0d0c22]"
-                  }`}
-                >
-                  <Video className="h-4 w-4" />
-                  <span>Video YouTube</span>
-                </button>
-              </div>
-
+              <FormatPicker value={form.media_type} onChange={media_type => {
+                setFormError(null);
+                setForm(f => ({ ...f, media_type }));
+              }} />
               {form.media_type === "VIDEO" ? (
                 <div className="space-y-2.5">
                   <label className="block text-[12.5px] font-semibold text-[#0d0c22]">
@@ -1450,50 +1405,12 @@ export function AdminArtworkManager({
                   )}
                 </div>
               ) : (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDraggingFile(true);
-                  }}
-                  onDragLeave={() => setIsDraggingFile(false)}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
-                    isDraggingFile
-                      ? "border-[#ea4c89] bg-[#fdedf3]/50"
-                      : "border-[#e7e7e9] bg-[#faf9fb] hover:border-[#98959f]"
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      handleFilePicked(e.target.files?.[0] ?? null)
-                    }
-                  />
-                  {previewUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={previewUrl}
-                      alt="Preview"
-                      className="mx-auto max-h-48 rounded-xl object-contain"
-                    />
-                  ) : (
-                    <div className="py-4">
-                      <UploadCloud className="mx-auto h-8 w-8 text-[#98959f]" />
-                      <p className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
-                        Chọn hoặc kéo thả ảnh tác phẩm (tối đa 15MB)
-                      </p>
-                    </div>
-                  )}
-                </div>
+                draft.editor
               )}
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Tên tác phẩm *
+                  {form.media_type === "COLLECTION" ? "Tên bộ sưu tập" : "Tên tác phẩm"} *
                 </label>
                 <input
                   type="text"
@@ -1523,23 +1440,6 @@ export function AdminArtworkManager({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Lớp
-                  </label>
-                  <input
-                    type="text"
-                    value={form.class_name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, class_name: e.target.value }))
-                    }
-                    placeholder="ĐH22-A1"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                     MSSV
                   </label>
                   <input
@@ -1551,24 +1451,10 @@ export function AdminArtworkManager({
                     className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
                   />
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Thể loại / Môn học
-                  </label>
-                  <input
-                    type="text"
-                    list="admin-category-suggestions"
-                    value={form.course_name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, course_name: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                  <datalist id="admin-category-suggestions">
-                    {categorySuggestions.map((cat) => (
-                      <option key={cat} value={cat} />
-                    ))}
-                  </datalist>
+                <div className="col-span-full">
+                  {editingArtwork?.theme_suggestion && <p className="mb-2 text-sm text-amber-800">Đề xuất “{editingArtwork.theme_suggestion}”. Chọn chủ đề có sẵn để thay thế hoặc tạo mới trong mục Quản lý chủ đề.</p>}
+                  <ThemePicker themes={themes} allowOther={false} value={form.selection}
+                    onChange={selection=>setForm(f=>({...f,selection}))} />
                 </div>
               </div>
 

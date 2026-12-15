@@ -1,3 +1,4 @@
+import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/artwork-images";
 import type {
   AdminArtworkRecord,
-  Course,
   ExhibitionEvent,
 } from "@/types/database";
 
@@ -29,7 +29,7 @@ async function MyArtworksStream() {
   const user = await requireUser({ nextPath: "/my-artworks" });
   const admin = createSupabaseAdminClient();
 
-  const [artworksRes, eventsRes, coursesRes] = await Promise.all([
+  const [artworksRes, eventsRes, initialThemes] = await Promise.all([
     admin
       .from("artworks")
       .select(ARTWORK_ADMIN_SELECT)
@@ -41,11 +41,7 @@ async function MyArtworksStream() {
         "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
       )
       .order("starts_at", { ascending: false }),
-    admin
-      .from("courses")
-      .select("id, name, slug, sort_order")
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
+    listThemes(false),
   ]);
 
   const mappedArtworks: AdminArtworkRecord[] = (
@@ -60,14 +56,13 @@ async function MyArtworksStream() {
     (eventsRes.data ?? []) as ExhibitionEvent[]
   ).map(enrichEventWithPhase);
 
-  const initialCourses: Course[] = (coursesRes.data ?? []) as Course[];
 
   return (
     <MyArtworksStudio
       user={user}
       initialArtworks={initialArtworks}
       initialEvents={initialEvents}
-      initialCourses={initialCourses}
+      initialThemes={initialThemes}
     />
   );
 }

@@ -1,11 +1,11 @@
+import { listThemes, validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   buildUniqueSlug,
-  resolveOrCreateCourseId,
-  uploadArtworkImageToStorage,
+  removeArtworkStorageFiles,
 } from "@/lib/admin-artworks";
 import {
   ARTWORK_ADMIN_SELECT,
@@ -13,6 +13,10 @@ import {
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
 import { fetchYouTubeVideoInfo } from "@/lib/youtube";
+import {
+  attachArtworkImages, fetchImagesForArtworks, readImagePlan, materializeImagePlan,
+  coverFromImages, saveArtworkImageRows, type StoredCollectionImage,
+} from "@/lib/artwork-images";
 import { enrichEventWithPhase } from "@/lib/events";
 import type {
   ArtworkExhibitMode,
@@ -33,16 +37,12 @@ export async function GET() {
 
   try {
     const admin = createSupabaseAdminClient();
-    const [artworksRes, coursesRes, eventsRes] = await Promise.all([
+    const [artworksRes, themes, eventsRes] = await Promise.all([
       admin
         .from("artworks")
         .select(ARTWORK_ADMIN_SELECT)
         .order("created_at", { ascending: false }),
-      admin
-        .from("courses")
-        .select("id, name, slug, sort_order")
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true }),
+      listThemes(true),
       admin
         .from("events")
         .select(
@@ -67,8 +67,8 @@ export async function GET() {
     );
 
     return NextResponse.json({
-      artworks,
-      courses: coursesRes.data ?? [],
+      artworks: attachArtworkImages(artworks, await fetchImagesForArtworks(artworks.map(a => a.id))),
+      themes,
       events,
     });
   } catch (err) {
@@ -100,9 +100,7 @@ export async function POST(request: Request) {
     const authorName = String(formData.get("author_name") ?? "").trim();
     const className = String(formData.get("class_name") ?? "").trim() || null;
     const studentId = String(formData.get("student_id") ?? "").trim() || null;
-    const courseIdRaw = String(formData.get("course_id") ?? "").trim() || null;
-    const courseNameRaw =
-      String(formData.get("course_name") ?? "").trim() || null;
+    const selection = await validateThemes(formData, false);
     const eventId = String(formData.get("event_id") ?? "").trim() || null;
     const conceptDescription =
       String(formData.get("concept_description") ?? "").trim() || null;
@@ -140,6 +138,7 @@ export async function POST(request: Request) {
       );
     }
 
+    let collection: StoredCollectionImage[] | null = null;
     let coverImageUrl = "";
     let coverThumbUrl = "";
     let coverStoragePath: string | null = null;
@@ -156,14 +155,14 @@ export async function POST(request: Request) {
       coverImageUrl = ytInfo.thumbnailUrl;
       coverThumbUrl = ytInfo.thumbSmallUrl;
     } else {
-      const imageEntry = formData.get("image");
+      const plan = readImagePlan(formData);
       const fallbackUrl = String(formData.get("image_url") ?? "").trim();
-
-      if (imageEntry instanceof File && imageEntry.size > 0) {
-        const uploaded = await uploadArtworkImageToStorage(imageEntry, title);
-        coverImageUrl = uploaded.coverImageUrl;
-        coverThumbUrl = uploaded.coverThumbUrl;
-        coverStoragePath = uploaded.coverStoragePath;
+      if (plan) {
+        collection = await materializeImagePlan(formData, plan, [], null, title);
+        const cover = coverFromImages(collection);
+        coverImageUrl = cover.cover_image_url;
+        coverThumbUrl = cover.cover_thumb_url;
+        coverStoragePath = cover.cover_storage_path;
       } else if (fallbackUrl) {
         coverImageUrl = fallbackUrl;
         coverThumbUrl = fallbackUrl;
@@ -175,7 +174,6 @@ export async function POST(request: Request) {
       }
     }
 
-    const courseId = await resolveOrCreateCourseId(courseIdRaw, courseNameRaw);
     const slug = buildUniqueSlug(title);
     const admin = createSupabaseAdminClient();
 
@@ -187,7 +185,7 @@ export async function POST(request: Request) {
         author_name: authorName,
         student_id: studentId,
         class_name: className,
-        course_id: courseId,
+        ...selection,
         event_id: eventId,
         submitted_by: actor.id,
         concept_description: conceptDescription,
@@ -210,18 +208,29 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
+      await Promise.all((collection ?? []).map(img => removeArtworkStorageFiles(img.storage_path)));
       return NextResponse.json(
         { error: error?.message || "Không thể lưu tác phẩm vào cơ sở dữ liệu." },
         { status: 500 }
       );
     }
 
+    const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+    if (collection) {
+      try {
+        artwork.images = await saveArtworkImageRows(artwork.id, collection);
+      } catch (err) {
+        await admin.from("artworks").delete().eq("id", artwork.id);
+        await Promise.all(collection.map(img => removeArtworkStorageFiles(img.storage_path)));
+        throw err;
+      }
+    }
     revalidatePath("/");
     revalidatePath("/ranking");
     revalidatePath("/admin");
 
     return NextResponse.json(
-      { artwork: mapJoinedArtworkRow(data as unknown as JoinedArtworkRow) },
+      { artwork },
       { status: 201 }
     );
   } catch (err) {

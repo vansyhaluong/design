@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { CURATED_ARTWORKS } from "@/lib/gallery-data";
-import { resolveOrCreateCourseId } from "@/lib/admin-artworks";
+import { listThemes } from "@/lib/theme-server";
 
 export async function POST() {
   try {
@@ -23,24 +23,22 @@ export async function POST() {
       (existingRows ?? []).map((r: { slug: string }) => r.slug)
     );
 
-    const courseIdCache = new Map<string, string | null>();
+    const themes = await listThemes();
+    if (!themes.length) throw new Error("Hãy tạo chủ đề trước khi nạp bài mẫu.");
     let insertedCount = 0;
 
     for (const item of CURATED_ARTWORKS) {
       if (existingSlugs.has(item.slug)) continue;
 
-      let courseId = courseIdCache.get(item.category);
-      if (courseId === undefined) {
-        courseId = await resolveOrCreateCourseId(null, item.category);
-        courseIdCache.set(item.category, courseId);
-      }
+      const name = item.category.replace("Poster & Typography","Typography & Poster").replace("Nhiếp ảnh Nghệ thuật","Nhiếp ảnh & Ánh sáng").replace("Thiết kế Biên tập","Biên tập & Nhận diện").replace("In ấn & Nghệ thuật","Nghệ thuật In ấn");
+      const theme = themes.find(t=>t.name===name) ?? themes[0];
 
       const { error } = await admin.from("artworks").insert({
         slug: item.slug,
         title: item.title,
         author_name: item.studentName,
         class_name: item.studentClass,
-        course_id: courseId,
+        theme_ids: [theme.id],
         concept_description: item.description,
         cover_image_url: item.imageUrl,
         cover_thumb_url: item.imageUrl,

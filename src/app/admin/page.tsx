@@ -1,3 +1,4 @@
+import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { isAdminEmail, requireReviewer } from "@/lib/auth";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/artwork-images";
 import type {
   AdminArtworkRecord,
-  Course,
   ExhibitionEvent,
   Profile,
   UserRole,
@@ -32,16 +32,12 @@ async function AdminArtworkStream() {
   const supabaseAdmin = createSupabaseAdminClient();
   const isAdmin = actor.role === "ADMIN";
 
-  const [artworksRes, coursesRes, eventsRes, usersRes] = await Promise.all([
+  const [artworksRes, initialThemes, eventsRes, usersRes] = await Promise.all([
     supabaseAdmin
       .from("artworks")
       .select(ARTWORK_ADMIN_SELECT)
       .order("created_at", { ascending: false }),
-    supabaseAdmin
-      .from("courses")
-      .select("id, name, slug, sort_order")
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
+    listThemes(true),
     supabaseAdmin
       .from("events")
       .select(
@@ -64,7 +60,6 @@ async function AdminArtworkStream() {
     await fetchImagesForArtworks(mappedArtworks.map((artwork) => artwork.id))
   );
 
-  const initialCourses: Course[] = (coursesRes.data ?? []) as Course[];
   const initialEvents: ExhibitionEvent[] = (
     (eventsRes.data ?? []) as ExhibitionEvent[]
   ).map(enrichEventWithPhase);
@@ -79,7 +74,7 @@ async function AdminArtworkStream() {
     <AdminArtworkManager
       admin={actor}
       initialArtworks={initialArtworks}
-      initialCourses={initialCourses}
+      initialThemes={initialThemes}
       initialEvents={initialEvents}
       initialUsers={initialUsers}
     />

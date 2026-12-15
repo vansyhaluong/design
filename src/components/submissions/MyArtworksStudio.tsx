@@ -1,12 +1,16 @@
 "use client";
 
+import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
+import { formatOf, useArtworkDraft } from "@/components/shared/ArtworkDraft";
+import { ThemePicker } from "@/components/submissions/ThemePicker";
+import { readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
+
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type DragEvent,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -30,20 +34,16 @@ import {
   QrCode,
   Trash2,
   Trophy,
-  UploadCloud,
-  Video,
   X,
   XCircle,
 } from "lucide-react";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
-import { MAX_COLLECTION_IMAGES } from "@/lib/artwork-collection-limits";
-import { formatEventTimeRange, getEventPhase } from "@/lib/events";
+
+import { getEventPhase } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type {
   AdminArtworkRecord,
-  ArtworkMediaType,
   AuthUser,
-  Course,
   ExhibitionEvent,
 } from "@/types/database";
 
@@ -51,7 +51,7 @@ interface MyArtworksStudioProps {
   user: AuthUser;
   initialArtworks: AdminArtworkRecord[];
   initialEvents: ExhibitionEvent[];
-  initialCourses: Course[];
+  initialThemes: Theme[];
 }
 
 interface SubmissionFormState {
@@ -59,60 +59,18 @@ interface SubmissionFormState {
   title: string;
   author_name: string;
   student_id: string;
-  class_name: string;
-  course_name: string;
+  selection: ThemeSelection;
   concept_description: string;
-  media_type: ArtworkMediaType;
+  media_type: Format;
   youtube_url: string;
 }
 
-type DraftImage =
-  | { key: string; kind: "existing"; id: string; url: string }
-  | { key: string; kind: "cover"; url: string }
-  | { key: string; kind: "new"; file: File; url: string };
-
-function draftsFromArtwork(art: AdminArtworkRecord): DraftImage[] {
-  if (art.images && art.images.length > 0) {
-    return [...art.images]
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((image) => ({
-        key: image.id,
-        kind: "existing" as const,
-        id: image.id,
-        url: image.thumb_url || image.image_url,
-      }));
-  }
-  if (art.media_type !== "VIDEO" && art.cover_image_url) {
-    return [{ key: "cover", kind: "cover", url: art.cover_image_url }];
-  }
-  return [];
-}
-
-function revokeDroppedDrafts(previous: DraftImage[], next: DraftImage[]) {
-  const kept = new Set(
-    next.filter((item) => item.kind === "new").map((item) => item.url)
-  );
-  for (const item of previous) {
-    if (item.kind === "new" && !kept.has(item.url)) {
-      URL.revokeObjectURL(item.url);
-    }
-  }
-}
-
-const DEFAULT_CATEGORIES = [
-  "Poster & Typography",
-  "In ấn & Nghệ thuật",
-  "Thiết kế Biên tập",
-  "Nhiếp ảnh Nghệ thuật",
-  "Nhận diện Thương hiệu",
-  "Đồ họa Chuyển động",
-];
 
 export function MyArtworksStudio({
   user,
   initialArtworks,
   initialEvents,
-  initialCourses,
+  initialThemes: themes,
 }: MyArtworksStudioProps) {
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
@@ -133,13 +91,6 @@ export function MyArtworksStudio({
     [initialEvents, clientNowMs]
   );
 
-  const categorySuggestions = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES);
-    for (const c of initialCourses) {
-      if (c.name) set.add(c.name);
-    }
-    return Array.from(set);
-  }, [initialCourses]);
 
   const buildEmptyForm = useCallback(
     (): SubmissionFormState => ({
@@ -147,8 +98,7 @@ export function MyArtworksStudio({
       title: "",
       author_name: user.full_name || "",
       student_id: "",
-      class_name: "",
-      course_name: DEFAULT_CATEGORIES[0],
+      selection: {theme_ids: [], theme_suggestion: null},
       concept_description: "",
       media_type: "IMAGE",
       youtube_url: "",
@@ -157,9 +107,10 @@ export function MyArtworksStudio({
   );
 
   const [form, setForm] = useState<SubmissionFormState>(buildEmptyForm);
-  const [draftImages, setDraftImages] = useState<DraftImage[]>([]);
+
+  const selectedEvent = activeEvents.find(event => event.id === form.event_id);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+
   const [isResolvingYt, setIsResolvingYt] = useState(false);
   const [ytResolvedMeta, setYtResolvedMeta] = useState<{
     title: string;
@@ -173,12 +124,7 @@ export function MyArtworksStudio({
     tone: "ok" | "error";
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  function replaceDrafts(next: DraftImage[]) {
-    revokeDroppedDrafts(draftImages, next);
-    setDraftImages(next);
-  }
+  const draft = useArtworkDraft(form.media_type, setFormError);
 
   const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
@@ -195,10 +141,23 @@ export function MyArtworksStudio({
     };
   }, []);
 
+  const submissionDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = submissionDialog.current;
+    if (!isDrawerOpen || !dialog) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isDrawerOpen]);
+
   function openCreateDrawer() {
     setEditingArtwork(null);
     setForm(buildEmptyForm());
-    replaceDrafts([]);
+    draft.reset();
     setPreviewUrl(null);
     setYtResolvedMeta(null);
     setFormError(null);
@@ -212,71 +171,18 @@ export function MyArtworksStudio({
       title: art.title,
       author_name: art.author_name,
       student_id: art.student_id ?? "",
-      class_name: art.class_name ?? "",
-      course_name: art.course_name ?? DEFAULT_CATEGORIES[0],
+      selection: {theme_ids: art.theme_ids.filter(id => themes.some(t=>t.id===id)),theme_suggestion: art.theme_suggestion ?? null},
       concept_description: art.concept_description ?? "",
-      media_type: art.media_type,
+      media_type: formatOf(art),
       youtube_url: art.youtube_url ?? "",
     });
-    replaceDrafts(draftsFromArtwork(art));
+    draft.reset(art);
     setPreviewUrl(art.media_type === "VIDEO" ? art.cover_image_url : null);
     setYtResolvedMeta(null);
     setFormError(null);
     setIsDrawerOpen(true);
   }
 
-  function addDraftFiles(files: FileList | File[]) {
-    const incoming = Array.from(files).filter((file) =>
-      file.type.startsWith("image/")
-    );
-    if (incoming.length === 0) {
-      setFormError("Chỉ nhận tệp ảnh JPG, PNG, WebP hoặc AVIF.");
-      return;
-    }
-    const room = MAX_COLLECTION_IMAGES - draftImages.length;
-    if (room <= 0) {
-      setFormError(`Một bộ sưu tập tối đa ${MAX_COLLECTION_IMAGES} ảnh.`);
-      return;
-    }
-    const accepted = incoming.slice(0, room);
-    const next = [
-      ...draftImages,
-      ...accepted.map((file) => ({
-        key: `n${Math.random().toString(36).slice(2, 10)}`,
-        kind: "new" as const,
-        file,
-        url: URL.createObjectURL(file),
-      })),
-    ];
-    replaceDrafts(next);
-    if (incoming.length > room) {
-      setFormError(
-        `Chỉ thêm được ${room} ảnh nữa. Tối đa ${MAX_COLLECTION_IMAGES} ảnh.`
-      );
-    } else {
-      setFormError(null);
-    }
-  }
-
-  function makeDraftCover(key: string) {
-    const current = draftImages;
-    const index = current.findIndex((item) => item.key === key);
-    if (index <= 0) return;
-    const next = [...current];
-    const [picked] = next.splice(index, 1);
-    next.unshift(picked);
-    replaceDrafts(next);
-  }
-
-  function removeDraft(key: string) {
-    replaceDrafts(draftImages.filter((item) => item.key !== key));
-  }
-
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files?.length) addDraftFiles(e.dataTransfer.files);
-  }
 
   async function handleResolveYouTube() {
     if (!form.youtube_url.trim()) {
@@ -339,10 +245,6 @@ export function MyArtworksStudio({
       setFormError("Vui lòng dán đường dẫn video YouTube.");
       return;
     }
-    if (form.media_type === "IMAGE" && draftImages.length === 0) {
-      setFormError("Vui lòng chọn ít nhất một ảnh cho tác phẩm hoặc bộ sưu tập.");
-      return;
-    }
 
     setIsSubmitting(true);
     try {
@@ -351,30 +253,15 @@ export function MyArtworksStudio({
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
       fd.set("student_id", form.student_id.trim());
-      fd.set("class_name", form.class_name.trim());
-      fd.set("course_name", form.course_name.trim());
+      const selection = readSelection(form.selection, true);
+      for (const id of selection.theme_ids) fd.append("theme_ids",id);
+      if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
       fd.set("concept_description", form.concept_description.trim());
       fd.set("media_type", form.media_type);
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
       } else {
-        fd.set(
-          "image_plan",
-          JSON.stringify(
-            draftImages.map((item) => {
-              if (item.kind === "existing") {
-                return { kind: "existing", id: item.id };
-              }
-              if (item.kind === "cover") return { kind: "cover" };
-              return { kind: "new", key: item.key };
-            })
-          )
-        );
-        for (const item of draftImages) {
-          if (item.kind === "new") {
-            fd.set(`image_file_${item.key}`, item.file);
-          }
-        }
+        draft.append(fd);
       }
 
       const endpoint = editingArtwork
@@ -491,7 +378,7 @@ export function MyArtworksStudio({
               Tác phẩm của bạn
             </h1>
             <p className="mt-1 text-[14px] text-[#6e6d7a]">
-              Nộp tác phẩm ảnh hoặc video YouTube theo sự kiện đang mở. Mã QR sẽ
+              Nộp tác phẩm đơn, bộ sưu tập hoặc video YouTube theo sự kiện đang mở. Mã QR sẽ
               được cấp tự động ngay khi Admin hoặc Giáo viên duyệt bài.
             </p>
           </div>
@@ -574,7 +461,7 @@ export function MyArtworksStudio({
                     {(art.images?.length ?? 0) > 1 && (
                       <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
                         <Images className="h-3 w-3" />
-                        {art.images!.length} ảnh
+                        Bộ sưu tập · {art.images!.length} ảnh
                       </span>
                     )}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -625,6 +512,8 @@ export function MyArtworksStudio({
                         {art.class_name ? ` · ${art.class_name}` : ""}
                       </p>
 
+                      <p className="mt-1 text-xs text-[#524b63]">{themes.filter(t=>art.theme_ids.includes(t.id)).map(t=>t.name).join(" · ")}</p>
+                      {art.theme_suggestion && <p className="mt-1 text-xs text-amber-800">Đề xuất: {art.theme_suggestion}</p>}
                       {isPublished && (
                         <div className="mt-3 flex items-center justify-between rounded-xl bg-[#faf9fb] px-3 py-2 text-[12px]">
                           <span className="inline-flex items-center gap-1.5 font-medium text-[#524b63]">
@@ -719,379 +608,332 @@ export function MyArtworksStudio({
       {/* SUBMIT / EDIT ARTWORK DRAWER                                      */}
       {/* ================================================================= */}
       {isDrawerOpen && (
-        <div
-          role="dialog"
+        <dialog
+          ref={submissionDialog}
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!isSubmitting) setIsDrawerOpen(false);
+          }}
           aria-modal="true"
+          aria-labelledby="submission-dialog-title"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSubmitting) {
               setIsDrawerOpen(false);
             }
           }}
-          className="fixed inset-0 z-50 flex justify-end bg-[#060318]/50 backdrop-blur-xs"
+          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-stretch justify-center bg-transparent p-0 text-inherit open:flex backdrop:bg-[#060318]/50 backdrop:backdrop-blur-xs lg:items-center lg:p-4"
         >
-          <div className="flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
-              <h2 className="text-[16px] font-bold text-[#0d0c22]">
-                {editingArtwork ? "Chỉnh sửa & Gửi duyệt lại" : "Nộp tác phẩm mới"}
-              </h2>
+          <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white lg:h-auto lg:max-h-[calc(100dvh-2rem)] lg:max-w-[960px] lg:rounded-2xl lg:border lg:border-[#e7e7e9] lg:shadow-2xl">
+            {/* Fixed Header */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e7e7e9] bg-white px-4 py-3 sm:px-5 lg:px-6">
+              <div className="min-w-0">
+                <h2
+                  id="submission-dialog-title"
+                  className="truncate text-[16px] font-bold tracking-[-0.015em] text-[#0d0c22]"
+                >
+                  {editingArtwork
+                    ? "Chỉnh sửa tác phẩm"
+                    : "Nộp tác phẩm mới"}
+                </h2>
+              </div>
               <button
                 type="button"
+                aria-label="Đóng hộp thoại"
+                disabled={isSubmitting}
                 onClick={() => setIsDrawerOpen(false)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] hover:bg-[#f3f3f6]"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#524b63] transition-colors hover:bg-[#f3f3f6] hover:text-[#0d0c22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <form
               onSubmit={handleSubmit}
-              className="flex-1 space-y-4 overflow-y-auto p-6"
+              className="flex min-h-0 flex-1 flex-col"
             >
-              {formError && (
-                <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
-                  {formError}
-                </div>
-              )}
-
-              {/* Event Selector */}
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Chọn Sự kiện tham gia *
-                </label>
-                <select
-                  required
-                  value={form.event_id}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, event_id: e.target.value }))
-                  }
-                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                >
-                  {activeEvents.length === 0 ? (
-                    <option value="">Hiện không có sự kiện đang mở</option>
-                  ) : (
-                    activeEvents.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.name} ({ev.code}) — Hạn{" "}
-                        {formatEventTimeRange(ev.starts_at, ev.ends_at)}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              {/* Media Type Toggle */}
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Định dạng tác phẩm *
-                </label>
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#faf9fb] p-1 ring-1 ring-[#e7e7e9]">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((f) => ({ ...f, media_type: "IMAGE" }))
-                    }
-                    className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
-                      form.media_type === "IMAGE"
-                        ? "bg-[#0d0c22] text-white"
-                        : "text-[#524b63] hover:text-[#0d0c22]"
-                    }`}
-                  >
-                    <ImagePlus className="h-4 w-4" />
-                    <span>Bộ sưu tập</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((f) => ({ ...f, media_type: "VIDEO" }))
-                    }
-                    className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
-                      form.media_type === "VIDEO"
-                        ? "bg-[#0d0c22] text-white"
-                        : "text-[#524b63] hover:text-[#0d0c22]"
-                    }`}
-                  >
-                    <Video className="h-4 w-4" />
-                    <span>Video YouTube</span>
-                  </button>
-                </div>
-              </div>
-
-              {form.media_type === "VIDEO" ? (
-                <div className="space-y-2.5">
-                  <label className="block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Link Video YouTube *
-                  </label>
-                  <p className="text-[11.5px] text-[#6e6d7a]">
-                    Đăng video lên YouTube (Công khai hoặc Không công khai), sau
-                    đó dán link vào đây để hệ thống lấy video qua YouTube API.
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="url"
-                      required
-                      value={form.youtube_url}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, youtube_url: e.target.value }))
-                      }
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      className="h-10 flex-1 rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                    />
-                    <button
-                      type="button"
-                      disabled={isResolvingYt}
-                      onClick={handleResolveYouTube}
-                      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0d0c22] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#3a3546] disabled:opacity-50"
-                    >
-                      {isResolvingYt && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      )}
-                      <span>Kiểm tra</span>
-                    </button>
-                  </div>
-
-                  {previewUrl && (
-                    <div className="overflow-hidden rounded-xl border border-[#e7e7e9] bg-[#faf9fb]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={previewUrl}
-                        alt="Video thumbnail"
-                        className="h-44 w-full object-cover"
-                      />
-                      {ytResolvedMeta && (
-                        <div className="px-3 py-2 text-[12px]">
-                          <div className="truncate font-semibold text-[#0d0c22]">
-                            {ytResolvedMeta.title}
-                          </div>
-                          {ytResolvedMeta.channelTitle && (
-                            <div className="text-[#6e6d7a]">
-                              Kênh: {ytResolvedMeta.channelTitle}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[12.5px] font-semibold text-[#0d0c22]">
-                      Ảnh trong bộ sưu tập
-                    </p>
-                    <p className="text-[11.5px] text-[#6e6d7a] tabular-nums">
-                      {draftImages.length}/{MAX_COLLECTION_IMAGES}
-                    </p>
-                  </div>
-                  <p className="text-[11.5px] leading-relaxed text-[#6e6d7a]">
-                    Một ảnh vẫn là một tác phẩm. Thêm từ hai ảnh để tạo bộ sưu
-                    tập. Ảnh đầu tiên là ảnh bìa trên gallery.
-                  </p>
-                  {draftImages.length > 0 && (
-                    <ul className="grid grid-cols-3 gap-2">
-                      {draftImages.map((item, index) => (
-                        <li
-                          key={item.key}
-                          className="relative aspect-square overflow-hidden rounded-xl bg-[#f3f3f6] ring-1 ring-[#e7e7e9]"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.url}
-                            alt={index === 0 ? "Ảnh bìa" : `Ảnh ${index + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-                          <span className="absolute top-1.5 left-1.5 rounded-full bg-[#0d0c22]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            {index === 0 ? "Bìa" : index + 1}
-                          </span>
-                          <div className="absolute right-1 bottom-1 flex gap-1">
-                            {index > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => makeDraftCover(item.key)}
-                                className="cursor-pointer rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-[#0d0c22] shadow-sm"
-                              >
-                                Đặt bìa
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => removeDraft(item.key)}
-                              aria-label={`Xóa ảnh ${index + 1}`}
-                              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-sm"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`cursor-pointer rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
-                      isDragging
-                        ? "border-[#ea4c89] bg-[#fdedf3]/50"
-                        : "border-[#e7e7e9] bg-[#faf9fb] hover:border-[#98959f]"
-                    }`}
-                  >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-                      multiple
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files?.length) addDraftFiles(e.target.files);
-                        e.target.value = "";
+              {/* Single Compact Scrolling Content Region */}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:px-6">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,416px)_minmax(0,1fr)] lg:items-start lg:gap-6">
+                  {/* Left Column: Media (Format tabs + Image/Collection/Video) */}
+                  <div className="min-w-0 space-y-3 lg:[&_[data-dropzone]]:min-h-72">
+                    <FormatPicker
+                      value={form.media_type}
+                      onChange={(media_type) => {
+                        setFormError(null);
+                        setForm((f) => ({ ...f, media_type }));
                       }}
                     />
-                    <UploadCloud className="mx-auto h-7 w-7 text-[#98959f]" />
-                    <p className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
-                      {draftImages.length === 0
-                        ? "Chọn hoặc kéo thả ảnh"
-                        : "Thêm ảnh vào bộ sưu tập"}
-                    </p>
-                    <p className="mt-1 text-[11.5px] text-[#6e6d7a]">
-                      JPG, PNG, WebP. Mỗi ảnh tối đa 15MB, cả bộ tối đa 60MB.
-                    </p>
+
+                    {form.media_type === "VIDEO" ? (
+                      <div className="space-y-2.5">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="submission-youtube-url"
+                            className="block text-[12.5px] font-semibold text-[#0d0c22]"
+                          >
+                            Link Video YouTube *
+                          </label>
+                          <p className="text-[11.5px] leading-snug text-[#6e6d7a]">
+                            Đăng video ở chế độ Công khai hoặc Không công khai,
+                            sau đó dán link và bấm Kiểm tra.
+                          </p>
+                        </div>
+
+                        <div className="flex min-w-0 gap-2">
+                          <input
+                            id="submission-youtube-url"
+                            type="url"
+                            required
+                            value={form.youtube_url}
+                            onChange={(e) =>
+                              setForm((f) => ({
+                                ...f,
+                                youtube_url: e.target.value,
+                              }))
+                            }
+                            placeholder="https://www.youtube.com/watch?v=..."
+                            className="h-9.5 min-w-0 flex-1 rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={isResolvingYt}
+                            onClick={handleResolveYouTube}
+                            className="inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0d0c22] px-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40 disabled:opacity-50"
+                          >
+                            {isResolvingYt && (
+                              <Loader2
+                                className="h-3.5 w-3.5 animate-spin"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>Kiểm tra</span>
+                          </button>
+                        </div>
+
+                        {previewUrl && (
+                          <div className="overflow-hidden rounded-xl border border-[#e7e7e9] bg-[#faf9fb]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={previewUrl}
+                              alt="Video thumbnail"
+                              className="aspect-video max-h-48 w-full object-cover"
+                            />
+                            {ytResolvedMeta && (
+                              <div className="border-t border-[#e7e7e9] bg-white px-3 py-2 text-[12px]">
+                                <div className="truncate font-semibold text-[#0d0c22]">
+                                  {ytResolvedMeta.title}
+                                </div>
+                                {ytResolvedMeta.channelTitle && (
+                                  <div className="truncate text-[#6e6d7a]">
+                                    Kênh: {ytResolvedMeta.channelTitle}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      draft.editor
+                    )}
+                  </div>
+
+                  {/* Right Column: Form Details */}
+                  <div className="min-w-0 space-y-3">
+                    {/* Event Selector */}
+                    <div>
+                      <label
+                        htmlFor="submission-event"
+                        className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[12.5px] font-semibold text-[#0d0c22]"
+                      >
+                        Sự kiện *
+                        {selectedEvent && (
+                          <span className="text-[11.5px] font-medium text-[#6e6d7a]">
+                            Hạn nộp {new Date(selectedEvent.ends_at).toLocaleString("vi-VN", {
+                              day: "2-digit", month: "2-digit", year: "numeric",
+                              hour: "2-digit", minute: "2-digit",
+                            })}
+                          </span>
+                        )}
+                      </label>
+                      <select
+                        id="submission-event"
+                        required
+                        value={form.event_id}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, event_id: e.target.value }))
+                        }
+                        className="h-9.5 w-full max-w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors focus:border-[#0d0c22] focus:bg-white"
+                      >
+                        {activeEvents.length === 0 ? (
+                          <option value="">
+                            Hiện không có sự kiện đang mở
+                          </option>
+                        ) : (
+                          activeEvents.map((ev) => (
+                            <option key={ev.id} value={ev.id}>
+                              {ev.name} ({ev.code})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+
+                    {/* Title */}
+                    <div>
+                      <label
+                        htmlFor="submission-title"
+                        className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
+                      >
+                        {form.media_type === "COLLECTION"
+                          ? "Tên bộ sưu tập"
+                          : "Tên tác phẩm"}{" "}
+                        *
+                      </label>
+                      <input
+                        id="submission-title"
+                        type="text"
+                        required
+                        value={form.title}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, title: e.target.value }))
+                        }
+                        placeholder="VD: Form & Noise — Áp phích Risograph"
+                        className="h-9.5 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
+                      />
+                    </div>
+
+                    {/* Theme Picker */}
+                    <div className="min-w-0">
+                      <ThemePicker
+                        themes={themes}
+                        allowOther={true}
+                        value={form.selection}
+                        onChange={(selection) =>
+                          setForm((f) => ({ ...f, selection }))
+                        }
+                      />
+                    </div>
+
+                    {/* Concept Description */}
+                    <div>
+                      <label
+                        htmlFor="submission-concept"
+                        className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
+                      >
+                        Mô tả ý tưởng *
+                      </label>
+                      <textarea
+                        id="submission-concept"
+                        rows={2}
+                        required
+                        value={form.concept_description}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            concept_description: e.target.value,
+                          }))
+                        }
+                        placeholder="Giới thiệu ngắn gọn về ý tưởng, thông điệp và kỹ thuật thể hiện của tác phẩm..."
+                        className="w-full resize-y rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 py-2 text-[13px] leading-snug text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
+                      />
+                    </div>
+
+                    <div className="grid gap-3 border-t border-[#f3f3f6] pt-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                      <div>
+                        <label
+                          htmlFor="submission-author-name"
+                          className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
+                        >
+                          Họ và tên sinh viên *
+                        </label>
+                        <input
+                          id="submission-author-name"
+                          type="text"
+                          required
+                          value={form.author_name}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              author_name: e.target.value,
+                            }))
+                          }
+                          placeholder="Nguyễn Văn A"
+                          className="h-9.5 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="submission-student-id"
+                          className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
+                        >
+                          Mã số sinh viên *
+                        </label>
+                        <input
+                          id="submission-student-id"
+                          type="text"
+                          required
+                          value={form.student_id}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              student_id: e.target.value,
+                            }))
+                          }
+                          placeholder="VD: 24211TT4099"
+                          className="h-9.5 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              )}
-
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Tên tác phẩm *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.title}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, title: e.target.value }))
-                  }
-                  placeholder="VD: Form & Noise — Áp phích Risograph"
-                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Họ và tên sinh viên *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.author_name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, author_name: e.target.value }))
-                    }
-                    placeholder="Nguyễn Văn A"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Mã số sinh viên (MSSV) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.student_id}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, student_id: e.target.value }))
-                    }
-                    placeholder="VD: 24211TT4099"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-              </div>
+              {/* Fixed Bottom Action Bar + Errors Near Actions */}
+              <div className="shrink-0 border-t border-[#e7e7e9] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 lg:px-6 lg:py-3">
+                {formError && (
+                  <div
+                    role="alert"
+                    className="mb-2.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12.5px] font-medium text-rose-700"
+                  >
+                    <AlertCircle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 break-words">{formError}</span>
+                  </div>
+                )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Lớp *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.class_name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, class_name: e.target.value }))
-                    }
-                    placeholder="VD: ĐH22-A1"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="h-9.5 cursor-pointer rounded-full border border-[#e7e7e9] bg-white px-4 text-[13px] font-semibold text-[#524b63] transition-colors hover:bg-[#faf9fb] hover:text-[#0d0c22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || activeEvents.length === 0}
+                    className="inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isSubmitting && (
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {editingArtwork ? "Gửi duyệt lại" : "Nộp tác phẩm"}
+                    </span>
+                  </button>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Thể loại / Môn học
-                  </label>
-                  <input
-                    type="text"
-                    list="student-category-list"
-                    value={form.course_name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, course_name: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                  <datalist id="student-category-list">
-                    {categorySuggestions.map((c) => (
-                      <option key={c} value={c} />
-                    ))}
-                  </datalist>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Mô tả ý tưởng *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={form.concept_description}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      concept_description: e.target.value,
-                    }))
-                  }
-                  placeholder="Giới thiệu ngắn gọn về ý tưởng, thông điệp và kỹ thuật thể hiện của tác phẩm..."
-                  className="w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] p-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#e7e7e9] pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(false)}
-                  className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63]"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || activeEvents.length === 0}
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white hover:bg-[#3a3546] disabled:opacity-50"
-                >
-                  {isSubmitting && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  <span>
-                    {editingArtwork ? "Gửi duyệt lại" : "Nộp tác phẩm"}
-                  </span>
-                </button>
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
 
       {/* QR Code Modal (Unlocked only for PUBLISHED artworks) */}

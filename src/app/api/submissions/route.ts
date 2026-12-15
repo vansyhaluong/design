@@ -1,3 +1,4 @@
+import { listThemes, validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
@@ -5,7 +6,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   buildUniqueSlug,
   removeArtworkStorageFiles,
-  resolveOrCreateCourseId,
 } from "@/lib/admin-artworks";
 import {
   ARTWORK_ADMIN_SELECT,
@@ -38,7 +38,7 @@ export async function GET() {
 
   try {
     const admin = createSupabaseAdminClient();
-    const [artworksRes, eventsRes, coursesRes] = await Promise.all([
+    const [artworksRes, eventsRes, themes] = await Promise.all([
       admin
         .from("artworks")
         .select(ARTWORK_ADMIN_SELECT)
@@ -50,11 +50,7 @@ export async function GET() {
           "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
         )
         .order("starts_at", { ascending: false }),
-      admin
-        .from("courses")
-        .select("id, name, slug, sort_order")
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true }),
+      listThemes(false),
     ]);
 
     if (artworksRes.error) {
@@ -78,7 +74,7 @@ export async function GET() {
     return NextResponse.json({
       artworks,
       events,
-      courses: coursesRes.data ?? [],
+      themes,
     });
   } catch (err) {
     return NextResponse.json(
@@ -112,9 +108,7 @@ export async function POST(request: Request) {
     const authorName = String(formData.get("author_name") ?? "").trim();
     const studentId = String(formData.get("student_id") ?? "").trim() || null;
     const className = String(formData.get("class_name") ?? "").trim() || null;
-    const courseIdRaw = String(formData.get("course_id") ?? "").trim() || null;
-    const courseNameRaw =
-      String(formData.get("course_name") ?? "").trim() || null;
+    const selection = await validateThemes(formData, true);
     const conceptDescription =
       String(formData.get("concept_description") ?? "").trim() || null;
     const rawMediaType = String(
@@ -224,7 +218,6 @@ export async function POST(request: Request) {
       collectionImages = collection;
     }
 
-    const courseId = await resolveOrCreateCourseId(courseIdRaw, courseNameRaw);
     const slug = buildUniqueSlug(title);
 
     const { data, error } = await admin
@@ -235,7 +228,7 @@ export async function POST(request: Request) {
         author_name: authorName,
         student_id: studentId,
         class_name: className,
-        course_id: courseId,
+        ...selection,
         event_id: eventId,
         submitted_by: user.id,
         concept_description: conceptDescription,

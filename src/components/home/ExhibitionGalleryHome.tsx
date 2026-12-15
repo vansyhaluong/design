@@ -3,21 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Calendar, ChevronLeft, ChevronRight, Heart, Play, X } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Heart, Images, Play, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
 import type { ExhibitionEvent } from "@/types/database";
 import { formatVideoDuration } from "@/lib/youtube";
 import { useArtworkVoting } from "@/hooks/useArtworkVoting";
 import {
-  EXHIBITION_THEMES,
+  type ExhibitionTheme,
   matchesExhibitionTheme,
-  resolveThemeThumbnails,
 } from "@/lib/gallery-bento";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
 import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
 import { ExhibitionKineticRibbon } from "@/components/home/ExhibitionKineticRibbon";
 import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
+import { ExhibitionBanner } from "@/components/home/ExhibitionBanner";
 import { GriflanScrollStage } from "@/components/home/GriflanScrollStage";
 import {
   ThemeDropdownMenu,
@@ -42,6 +42,7 @@ export type SidebarNavId =
 
 interface ExhibitionGalleryHomeProps {
   artworks: GalleryArtwork[];
+  themes?: ExhibitionTheme[];
   events?: ExhibitionEvent[];
   profileSlot: ReactNode;
 }
@@ -90,6 +91,7 @@ function getMasonryColumnsClass(count: number): string {
 
 export function ExhibitionGalleryHome({
   artworks,
+  themes = [],
   events = [],
   profileSlot,
 }: ExhibitionGalleryHomeProps) {
@@ -207,25 +209,13 @@ export function ExhibitionGalleryHome({
   }, [artworks]);
 
   const activeTheme = useMemo(
-    () => EXHIBITION_THEMES.find((t) => t.id === selectedThemeId) ?? null,
-    [selectedThemeId]
+    () => themes.find((t) => t.id === selectedThemeId) ?? null,
+    [selectedThemeId, themes]
   );
 
-  const themeThumbnailsMap = useMemo(() => {
-    const usedUrls = new Set<string>();
-    const map = new Map<
-      string,
-      ReturnType<typeof resolveThemeThumbnails>
-    >();
-    for (const theme of EXHIBITION_THEMES) {
-      map.set(theme.id, resolveThemeThumbnails(theme, artworks, usedUrls));
-    }
-    return map;
-  }, [artworks]);
-
   const themeDropdownItems = useMemo<ThemeDropdownItem[]>(() => {
-    return EXHIBITION_THEMES.map((theme) => {
-      const thumbs = themeThumbnailsMap.get(theme.id) ?? theme.thumbnails;
+    return themes.map((theme) => {
+      const thumbs = theme.thumbnails;
       const count = artworks.filter((art) =>
         matchesExhibitionTheme(art, theme)
       ).length;
@@ -235,7 +225,7 @@ export function ExhibitionGalleryHome({
         preview: thumbs[0],
       };
     });
-  }, [artworks, themeThumbnailsMap]);
+  }, [artworks, themes]);
 
   const secondaryGroups = useMemo(() => {
     if (activeNav === "albums") {
@@ -275,6 +265,7 @@ export function ExhibitionGalleryHome({
       return (
         item.title.toLowerCase().includes(normalizedQuery) ||
         item.studentName.toLowerCase().includes(normalizedQuery) ||
+        themes.some(t => matchesExhibitionTheme(item,t) && t.label.toLowerCase().includes(normalizedQuery)) ||
         item.category.toLowerCase().includes(normalizedQuery) ||
         item.album.toLowerCase().includes(normalizedQuery) ||
         item.location.toLowerCase().includes(normalizedQuery) ||
@@ -289,6 +280,7 @@ export function ExhibitionGalleryHome({
     activeNav,
     selectedChip,
     activeTheme,
+    themes,
   ]);
 
   const activeArtworkIndex = useMemo(() => {
@@ -357,14 +349,29 @@ export function ExhibitionGalleryHome({
     [artworks, getDisplayVotes]
   );
 
-  const showThemesRow =
+  const showThemesRow = themes.length > 0 &&
     (activeNav === "photos" || activeNav === "memories") &&
     searchQuery.trim().length === 0;
 
-  const showDiscoverySections =
-    activeNav === "photos" &&
-    searchQuery.trim().length === 0 &&
-    !activeTheme;
+  const isGalleryHome = activeNav === "photos" && searchQuery.trim().length === 0;
+  const bannerArtworks = useMemo(() => {
+    const prints: GalleryArtwork[] = [];
+    for (const art of artworks) {
+      if (art.mediaType === "VIDEO" || !art.imageUrl) continue;
+      if (prints.some((print) => print.imageUrl === art.imageUrl)) continue;
+      prints.push(art);
+      if (prints.length === 3) break;
+    }
+    return prints;
+  }, [artworks]);
+
+  function openArtwork(id: string) {
+    clearVoteError();
+    setActiveArtworkId(id);
+  }
+
+  const ThemesHeading = isGalleryHome ? "h2" : "h1";
+  const showDiscoverySections = isGalleryHome && !activeTheme;
 
   function handleSelectStudentFromSpotlight(studentName: string) {
     setActiveNav("people");
@@ -529,14 +536,14 @@ export function ExhibitionGalleryHome({
             </button>
 
             {/* Interactive dropdown component: Chủ đề */}
-            <ThemeDropdownMenu
+            {themes.length > 0 && <ThemeDropdownMenu
               items={themeDropdownItems}
               totalArtworksCount={artworks.length}
               selectedThemeId={selectedThemeId}
               isNavActive={activeNav === "memories"}
               onSelectTheme={handleSelectThemeFromDropdown}
               onSelectAllThemes={handleSelectAllThemesFromDropdown}
-            />
+            />}
 
             {/* Secondary tabs: Bộ sưu tập, Tác giả, Không gian */}
             {SECONDARY_NAV_ITEMS.map((item) => {
@@ -584,14 +591,15 @@ export function ExhibitionGalleryHome({
 
       {/* Main Full-Width Gallery Workspace */}
       <main className="mx-auto min-w-0 w-full max-w-[1440px] px-4 pt-6 pb-10 sm:px-6 lg:px-10">
+          {isGalleryHome && (
+            <ExhibitionBanner artworks={bannerArtworks} onSelectArtwork={openArtwork} />
+          )}
+
           {/* Interactive 3D Perspective Infinite Grid Stage — exclusively inside Bộ sưu tập tab */}
           {activeNav === "albums" && searchQuery.trim().length === 0 && (
             <GriflanScrollStage
               artworks={filteredArtworks.length >= 6 ? filteredArtworks : artworks}
-              onSelectArtwork={(id) => {
-                clearVoteError();
-                setActiveArtworkId(id);
-              }}
+              onSelectArtwork={openArtwork}
               onExploreBelow={() => {
                 document.getElementById("photos-heading")?.scrollIntoView({
                   behavior: "smooth",
@@ -605,12 +613,12 @@ export function ExhibitionGalleryHome({
           {showThemesRow && (
             <section aria-labelledby="themes-heading" className="mt-1">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <h1
+                <ThemesHeading
                   id="themes-heading"
                   className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
                   Chủ đề
-                </h1>
+                </ThemesHeading>
 
                 <div className="flex items-center gap-2">
                   {activeTheme && (
@@ -653,7 +661,7 @@ export function ExhibitionGalleryHome({
                 onScroll={updateThemesScrollState}
                 className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-5 overflow-x-auto px-1 py-1.5 scroll-smooth lg:gap-6"
               >
-                {EXHIBITION_THEMES.map((theme, themeIdx) => {
+                {themes.map((theme, themeIdx) => {
                   const isSelected = selectedThemeId === theme.id;
                   const matchCount = artworks.filter((art) =>
                     matchesExhibitionTheme(art, theme)
@@ -673,15 +681,13 @@ export function ExhibitionGalleryHome({
                     >
                       {/* 3-image horizontal collage frame with crisp white hairline dividers */}
                       <div
-                        className={`relative grid aspect-[2.3/1] w-full grid-cols-3 gap-[2.5px] overflow-hidden rounded-[15px] bg-white shadow-[0_6px_22px_rgba(15,23,42,0.06)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        className={`relative grid aspect-[2.3/1] w-full grid-flow-col auto-cols-fr gap-[2.5px] overflow-hidden rounded-[15px] bg-white shadow-[0_6px_22px_rgba(15,23,42,0.06)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isSelected
                             ? "-translate-y-0.5 ring-2 ring-[#ea4c89] ring-offset-2"
                             : "ring-1 ring-black/[0.04] group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)]"
                         }`}
                       >
-                        {(
-                          themeThumbnailsMap.get(theme.id) ?? theme.thumbnails
-                        ).map((thumb, thumbIdx) => (
+                        {theme.thumbnails.map((thumb, thumbIdx) => (
                           <div
                             key={`${theme.id}-${thumbIdx}`}
                             className="relative h-full w-full overflow-hidden bg-[#f3f3f6]"
@@ -910,10 +916,7 @@ export function ExhibitionGalleryHome({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        clearVoteError();
-                        setActiveArtworkId(item.id);
-                      }}
+                      onClick={() => openArtwork(item.id)}
                       aria-label={`${item.title} — ${item.studentName} (${displayVotes} bình chọn)`}
                       className={`group block w-full cursor-pointer break-inside-avoid text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 ${
                         useGridLayout ? "" : "mb-5 xl:mb-6"
@@ -934,8 +937,8 @@ export function ExhibitionGalleryHome({
                           }`}
                         />
                         {!isVideo && (item.images?.length ?? 0) > 1 && (
-                          <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-[#0d0c22]/80 px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                            {item.images!.length} ảnh
+                          <span className="pointer-events-none absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/80 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                            <Images aria-hidden className="size-3.5" /> {item.images!.length} ảnh
                           </span>
                         )}
 
@@ -1055,6 +1058,7 @@ export function ExhibitionGalleryHome({
 
       {/* Full-Bleed Landscape Editorial Footer */}
       <ExhibitionFooter
+        themes={themes}
         artworksCount={artworks.length}
         totalVotes={totalVotes}
         onSelectTheme={handleSelectThemeFromFooter}

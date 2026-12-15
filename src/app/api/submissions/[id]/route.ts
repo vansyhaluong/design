@@ -1,10 +1,10 @@
+import { validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   removeArtworkStorageFiles,
-  resolveOrCreateCourseId,
 } from "@/lib/admin-artworks";
 import {
   clearArtworkImages,
@@ -47,7 +47,7 @@ export async function PATCH(
     const { data: existing, error: findErr } = await admin
       .from("artworks")
       .select(
-        "id, submitted_by, status, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, event_id"
+        "id, submitted_by, status, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -80,9 +80,7 @@ export async function PATCH(
     const authorName = String(formData.get("author_name") ?? "").trim();
     const studentId = String(formData.get("student_id") ?? "").trim() || null;
     const className = String(formData.get("class_name") ?? "").trim() || null;
-    const courseIdRaw = String(formData.get("course_id") ?? "").trim() || null;
-    const courseNameRaw =
-      String(formData.get("course_name") ?? "").trim() || null;
+    const selection = await validateThemes(formData, true);
     const conceptDescription =
       String(formData.get("concept_description") ?? "").trim() || null;
     const rawMediaType = String(
@@ -124,7 +122,7 @@ export async function PATCH(
       title,
       author_name: authorName,
       student_id: studentId,
-      class_name: className,
+      ...(formData.has("class_name") ? { class_name: className } : {}),
       event_id: eventId,
       concept_description: conceptDescription,
       media_type: mediaType,
@@ -133,10 +131,7 @@ export async function PATCH(
       updated_at: new Date().toISOString(),
     };
 
-    updatePayload.course_id = await resolveOrCreateCourseId(
-      courseIdRaw,
-      courseNameRaw
-    );
+    Object.assign(updatePayload, selection);
 
     let oldStorageToDelete: string | null = null;
     let nextCollection: Awaited<ReturnType<typeof materializeImagePlan>> | null =
@@ -185,7 +180,7 @@ export async function PATCH(
           formData,
           plan,
           existingImages,
-          {
+          existing.media_type === "VIDEO" ? null : {
             image_url: existing.cover_image_url,
             thumb_url: existing.cover_thumb_url || existing.cover_image_url,
             storage_path: existing.cover_storage_path,
@@ -202,6 +197,8 @@ export async function PATCH(
     const { data, error } = await admin
       .from("artworks")
       .update(updatePayload)
+      .eq("submitted_by", user.id)
+      .in("status", ["PENDING","REJECTED"])
       .eq("id", id)
       .select(ARTWORK_ADMIN_SELECT)
       .single();
@@ -236,6 +233,10 @@ export async function PATCH(
         await admin
           .from("artworks")
           .update({
+            media_type: existing.media_type,
+            youtube_url: existing.youtube_url,
+            youtube_video_id: existing.youtube_video_id,
+            youtube_duration_sec: existing.youtube_duration_sec,
             cover_image_url: existing.cover_image_url,
             cover_thumb_url: existing.cover_thumb_url,
             cover_storage_path: existing.cover_storage_path,
@@ -312,14 +313,19 @@ export async function DELETE(
       );
     }
 
-    await clearArtworkImages(id);
-
-    const { error } = await admin.from("artworks").delete().eq("id", id);
+    // The foreign key removes child rows. Only release files once deletion succeeds.
+    const { data: files, error: fileError } = await admin.from("artwork_images")
+      .select("storage_path").eq("artwork_id", id);
+    if (fileError) throw new Error("Không thể kiểm tra ảnh trước khi xóa.");
+    const { error } = await admin.from("artworks").delete().eq("id", id)
+      .eq("submitted_by", user.id).in("status", ["PENDING", "REJECTED"])
+      .select("id").single();
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    await removeArtworkStorageFiles(existing.cover_storage_path);
+    const paths = new Set([existing.cover_storage_path, ...files.map(file => file.storage_path)]);
+    await Promise.all([...paths].map(removeArtworkStorageFiles));
     revalidatePath("/admin");
     revalidatePath("/my-artworks");
 
