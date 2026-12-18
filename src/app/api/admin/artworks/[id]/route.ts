@@ -54,7 +54,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: findErr } = await admin
       .from("artworks")
-      .select("id, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
+      .select("id, status, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
       .eq("id", id)
       .single();
 
@@ -65,6 +65,13 @@ export async function PATCH(
       );
     }
 
+    function requiresReopening(status: ArtworkStatus) {
+      return existing?.status === "REJECTED" && status !== "REJECTED" && status !== "PENDING";
+    }
+    const rejectedConflict = () => NextResponse.json(
+      { error: "Tác phẩm đã bị từ chối. Hãy chuyển về Chờ duyệt trước khi duyệt lại." },
+      { status: 409 }
+    );
     const contentType = request.headers.get("content-type") || "";
     const nowIso = new Date().toISOString();
     const updatePayload: Record<string, unknown> = {
@@ -77,11 +84,12 @@ export async function PATCH(
     if (contentType.includes("application/json")) {
       const body = (await request.json()) as Record<string, unknown>;
 
-      if (body.status === "PUBLISHED" && existing.theme_suggestion) {
-        throw new Error("Vui lòng xử lý đề xuất chủ đề trước khi duyệt.");
-      }
       if (typeof body.status === "string") {
         const s = body.status.toUpperCase() as ArtworkStatus;
+        if (requiresReopening(s)) return rejectedConflict();
+        if (s === "PUBLISHED" && existing.theme_suggestion) {
+          throw new Error("Vui lòng xử lý đề xuất chủ đề trước khi duyệt.");
+        }
         if (VALID_STATUSES.has(s)) {
           updatePayload.status = s;
           if (s === "PUBLISHED" || s === "REJECTED") {
@@ -151,20 +159,21 @@ export async function PATCH(
         String(formData.get("event_id") ?? "").trim() || null;
 
       const rawStatus = String(
-        formData.get("status") ?? "PUBLISHED"
+        formData.get("status") ?? existing.status
       ).toUpperCase() as ArtworkStatus;
       const finalStatus: ArtworkStatus = VALID_STATUSES.has(rawStatus)
         ? rawStatus
-        : "PUBLISHED";
+        : existing.status;
+      if (requiresReopening(finalStatus)) return rejectedConflict();
       updatePayload.status = finalStatus;
       if (finalStatus === "PUBLISHED" || finalStatus === "REJECTED") {
         updatePayload.reviewed_by = actor.id;
         updatePayload.reviewed_at = nowIso;
       }
-      if (finalStatus === "REJECTED") {
+      if (finalStatus === "REJECTED" && formData.has("rejection_reason")) {
         updatePayload.rejection_reason =
           String(formData.get("rejection_reason") ?? "").trim() || null;
-      } else {
+      } else if (finalStatus !== "REJECTED") {
         updatePayload.rejection_reason = null;
       }
 
@@ -229,12 +238,26 @@ export async function PATCH(
       }
     }
 
+    if (existing.status === "REJECTED" && updatePayload.status === "PENDING") {
+      updatePayload.rejection_reason = null;
+      updatePayload.reviewed_at = null;
+      updatePayload.reviewed_by = null;
+    }
+
     const { data, error } = await admin
       .from("artworks")
       .update(updatePayload)
       .eq("id", id)
+      .eq("status", existing.status)
       .select(ARTWORK_ADMIN_SELECT)
-      .single();
+      .maybeSingle();
+
+    if (!error && !data) {
+      return NextResponse.json(
+        { error: "Trạng thái tác phẩm đã thay đổi. Vui lòng làm mới danh sách." },
+        { status: 409 }
+      );
+    }
 
     if (error || !data) {
       return NextResponse.json(

@@ -1,5 +1,15 @@
 import type { EventPhase, ExhibitionEvent } from "@/types/database";
 
+export const EVENT_SELECT =
+  "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled";
+
+export function visibleBanners(events: ExhibitionEvent[], now: number, failed: string[]) {
+  return events.filter((event): event is ExhibitionEvent & { image_url: string } =>
+    Boolean(event.banner_enabled && event.image_url && !failed.includes(event.image_url)
+      && Date.parse(event.ends_at) > now)
+  );
+}
+
 export function getEventPhase(
   startsAt: string,
   endsAt: string,

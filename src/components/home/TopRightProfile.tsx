@@ -9,19 +9,18 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
-  Plus,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LoginModal } from "@/components/auth/LoginModal";
+import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
 import { BellSolidIcon } from "@/components/home/GalleryIcons";
 import type { AuthUser } from "@/types/database";
 
 interface TopRightProfileProps {
   user: AuthUser | null;
-  hideSubmitButton?: boolean;
 }
 
 const NOTIFICATIONS = [
@@ -104,7 +103,6 @@ function mapSupabaseUserToAuthUser(
 
 export function TopRightProfile({
   user,
-  hideSubmitButton = false,
 }: TopRightProfileProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -270,66 +268,59 @@ export function TopRightProfile({
   return (
     <>
       <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-        {currentUser && !hideSubmitButton && !pathname.startsWith("/ranking") && (
-          <Link
-            href="/my-artworks"
-            className="hidden h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0] md:inline-flex"
-          >
-            <Plus className="h-3.5 w-3.5 text-[#ea4c89]" />
-            <span>Nộp tác phẩm</span>
-          </Link>
-        )}
+        {pathname === "/" || pathname.startsWith("/artwork/") ? (
+          <GalleryThemeToggle />
+        ) : (
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setIsNotifOpen((prev) => !prev);
+                setIsProfileOpen(false);
+              }}
+              aria-label="Thông báo triển lãm"
+              aria-expanded={isNotifOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#524b63]"
+            >
+              <BellSolidIcon className="h-[18px] w-[18px]" />
+            </button>
 
-        {/* Soft Solid Notification Bell */}
-        <div ref={notifRef} className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setIsNotifOpen((prev) => !prev);
-              setIsProfileOpen(false);
-            }}
-            aria-label="Thông báo triển lãm"
-            aria-expanded={isNotifOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#524b63]"
-          >
-            <BellSolidIcon className="h-[18px] w-[18px]" />
-          </button>
-
-          {isNotifOpen && (
-            <div className="absolute -right-14 z-50 mt-2.5 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0">
-              <div className="flex items-center justify-between px-2 pb-2.5">
-                <span className="text-[13px] font-semibold text-[#0d0c22]">
-                  Thông báo
-                </span>
-                <span className="text-[11px] font-normal text-[#98959f]">
-                  Khoa CNTT — TDC
-                </span>
-              </div>
-              <div className="space-y-1">
-                {NOTIFICATIONS.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#faf9fb]"
-                  >
-                    <span
-                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                        item.unread ? "bg-[#ea4c89]" : "bg-[#d8d6d5]"
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] leading-snug text-[#0d0c22]">
-                        {item.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[#98959f]">
-                        {item.time}
-                      </p>
+            {isNotifOpen && (
+              <div className="absolute -right-14 z-50 mt-2.5 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0">
+                <div className="flex items-center justify-between px-2 pb-2.5">
+                  <span className="text-[13px] font-semibold text-[#0d0c22]">
+                    Thông báo
+                  </span>
+                  <span className="text-[11px] font-normal text-[#98959f]">
+                    Khoa CNTT — TDC
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  {NOTIFICATIONS.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#faf9fb]"
+                    >
+                      <span
+                        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                          item.unread ? "bg-[#ea4c89]" : "bg-[#d8d6d5]"
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] leading-snug text-[#0d0c22]">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#98959f]">
+                          {item.time}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Profile Section at Top-Right Corner */}
         <div ref={profileRef} className="relative">
@@ -345,7 +336,7 @@ export function TopRightProfile({
                 aria-label="Mở hồ sơ cá nhân"
                 className="group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#f3f3f6]/90"
               >
-                <div className="hidden text-right sm:block">
+                <div className={`hidden text-right ${pathname === "/" ? "2xl:block" : "sm:block"}`}>
                   <div className="flex items-center justify-end gap-1.5">
                     <span className="max-w-[140px] truncate text-[13px] font-semibold leading-tight text-[#0d0c22]">
                       {displayName}
@@ -469,7 +460,7 @@ export function TopRightProfile({
                       className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
                     >
                       <FolderUp className="h-4 w-4 text-[#ea4c89]" />
-                      Tác phẩm của tôi / Nộp bài
+                      Tác phẩm của tôi
                     </Link>
 
                     {(currentUser.role === "ADMIN" ||
@@ -508,7 +499,7 @@ export function TopRightProfile({
               type="button"
               onClick={handleOpenLogin}
               aria-label="Đăng nhập tài khoản"
-              className="group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#3a3546] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d0c22] focus-visible:ring-offset-2"
+              className={`group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#3a3546] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d0c22] focus-visible:ring-offset-2 ${pathname === "/" ? "max-sm:px-2.5 max-sm:text-[12px]" : ""}`}
             >
               <span>Đăng nhập</span>
             </button>

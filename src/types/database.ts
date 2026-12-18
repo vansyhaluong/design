@@ -44,6 +44,8 @@ export interface Course {
 }
 
 export interface ExhibitionEvent {
+  image_url?: string | null;
+  banner_enabled?: boolean;
   id: string;
   code: string;
   name: string;

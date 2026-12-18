@@ -1,5 +1,8 @@
 "use client";
 
+import { CollectionBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
+
+import { useClientNow } from "@/hooks/useClientNow";
 import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -21,6 +24,7 @@ export function TopLeaderboardSection({
   onToggleLike,
   onSelectArtwork,
 }: TopLeaderboardSectionProps) {
+  const clientNowMs = useClientNow();
   const topRanked = useMemo(() => {
     return [...artworks]
       .map((artwork) => ({
@@ -104,6 +108,7 @@ export function TopLeaderboardSection({
           {/* Bottom Editorial Info + Quick Vote */}
           <div className="relative z-10 flex items-end justify-between gap-3 p-4 sm:p-5">
             <div className="min-w-0">
+              <CollectionBadge artwork={leader.artwork} overlay />
               <p className="truncate text-[16px] font-semibold tracking-[-0.015em] text-white">
                 {leader.artwork.title}
               </p>
@@ -124,8 +129,7 @@ export function TopLeaderboardSection({
                 e.stopPropagation();
                 onToggleLike(leader.artwork.id);
               }}
-              aria-pressed={leader.isLiked}
-              aria-label={`Bình chọn cho ${leader.artwork.title}`}
+              {...quickVoteProps(leader, clientNowMs)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] font-semibold tabular-nums transition-all duration-200 active:scale-95 ${
                 leader.isLiked
                   ? "bg-[#ea4c89] text-white shadow-[0_6px_16px_rgba(234,76,137,0.35)]"
@@ -186,6 +190,7 @@ export function TopLeaderboardSection({
                 </div>
 
                 <div className="min-w-0 flex-1">
+                  <CollectionBadge artwork={entry.artwork} />
                   <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22] transition-colors group-hover:text-[#0d0c22]">
                     {entry.artwork.title}
                   </p>
@@ -212,8 +217,7 @@ export function TopLeaderboardSection({
                     e.stopPropagation();
                     onToggleLike(entry.artwork.id);
                   }}
-                  aria-pressed={entry.isLiked}
-                  aria-label={`Bình chọn cho ${entry.artwork.title}`}
+                  {...quickVoteProps(entry, clientNowMs)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium tabular-nums transition-all duration-200 active:scale-95 ${
                     entry.isLiked
                       ? "bg-[#fdedf3] text-[#ea4c89] ring-1 ring-[#ea4c89]/25"

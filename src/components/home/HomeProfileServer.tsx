@@ -1,13 +1,9 @@
 import { getCurrentUser } from "@/lib/auth";
 import { TopRightProfile } from "@/components/home/TopRightProfile";
 
-export async function HomeProfileServer({
-  hideSubmitButton = false,
-}: {
-  hideSubmitButton?: boolean;
-} = {}) {
+export async function HomeProfileServer() {
   const user = await getCurrentUser();
-  return <TopRightProfile user={user} hideSubmitButton={hideSubmitButton} />;
+  return <TopRightProfile user={user} />;
 }
 
 export function TopRightProfileSkeleton() {

@@ -30,7 +30,7 @@ async function ArtworkDetailStream({
 
   if (!artwork) {
     return (
-      <div className="gallery-surface flex min-h-screen items-center justify-center bg-[#faf9fb] p-5 text-[#0d0c22]">
+      <div className="gallery-page gallery-surface flex min-h-screen items-center justify-center bg-[#faf9fb] p-5 text-[#0d0c22]">
         <div className="w-full max-w-[440px] rounded-[24px] border border-[#e7e7e9] bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f3f3f6] text-[#524b63]">
             <ImageOff className="h-6 w-6" />
@@ -72,7 +72,7 @@ async function ArtworkDetailStream({
 
 function ArtworkDetailSkeleton() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="gallery-page min-h-screen bg-white">
       <div className="h-16 border-b border-[#e7e7e9]" />
       <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:px-8">
         <div className="aspect-[4/3] animate-pulse rounded-[20px] bg-[#f3f3f6] lg:col-span-7" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
+
 import { FormatPicker, type Format, FormatFilter } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft, ReviewMedia } from "@/components/shared/ArtworkDraft";
 import { ThemePicker } from "@/components/submissions/ThemePicker";
@@ -620,20 +622,21 @@ export function AdminArtworkManager({
   }
 
   return (
-    <div className="gallery-surface min-h-screen bg-white text-[#0d0c22]">
+    <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[66px] max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-[66px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[13px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0]"
+              aria-label="Về trang triển lãm"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-2.5 text-[13px] sm:px-3.5 font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Triển lãm</span>
+              <span className="hidden sm:inline">Triển lãm</span>
             </Link>
             <div className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Image
                 src="/images/logo-fit-tdc.png"
                 alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
@@ -641,11 +644,11 @@ export function AdminArtworkManager({
                 height={28}
                 className="hidden h-7 w-7 shrink-0 object-contain sm:block"
               />
-              <span className="text-[15px] font-bold text-[#0d0c22]">
+              <span className="truncate text-[14px] sm:text-[15px] font-bold text-[#0d0c22]">
                 {isAdmin ? "Quản trị Triển lãm" : "Khu vực Duyệt bài"}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                   isAdmin
                     ? "bg-[#0d0c22] text-white"
                     : "bg-[#fdedf3] text-[#ea4c89]"
@@ -657,15 +660,16 @@ export function AdminArtworkManager({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <GalleryThemeToggle />
             <Link
               href="/ranking"
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] md:inline-flex"
             >
               <Trophy className="h-3.5 w-3.5 text-[#ea4c89]" />
               <span>Bảng Xếp hạng</span>
             </Link>
-            <span className="hidden max-w-[180px] truncate text-[12.5px] text-[#6e6d7a] md:inline">
+            <span className="hidden max-w-[180px] truncate text-[12.5px] text-[#6e6d7a] lg:inline">
               {admin.email}
             </span>
           </div>
@@ -995,8 +999,7 @@ export function AdminArtworkManager({
 
                             <td className="px-4 py-3.5 text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
-                                {(art.status === "PENDING" ||
-                                  art.status === "REJECTED") && (
+                                {art.status === "PENDING" && (
                                   <>
                                     <button
                                       type="button"
@@ -1006,16 +1009,14 @@ export function AdminArtworkManager({
                                       <Check className="h-3.5 w-3.5" />
                                       <span>Duyệt</span>
                                     </button>
-                                    {art.status === "PENDING" && (
-                                      <button
-                                        type="button"
-                                        onClick={() => openRejectModal(art)}
-                                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[12px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
-                                      >
-                                        <X className="h-3.5 w-3.5" />
-                                        <span>Từ chối</span>
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => openRejectModal(art)}
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[12px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                      <span>Từ chối</span>
+                                    </button>
                                   </>
                                 )}
 
@@ -1529,10 +1530,14 @@ export function AdminArtworkManager({
                   }
                   className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
                 >
-                  <option value="PUBLISHED">Đã duyệt (Hiển thị công khai)</option>
+                  {editingArtwork?.status !== "REJECTED" && (
+                    <option value="PUBLISHED">Đã duyệt (Hiển thị công khai)</option>
+                  )}
                   <option value="PENDING">Chờ duyệt</option>
                   <option value="REJECTED">Bị từ chối</option>
-                  <option value="DRAFT">Đang ẩn (Nháp)</option>
+                  {editingArtwork?.status !== "REJECTED" && (
+                    <option value="DRAFT">Đang ẩn (Nháp)</option>
+                  )}
                 </select>
               </div>
 

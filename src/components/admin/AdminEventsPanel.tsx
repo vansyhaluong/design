@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useState, useEffect, type FormEvent } from "react";
 import {
+  ImagePlus,
   Calendar,
   Clock,
   Loader2,
@@ -60,11 +62,17 @@ function buildDefaultEventForm(): EventFormState {
 export function AdminEventsPanel({
   events,
   artworks,
-  onEventsChange,
+  onEventsChange: updateEvents,
   onOpenEventQr,
   onNotify,
 }: AdminEventsPanelProps) {
-  const clientNowMs = useClientNow();
+  const clientNowMs = useClientNow(1000);
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [switching, setSwitching] = useState<string | null>(null);
+  useEffect(() => {
+    if (preview?.startsWith("blob:")) return () => URL.revokeObjectURL(preview);
+  }, [preview]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<ExhibitionEvent | null>(null);
   const [form, setForm] = useState<EventFormState>({
@@ -78,7 +86,48 @@ export function AdminEventsPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  function onEventsChange(next: ExhibitionEvent[]) {
+    updateEvents(next);
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("tdc-events");
+      channel.postMessage("refresh");
+      channel.close();
+    }
+  }
+
+  function selectImage(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+      setFormError("Hãy chọn ảnh JPG, PNG, WebP hoặc AVIF tối đa 15 MB.");
+      return;
+    }
+    setFormError(null);
+    setImage(file);
+    setPreview(URL.createObjectURL(file));
+  }
+
+  async function toggleBanner(ev: ExhibitionEvent) {
+    setSwitching(ev.id);
+    try {
+      const res = await fetch("/api/admin/events/" + ev.id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ banner_enabled: !ev.banner_enabled }),
+      });
+      const { event, error } = await res.json();
+      if (!res.ok || !event) throw new Error(error || "Không thể cập nhật banner.");
+      onEventsChange(events.map(item => item.id === event.id ? event : item));
+      onNotify(event.banner_enabled ? "Đã bật banner trang chủ" : "Đã tắt banner trang chủ");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Không thể cập nhật banner.", "error");
+    } finally {
+      setSwitching(null);
+    }
+  }
+
   function openCreate() {
+    setImage(null);
+    setPreview(null);
     setEditing(null);
     setForm(buildDefaultEventForm());
     setFormError(null);
@@ -87,6 +136,8 @@ export function AdminEventsPanel({
 
   function openEdit(ev: ExhibitionEvent) {
     setEditing(ev);
+    setImage(null);
+    setPreview(ev.image_url ?? null);
     setForm({
       code: ev.code,
       name: ev.name,
@@ -120,17 +171,13 @@ export function AdminEventsPanel({
         : "/api/admin/events";
       const method = editing ? "PATCH" : "POST";
 
-      const res = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: form.code.trim(),
-          name: form.name.trim(),
-          description: form.description.trim() || null,
-          starts_at: startDate.toISOString(),
-          ends_at: endDate.toISOString(),
-        }),
-      });
+      const body = new FormData();
+      for (const [key, value] of Object.entries(form)) body.set(key, value.trim());
+      body.set("starts_at", startDate.toISOString());
+      body.set("ends_at", endDate.toISOString());
+      if (image) body.set("image", image);
+      else if (editing?.image_url && !preview) body.set("remove_image", "true");
+      const res = await fetch(endpoint, { method, body });
       const json = (await res.json()) as {
         event?: ExhibitionEvent;
         error?: string;
@@ -184,6 +231,7 @@ export function AdminEventsPanel({
 
   return (
     <div className="space-y-5">
+      <fieldset disabled={Boolean(switching || deletingId)} className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#0d0c22]">
@@ -239,6 +287,8 @@ export function AdminEventsPanel({
               (a) => a.status === "PUBLISHED"
             ).length;
 
+            const expired = clientNowMs === null ? phase === "ENDED" : Date.parse(ev.ends_at) <= clientNowMs;
+            const enabled = Boolean(ev.banner_enabled && ev.image_url && !expired);
             const badgeClass =
               phase === "ACTIVE"
                 ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
@@ -304,6 +354,31 @@ export function AdminEventsPanel({
                   </div>
                 </div>
 
+                <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#faf9fb] p-2.5">
+                  {ev.image_url ? (
+                    <Image unoptimized width={64} height={48} alt="" className="h-12 w-16 rounded-lg object-cover"
+                      src={ev.image_url.replace(/\/cover\.webp$/, "/thumb.webp")} />
+                  ) : (
+                    <button type="button" onClick={() => openEdit(ev)} aria-label={"Thêm ảnh cho " + ev.name}
+                      className="grid h-12 w-16 shrink-0 cursor-pointer place-items-center rounded-lg border border-dashed border-[#d2d1d7] text-[#ea4c89]">
+                      <ImagePlus size={19} />
+                    </button>
+                  )}
+                  <div className="flex-1 text-[13px] font-semibold text-[#0d0c22]">
+                    Banner trang chủ
+                    <p className="text-xs font-normal text-[#6e6d7a]">
+                      {expired ? "Sự kiện đã kết thúc" : !ev.image_url ? "Thêm ảnh để bật" : enabled ? "Đang hiển thị" : "Đã tắt"}
+                    </p>
+                  </div>
+                  <button type="button" role="switch" aria-checked={enabled}
+                    aria-label={"Banner trang chủ cho " + ev.name}
+                    disabled={!ev.image_url || expired || !!switching}
+                    onClick={() => toggleBanner(ev)}
+                    className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full bg-zinc-400 transition-colors aria-checked:bg-[#d93577] disabled:cursor-not-allowed disabled:opacity-50">
+                    <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-[#fff] shadow transition-transform ${enabled ? "translate-x-5" : ""}`} />
+                  </button>
+                </div>
+
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#f3f3f6] pt-3">
                   <div className="flex items-center gap-4 text-[12px] text-[#6e6d7a] tabular-nums">
                     <span>
@@ -337,6 +412,7 @@ export function AdminEventsPanel({
         </div>
       )}
 
+      </fieldset>
       {/* Create / Edit Event Modal */}
       {isModalOpen && (
         <div
@@ -347,21 +423,22 @@ export function AdminEventsPanel({
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#060318]/55 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-[520px] overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]">
+          <div className="w-full max-w-[560px] max-h-[92dvh] overflow-y-auto rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.08]">
             <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
               <h3 className="text-[16px] font-bold text-[#0d0c22]">
                 {editing ? "Chỉnh sửa sự kiện" : "Tạo sự kiện mới"}
               </h3>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                disabled={isSaving} onClick={() => setIsModalOpen(false)}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] hover:bg-[#f3f3f6]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 p-6">
+            <form onSubmit={handleSubmit}>
+              <fieldset disabled={isSaving} className="min-w-0 space-y-4 p-6">
               {formError && (
                 <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
                   {formError}
@@ -447,10 +524,33 @@ export function AdminEventsPanel({
                 />
               </div>
 
+              <div>
+                <p className="mb-1.5 text-[12.5px] font-semibold text-[#0d0c22]">Ảnh sự kiện (tuỳ chọn)</p>
+                <div className="flex items-center gap-3 rounded-xl border border-dashed border-[#d2d1d7] bg-[#faf9fb] p-3 focus-within:ring-2 focus-within:ring-[#ea4c89]"
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => { e.preventDefault(); if (!isSaving) selectImage(e.dataTransfer.files[0]); }}>
+                  <label className="flex flex-1 cursor-pointer items-center gap-3">
+                    <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/avif"
+                      onChange={e => { selectImage(e.target.files?.[0]); e.target.value = ""; }} />
+                    {preview ? <Image src={preview} unoptimized width={96} height={72} alt="Xem trước ảnh" className="h-[72px] w-24 rounded-md object-contain" />
+                      : <ImagePlus size={24} className="shrink-0 text-[#ea4c89]" />}
+                    <span className="text-[13px] font-semibold text-[#0d0c22]">
+                      {preview ? "Thay ảnh" : "Chọn ảnh hoặc kéo thả vào đây"}
+                      <span className="mt-1 block text-xs font-normal text-[#6e6d7a]">JPG, PNG, WebP, AVIF · Tối đa 15 MB</span>
+                    </span>
+                  </label>
+                  {preview && <button type="button" aria-label="Gỡ ảnh" onClick={() => { setImage(null); setPreview(null); setFormError(null); }}
+                    className="cursor-pointer rounded-full p-2 text-[#ea4c89]"><Trash2 size={17} /></button>}
+                </div>
+                <p className="mt-1.5 text-xs text-[#6e6d7a]">
+                  {editing?.banner_enabled && !preview ? "Gỡ ảnh sẽ tắt banner khi lưu" : "Sau khi lưu, bạn có thể bật banner trang chủ đến khi sự kiện kết thúc"}
+                </p>
+              </div>
+
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  disabled={isSaving} onClick={() => setIsModalOpen(false)}
                   className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63] hover:bg-[#faf9fb]"
                 >
                   Hủy
@@ -464,6 +564,7 @@ export function AdminEventsPanel({
                   <span>{editing ? "Lưu thay đổi" : "Tạo sự kiện"}</span>
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
         </div>

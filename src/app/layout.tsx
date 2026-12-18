@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import "./globals.css";
+import "@/components/shared/GalleryTheme.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
@@ -59,8 +60,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${monaSans.variable} ${beVietnamPro.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            if (localStorage.getItem('tdc.home.theme') === 'dark') {
+              document.documentElement.dataset.galleryTheme = 'dark';
+            }
+          } catch {}
+        ` }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>
           <Header />

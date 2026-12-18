@@ -29,7 +29,7 @@ async function RankingStream() {
       events={events}
       profileSlot={
         <Suspense fallback={<TopRightProfileSkeleton />}>
-          <HomeProfileServer hideSubmitButton />
+          <HomeProfileServer />
         </Suspense>
       }
     />

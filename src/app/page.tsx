@@ -6,7 +6,7 @@ import {
   getHomeGalleryArtworks,
   getPublicExhibitionEvents,
 } from "@/lib/gallery-data";
-import { ExhibitionGalleryHome } from "@/components/home/ExhibitionGalleryHome";
+import { ExhibitionGalleryHome, LinkedExhibitionGallery } from "@/components/home/ExhibitionGalleryHome";
 import {
   HomeProfileServer,
   TopRightProfileSkeleton,
@@ -20,7 +20,7 @@ async function HomeGalleryStream() {
   ]);
 
   return (
-    <ExhibitionGalleryHome
+    <LinkedExhibitionGallery
       themes={galleryThemes(themes, artworks)}
       artworks={artworks}
       events={events}

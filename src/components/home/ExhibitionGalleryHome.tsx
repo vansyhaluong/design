@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { GalleryNavigation } from "./GalleryNavigation";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Calendar, ChevronLeft, ChevronRight, Heart, Images, Play, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
 import type { ExhibitionEvent } from "@/types/database";
@@ -12,26 +13,15 @@ import {
   type ExhibitionTheme,
   matchesExhibitionTheme,
 } from "@/lib/gallery-bento";
+import { collectionSize } from "@/components/shared/ArtworkVote";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
 import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
 import { ExhibitionKineticRibbon } from "@/components/home/ExhibitionKineticRibbon";
 import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
-import { ExhibitionBanner } from "@/components/home/ExhibitionBanner";
+import { EventBanners } from "@/components/home/EventBanners";
 import { GriflanScrollStage } from "@/components/home/GriflanScrollStage";
-import {
-  ThemeDropdownMenu,
-  type ThemeDropdownItem,
-} from "@/components/home/ThemeDropdownMenu";
-import {
-  AlbumsSolidIcon,
-  CaretDownSolidIcon,
-  LocationsSolidIcon,
-  PeopleSolidIcon,
-  PhotosSolidIcon,
-  RankingSolidIcon,
-  SearchSolidIcon,
-} from "@/components/home/GalleryIcons";
+import { CaretDownSolidIcon } from "@/components/home/GalleryIcons";
 
 export type SidebarNavId =
   | "photos"
@@ -46,16 +36,6 @@ interface ExhibitionGalleryHomeProps {
   events?: ExhibitionEvent[];
   profileSlot: ReactNode;
 }
-
-const SECONDARY_NAV_ITEMS: Array<{
-  id: Exclude<SidebarNavId, "photos" | "memories">;
-  label: string;
-  icon: typeof PhotosSolidIcon;
-}> = [
-  { id: "albums", label: "Bộ sưu tập", icon: AlbumsSolidIcon },
-  { id: "people", label: "Tác giả", icon: PeopleSolidIcon },
-  { id: "locations", label: "Không gian", icon: LocationsSolidIcon },
-];
 
 function getMasonryAspectClass(
   aspect: ArtworkAspect,
@@ -89,12 +69,19 @@ function getMasonryColumnsClass(count: number): string {
   return "columns-2 sm:columns-3 lg:columns-5 gap-x-5 xl:gap-x-6";
 }
 
+// Keep the static Suspense fallback independent of the request URL.
+export function LinkedExhibitionGallery(props: ExhibitionGalleryHomeProps) {
+  const artworkParam = useSearchParams().get("artwork");
+  return <ExhibitionGalleryHome {...props} artworkParam={artworkParam} />;
+}
+
 export function ExhibitionGalleryHome({
+  artworkParam,
   artworks,
   themes = [],
   events = [],
   profileSlot,
-}: ExhibitionGalleryHomeProps) {
+}: ExhibitionGalleryHomeProps & { artworkParam?: string | null }) {
   const [activeNav, setActiveNav] = useState<SidebarNavId>("photos");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("2026");
@@ -113,23 +100,11 @@ export function ExhibitionGalleryHome({
     toggleVote,
   } = useArtworkVoting(artworks);
 
+  const [initialImageIndex, setInitialImageIndex] = useState(0);
   const [activeArtworkId, setActiveArtworkId] = useState<string | null>(null);
 
-  // Auto-open ArtworkLightbox when redirected from QR scan (?artwork=<slug>)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const artworkParam = params.get("artwork");
-    if (!artworkParam) return;
-    const matched = artworks.find(
-      (a) => a.slug === artworkParam || a.id === artworkParam
-    );
-    if (matched) {
-      setActiveArtworkId(matched.id);
-    }
-  }, [artworks]);
-
   const handleCloseLightbox = useCallback(() => {
+    setInitialImageIndex(0);
     setActiveArtworkId(null);
     clearVoteError();
     if (typeof window !== "undefined") {
@@ -213,24 +188,7 @@ export function ExhibitionGalleryHome({
     [selectedThemeId, themes]
   );
 
-  const themeDropdownItems = useMemo<ThemeDropdownItem[]>(() => {
-    return themes.map((theme) => {
-      const thumbs = theme.thumbnails;
-      const count = artworks.filter((art) =>
-        matchesExhibitionTheme(art, theme)
-      ).length;
-      return {
-        theme,
-        count,
-        preview: thumbs[0],
-      };
-    });
-  }, [artworks, themes]);
-
   const secondaryGroups = useMemo(() => {
-    if (activeNav === "albums") {
-      return Array.from(new Set(artworks.map((a) => a.album)));
-    }
     if (activeNav === "people") {
       return Array.from(new Set(artworks.map((a) => a.studentName)));
     }
@@ -244,6 +202,7 @@ export function ExhibitionGalleryHome({
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
     return artworks.filter((item) => {
+      if (activeNav === "albums" && (!item.isRealDbRecord || !collectionSize(item) || item.slug.startsWith("mau-bst-") || item.title.startsWith("[Mẫu]"))) return false;
       if (selectedEventId !== "ALL" && item.eventId !== selectedEventId) {
         return false;
       }
@@ -255,7 +214,6 @@ export function ExhibitionGalleryHome({
       }
 
       if (selectedChip) {
-        if (activeNav === "albums" && item.album !== selectedChip) return false;
         if (activeNav === "people" && item.studentName !== selectedChip) return false;
         if (activeNav === "locations" && item.location !== selectedChip) return false;
       }
@@ -264,6 +222,7 @@ export function ExhibitionGalleryHome({
 
       return (
         item.title.toLowerCase().includes(normalizedQuery) ||
+        (activeNav === "albums" && item.images?.some(image => image.title?.toLowerCase().includes(normalizedQuery))) ||
         item.studentName.toLowerCase().includes(normalizedQuery) ||
         themes.some(t => matchesExhibitionTheme(item,t) && t.label.toLowerCase().includes(normalizedQuery)) ||
         item.category.toLowerCase().includes(normalizedQuery) ||
@@ -284,45 +243,30 @@ export function ExhibitionGalleryHome({
   ]);
 
   const activeArtworkIndex = useMemo(() => {
-    if (!activeArtworkId) return -1;
-    return artworks.findIndex((a) => a.id === activeArtworkId);
-  }, [activeArtworkId, artworks]);
+    if (activeArtworkId) return artworks.findIndex((a) => a.id === activeArtworkId);
+    if (!artworkParam) return -1;
+    return artworks.findIndex((a) => a.slug === artworkParam || a.id === artworkParam);
+  }, [activeArtworkId, artworkParam, artworks]);
 
   const activeArtwork =
     activeArtworkIndex >= 0 ? artworks[activeArtworkIndex] : null;
 
-  function handleSelectNav(id: SidebarNavId) {
+  function handleSelectNav(id: SidebarNavId, eventId = "ALL") {
     setActiveNav(id);
-    setSelectedChip(null);
-    if (id !== "memories") {
-      setSelectedThemeId(null);
-    }
-    if (id !== "photos" && selectedYear !== "Tất cả") {
-      setSelectedYear("Tất cả");
-    }
-  }
-
-  function handleSelectThemeFromDropdown(themeId: string) {
-    setActiveNav("memories");
-    setSelectedThemeId(themeId);
-    setSelectedChip(null);
-    setSearchQuery("");
-    setSelectedYear("Tất cả");
-    setTimeout(() => {
-      document.getElementById("photos-heading")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 60);
-  }
-
-  function handleSelectAllThemesFromDropdown() {
-    setActiveNav("memories");
     setSelectedThemeId(null);
     setSelectedChip(null);
     setSearchQuery("");
     setSelectedYear("Tất cả");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setSelectedEventId(eventId);
+    if (id === "photos") {
+      requestAnimationFrame(() => document.getElementById("photos-heading")?.scrollIntoView());
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function handleSelectEvent(id: string) {
+    handleSelectNav("photos", id);
   }
 
   function handleToggleLike(id: string) {
@@ -354,18 +298,9 @@ export function ExhibitionGalleryHome({
     searchQuery.trim().length === 0;
 
   const isGalleryHome = activeNav === "photos" && searchQuery.trim().length === 0;
-  const bannerArtworks = useMemo(() => {
-    const prints: GalleryArtwork[] = [];
-    for (const art of artworks) {
-      if (art.mediaType === "VIDEO" || !art.imageUrl) continue;
-      if (prints.some((print) => print.imageUrl === art.imageUrl)) continue;
-      prints.push(art);
-      if (prints.length === 3) break;
-    }
-    return prints;
-  }, [artworks]);
 
-  function openArtwork(id: string) {
+  function openArtwork(id: string, imageIndex = 0) {
+    setInitialImageIndex(imageIndex);
     clearVoteError();
     setActiveArtworkId(id);
   }
@@ -433,21 +368,21 @@ export function ExhibitionGalleryHome({
     setSelectedChip(null);
     setSearchQuery("");
     setSelectedYear("2026");
+    setSelectedEventId("ALL");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
-    <div className="gallery-surface min-h-screen w-full bg-white text-[#0d0c22] selection:bg-[#fdedf3] selection:text-[#0d0c22]">
+    <div className="gallery-page gallery-surface min-h-screen w-full bg-white text-[#0d0c22] selection:bg-[#fdedf3] selection:text-[#0d0c22]">
       {/* Sticky Top Navbar — Full-width Dribbble / Behance Gallery Header */}
       <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          {/* Row 1: Brand Lockup (Left) + Search Pill (Center) + Settings & Profile (Right) */}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 py-3 sm:flex-nowrap sm:gap-5">
+          <div className="flex items-center gap-1 py-2.5 sm:gap-4 md:py-3.5 xl:gap-8">
             {/* Official FIT-TDC Logo + Dancing Script School Name */}
             <button
               type="button"
               onClick={handleResetToAllWorks}
-              className="group flex min-w-0 shrink-0 cursor-pointer items-center gap-2.5 text-left focus:outline-none"
+              className="group flex min-w-0 shrink-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-[#ea4c89]"
             >
               <Image
                 src="/images/logo-fit-tdc.png"
@@ -457,148 +392,44 @@ export function ExhibitionGalleryHome({
                 priority
                 className="h-9 w-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none sm:h-[38px] sm:w-[38px]"
               />
-              <span className="min-w-0 leading-[1.15]">
-                <span className="brand-title block whitespace-nowrap text-[17px] font-bold text-[#0d0c22] sm:hidden">
+              <span className="min-w-0 leading-[1.15] max-[365px]:hidden">
+                <span className="brand-title block whitespace-nowrap text-[17px] font-bold text-[#0d0c22] lg:hidden">
                   TDC
                 </span>
-                <span className="brand-title hidden whitespace-nowrap text-[19px] font-bold text-[#0d0c22] sm:block lg:text-[21px]">
+                <span className="brand-title hidden whitespace-nowrap text-[19px] font-bold text-[#0d0c22] lg:block lg:text-[21px]">
                   Trường Cao Đẳng Công Nghệ Thủ Đức
                 </span>
-                <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a] sm:hidden">
+                <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a] lg:hidden">
                   Khoa CNTT
                 </span>
-                <span className="brand-subtitle mt-0.5 hidden truncate text-[11px] font-medium text-[#6e6d7a] sm:block">
+                <span className="brand-subtitle mt-0.5 hidden truncate text-[11px] font-medium text-[#6e6d7a] lg:block">
                   Khoa Công nghệ Thông tin
                 </span>
               </span>
             </button>
 
-            {/* Soft Pill Search Input — Row 2 full-width on mobile, inline center on sm+ */}
-            <div className="order-3 w-full sm:order-2 sm:min-w-0 sm:flex-1 sm:max-w-[460px]">
-              <div className="relative w-full">
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm kiếm tác phẩm, tác giả, chủ đề..."
-                  aria-label="Tìm kiếm tác phẩm"
-                  className="h-10 w-full rounded-full bg-[#f3f3f6] pr-11 pl-4.5 text-[13.5px] font-normal text-[#060318] placeholder:text-[#6e6d7a] transition-all duration-200 hover:bg-[#faf9fb] hover:ring-1 hover:ring-[#e7e7e9] focus:bg-white focus:ring-2 focus:ring-[#f9ccdd] focus:outline-none sm:h-[42px]"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Xóa từ khóa"
-                    className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#ecebf0] text-[#524b63] transition-colors hover:bg-[#0d0c22] hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#ea4c89] text-white sm:h-8 sm:w-8"
-                  >
-                    <SearchSolidIcon className="h-[13px] w-[13px] sm:h-[14px] sm:w-[14px]" />
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Right Controls: Single Mounted ProfileSlot */}
-            <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
-              {profileSlot}
-            </div>
-          </div>
-
-          {/* Row 2: Clean Horizontal Navigation Tabs (Scrollable on Mobile) */}
-          <nav
-            aria-label="Điều hướng triển lãm"
-            className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto border-t border-[#f3f3f6] px-1 py-2 sm:gap-1.5"
-          >
-            {/* Primary tab: Tác phẩm */}
-            <button
-              type="button"
-              onClick={() => handleSelectNav("photos")}
-              className={`inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors duration-150 ${
-                activeNav === "photos" && !selectedThemeId
-                  ? "bg-[#0d0c22] font-semibold text-white"
-                  : "font-medium text-[#524b63] hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
-              }`}
-            >
-              <PhotosSolidIcon
-                className={`h-[14px] w-[14px] shrink-0 ${
-                  activeNav === "photos" && !selectedThemeId
-                    ? "text-white"
-                    : "text-[#98959f]"
-                }`}
-              />
-              <span>Tác phẩm</span>
-            </button>
-
-            {/* Interactive dropdown component: Chủ đề */}
-            {themes.length > 0 && <ThemeDropdownMenu
-              items={themeDropdownItems}
-              totalArtworksCount={artworks.length}
-              selectedThemeId={selectedThemeId}
-              isNavActive={activeNav === "memories"}
-              onSelectTheme={handleSelectThemeFromDropdown}
-              onSelectAllThemes={handleSelectAllThemesFromDropdown}
-            />}
-
-            {/* Secondary tabs: Bộ sưu tập, Tác giả, Không gian */}
-            {SECONDARY_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectNav(item.id)}
-                  className={`inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors duration-150 ${
-                    isActive
-                      ? "bg-[#0d0c22] font-semibold text-white"
-                      : "font-medium text-[#524b63] hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
-                  }`}
-                >
-                  <Icon
-                    className={`h-[14px] w-[14px] shrink-0 ${
-                      isActive ? "text-white" : "text-[#98959f]"
-                    }`}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-
-            <span
-              aria-hidden="true"
-              className="mx-1 hidden h-4 w-px shrink-0 bg-[#e7e7e9] sm:inline-block"
+            <GalleryNavigation
+              active={selectedThemeId ? "memories" : activeNav}
+              onSelect={handleSelectNav}
+              events={events}
+              selectedEventId={selectedEventId}
+              onEvent={handleSelectEvent}
+              query={searchQuery}
+              onQuery={setSearchQuery}
             />
-
-            <Link
-              href="/ranking"
-              className="group inline-flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#fdedf3]/75 px-3.5 text-[13px] font-semibold text-[#0d0c22] transition-colors duration-150 hover:bg-[#fdedf3]"
-            >
-              <RankingSolidIcon className="h-[14px] w-[14px] shrink-0 text-[#ea4c89]" />
-              <span>Xếp hạng 3D</span>
-              <span className="rounded-full bg-[#ea4c89] px-1.5 py-0.5 text-[9.5px] font-bold leading-none text-white">
-                Mới
-              </span>
-            </Link>
-          </nav>
+            {profileSlot}
+          </div>
         </div>
       </header>
 
       {/* Main Full-Width Gallery Workspace */}
-      <main className="mx-auto min-w-0 w-full max-w-[1440px] px-4 pt-6 pb-10 sm:px-6 lg:px-10">
-          {isGalleryHome && (
-            <ExhibitionBanner artworks={bannerArtworks} onSelectArtwork={openArtwork} />
-          )}
+      <main className="mx-auto min-w-0 w-full max-w-[1440px] px-4 pt-6 pb-4 sm:px-6 lg:px-10">
+          {isGalleryHome && <EventBanners events={events} onSelect={handleSelectEvent} />}
 
           {/* Interactive 3D Perspective Infinite Grid Stage — exclusively inside Bộ sưu tập tab */}
-          {activeNav === "albums" && searchQuery.trim().length === 0 && (
+          {activeNav === "albums" && filteredArtworks.length > 0 && !searchQuery.trim() && (
             <GriflanScrollStage
-              artworks={filteredArtworks.length >= 6 ? filteredArtworks : artworks}
+              artworks={filteredArtworks}
               onSelectArtwork={openArtwork}
               onExploreBelow={() => {
                 document.getElementById("photos-heading")?.scrollIntoView({
@@ -739,7 +570,7 @@ export function ExhibitionGalleryHome({
               <div className="flex items-center gap-2.5">
                 <h2
                   id="photos-heading"
-                  className="scroll-mt-44 text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22] sm:scroll-mt-36"
+                  className="scroll-mt-24 text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
                   {sectionHeading}
                 </h2>
@@ -957,7 +788,7 @@ export function ExhibitionGalleryHome({
                           </>
                         )}
 
-                        {!isVideo && (
+                        {!isVideo && activeNav !== "albums" && (
                           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/62 via-black/22 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
                             <div className="min-w-0">
                               <p className="truncate text-[12px] font-medium text-white">
@@ -975,7 +806,7 @@ export function ExhibitionGalleryHome({
                         )}
                       </div>
 
-                      {isVideo && (
+                      {(isVideo || activeNav === "albums") && (
                         <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
                           <div className="min-w-0">
                             <p className="truncate text-[13px] font-semibold text-[#0d0c22] transition-colors group-hover:text-[#ea4c89]">
@@ -1003,7 +834,7 @@ export function ExhibitionGalleryHome({
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl bg-[#faf9fb] px-6 py-16 text-center">
                 <p className="text-[14.5px] font-medium text-[#0d0c22]">
-                  Không tìm thấy tác phẩm phù hợp
+                  {activeNav === "albums" ? "Không tìm thấy bộ sưu tập phù hợp" : "Không tìm thấy tác phẩm phù hợp"}
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#98959f]">
                   Thử thay đổi từ khóa tìm kiếm hoặc chọn năm hiển thị khác.
@@ -1069,6 +900,7 @@ export function ExhibitionGalleryHome({
 
       <ArtworkLightbox
         artwork={activeArtwork}
+        initialImageIndex={initialImageIndex}
         isLiked={activeArtwork ? Boolean(likedIds[activeArtwork.id]) : false}
         displayVotesOverride={
           activeArtwork ? getDisplayVotes(activeArtwork) : undefined

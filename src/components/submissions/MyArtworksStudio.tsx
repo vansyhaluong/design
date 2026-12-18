@@ -1,5 +1,7 @@
 "use client";
 
+import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
+
 import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft } from "@/components/shared/ArtworkDraft";
 import { ThemePicker } from "@/components/submissions/ThemePicker";
@@ -48,6 +50,8 @@ import type {
 } from "@/types/database";
 
 interface MyArtworksStudioProps {
+  openSubmission?: boolean;
+  initialEventId?: string;
   user: AuthUser;
   initialArtworks: AdminArtworkRecord[];
   initialEvents: ExhibitionEvent[];
@@ -67,6 +71,8 @@ interface SubmissionFormState {
 
 
 export function MyArtworksStudio({
+  openSubmission = false,
+  initialEventId,
   user,
   initialArtworks,
   initialEvents,
@@ -74,7 +80,6 @@ export function MyArtworksStudio({
 }: MyArtworksStudioProps) {
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingArtwork, setEditingArtwork] =
     useState<AdminArtworkRecord | null>(null);
   const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
@@ -106,7 +111,14 @@ export function MyArtworksStudio({
     [activeEvents, user.full_name]
   );
 
-  const [form, setForm] = useState<SubmissionFormState>(buildEmptyForm);
+  const requestedEvent = initialEventId
+    ? activeEvents.find(event => event.id === initialEventId)
+    : activeEvents[0];
+  const [isDrawerOpen, setIsDrawerOpen] = useState(openSubmission && !!requestedEvent);
+  const [form, setForm] = useState<SubmissionFormState>(() => ({
+    ...buildEmptyForm(),
+    event_id: requestedEvent?.id ?? "",
+  }));
 
   const selectedEvent = activeEvents.find(event => event.id === form.event_id);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -142,6 +154,14 @@ export function MyArtworksStudio({
   }, []);
 
   const submissionDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!openSubmission || isDrawerOpen) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("submit");
+    url.searchParams.delete("event");
+    window.history.replaceState(null, "", url);
+  }, [openSubmission, isDrawerOpen]);
+
   useEffect(() => {
     const dialog = submissionDialog.current;
     if (!isDrawerOpen || !dialog) return;
@@ -321,20 +341,21 @@ export function MyArtworksStudio({
   }
 
   return (
-    <div className="gallery-surface min-h-screen bg-white text-[#0d0c22]">
+    <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[66px] max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-[66px] max-w-[1160px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3.5 text-[13px] font-semibold text-[#0d0c22] hover:bg-[#ecebf0]"
+              aria-label="Về trang triển lãm"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-2.5 text-[13px] sm:px-3.5 font-semibold text-[#0d0c22] hover:bg-[#ecebf0]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Triển lãm</span>
+              <span className="hidden sm:inline">Triển lãm</span>
             </Link>
             <span className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <Image
                 src="/images/logo-fit-tdc.png"
                 alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
@@ -342,16 +363,17 @@ export function MyArtworksStudio({
                 height={28}
                 className="hidden h-7 w-7 shrink-0 object-contain sm:block"
               />
-              <span className="text-[15px] font-bold text-[#0d0c22]">
+              <span className="truncate text-[14px] sm:text-[15px] font-bold text-[#0d0c22]">
                 Tác phẩm của tôi
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <GalleryThemeToggle />
             <Link
               href="/ranking"
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] md:inline-flex"
             >
               <Trophy className="h-3.5 w-3.5 text-[#ea4c89]" />
               <span>Bảng Xếp hạng</span>
@@ -361,7 +383,7 @@ export function MyArtworksStudio({
               type="button"
               onClick={openCreateDrawer}
               disabled={activeEvents.length === 0}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-3 sm:px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Plus className="h-4 w-4" />
               <span>Nộp tác phẩm</span>
@@ -388,6 +410,11 @@ export function MyArtworksStudio({
         </div>
 
         {/* Active Events Notice */}
+        {initialEventId && !requestedEvent && activeEvents.length > 0 && (
+          <p role="status" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Sự kiện bạn chọn hiện không nhận bài. Bạn có thể chọn sự kiện khác khi nộp tác phẩm.
+          </p>
+        )}
         {activeEvents.length === 0 ? (
           <div className="mt-6 flex items-start gap-3 rounded-[16px] border border-amber-200 bg-amber-50/70 px-4 py-3.5 text-[13px] text-amber-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />

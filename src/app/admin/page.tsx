@@ -8,7 +8,7 @@ import {
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
-import { enrichEventWithPhase } from "@/lib/events";
+import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
 import { AdminArtworkManager } from "@/components/admin/AdminArtworkManager";
 import {
   attachArtworkImages,
@@ -40,9 +40,7 @@ async function AdminArtworkStream() {
     listThemes(true),
     supabaseAdmin
       .from("events")
-      .select(
-        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
-      )
+      .select(EVENT_SELECT)
       .order("starts_at", { ascending: false }),
     isAdmin
       ? supabaseAdmin
@@ -83,7 +81,7 @@ async function AdminArtworkStream() {
 
 function AdminLoadingSkeleton() {
   return (
-    <div className="gallery-surface min-h-screen bg-white">
+    <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white">
       <div className="h-[68px] border-b border-[#e7e7e9]" />
       <div className="mx-auto max-w-[1320px] space-y-6 px-5 pt-8 sm:px-8">
         <div className="h-16 w-72 animate-pulse rounded-2xl bg-[#f3f3f6]" />

@@ -1,8 +1,10 @@
 "use client";
 
+import { CollectionBadge, CollectionVoteNote, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
+
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   ChevronLeft,
@@ -18,7 +20,6 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { getEventPhase } from "@/lib/events";
 import { formatVideoDuration } from "@/lib/youtube";
 import { useClientNow } from "@/hooks/useClientNow";
 import type { GalleryArtwork } from "@/lib/gallery-data";
@@ -32,6 +33,7 @@ function getAuthorInitials(name: string): string {
 
 interface ArtworkLightboxProps {
   artwork: GalleryArtwork | null;
+  initialImageIndex?: number;
   isLiked: boolean;
   displayVotesOverride?: number;
   isVoting?: boolean;
@@ -46,6 +48,7 @@ interface ArtworkLightboxProps {
 
 export function ArtworkLightbox({
   artwork,
+  initialImageIndex = 0,
   isLiked,
   displayVotesOverride,
   isVoting = false,
@@ -64,13 +67,13 @@ export function ArtworkLightbox({
   });
   const [imageCursor, setImageCursor] = useState({
     artworkId: artwork?.id ?? null,
-    index: 0,
+    index: initialImageIndex,
   });
   if ((artwork?.id ?? null) !== playback.artworkId) {
     setPlayback({ artworkId: artwork?.id ?? null, playing: false });
   }
   if ((artwork?.id ?? null) !== imageCursor.artworkId) {
-    setImageCursor({ artworkId: artwork?.id ?? null, index: 0 });
+    setImageCursor({ artworkId: artwork?.id ?? null, index: initialImageIndex });
   }
   const isPlayingVideo =
     playback.artworkId === (artwork?.id ?? null) && playback.playing;
@@ -91,6 +94,18 @@ export function ArtworkLightbox({
   const activeImage =
     collectionImages[Math.min(imageIndex, Math.max(collectionImages.length - 1, 0))] ??
     null;
+
+  const imageCount = isVideo ? 0 : collectionImages.length;
+  const inCollection = imageCount > 1;
+  const move = useCallback((step: -1 | 1) => {
+    if (inCollection) {
+      setImageCursor(cursor => ({
+        ...cursor,
+        index: (cursor.index + step + imageCount) % imageCount,
+      }));
+    } else if (step < 0 && hasPrev) onPrev();
+    else if (step > 0 && hasNext) onNext();
+  }, [inCollection, imageCount, hasPrev, hasNext, onPrev, onNext]);
 
   // Warm preconnect to youtube-nocookie when video modal opens
   useEffect(() => {
@@ -122,8 +137,10 @@ export function ArtworkLightbox({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft" && hasPrev) onPrev();
-      if (e.key === "ArrowRight" && hasNext) onNext();
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        move(e.key === "ArrowRight" ? 1 : -1);
+      }
     }
 
     const prevOverflow = document.body.style.overflow;
@@ -135,7 +152,7 @@ export function ArtworkLightbox({
       window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [artwork, onClose, onPrev, onNext, hasPrev, hasNext]);
+  }, [artwork, onClose, move]);
 
   if (!artwork) return null;
 
@@ -144,10 +161,7 @@ export function ArtworkLightbox({
       ? displayVotesOverride
       : artwork.votesCount + (isLiked ? 1 : 0);
 
-  const eventPhase =
-    artwork.eventStartsAt && artwork.eventEndsAt
-      ? getEventPhase(artwork.eventStartsAt, artwork.eventEndsAt, clientNowMs)
-      : "ACTIVE";
+  const eventPhase = votePhase(artwork, clientNowMs);
 
   const isVoteClosed = eventPhase !== "ACTIVE";
   const durationLabel = formatVideoDuration(artwork.youtubeDurationSec);
@@ -174,7 +188,7 @@ export function ArtworkLightbox({
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/48 p-2.5 backdrop-blur-xs sm:p-5 md:p-7"
+        className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/48 p-2.5 backdrop-blur-xs sm:p-5 md:p-7"
       >
         {/* External Desktop Prev / Next Arrows */}
         {hasPrev && (
@@ -357,13 +371,7 @@ export function ArtworkLightbox({
                     />
                   )}
                   <span>
-                    {eventPhase === "ENDED"
-                      ? "Đã đóng bình chọn"
-                      : eventPhase === "UPCOMING"
-                        ? "Chưa mở bình chọn"
-                        : isLiked
-                          ? "Đã bình chọn"
-                          : "Bình chọn"}
+                    {voteLabel(artwork, isLiked, eventPhase)}
                   </span>
                   <span
                     className={`h-3.5 w-px ${
@@ -450,7 +458,7 @@ export function ArtworkLightbox({
   const voteStatusLine = (
     <>
       {(artwork.viewsCount > 0 ||
-        (isLiked && !isVoteClosed) ||
+        (isLiked && !isVoteClosed && !inCollection) ||
         eventPhase === "ENDED" ||
         eventPhase === "UPCOMING") && (
         <div className="flex items-center justify-between gap-2 text-[12.5px] text-[#6e6d7a]">
@@ -464,7 +472,7 @@ export function ArtworkLightbox({
           ) : (
             <span />
           )}
-          {isLiked && !isVoteClosed && (
+          {isLiked && !isVoteClosed && !inCollection && (
             <span className="font-medium text-[#ea4c89]">
               Cảm ơn bạn đã ủng hộ
             </span>
@@ -520,13 +528,7 @@ export function ArtworkLightbox({
         />
       )}
       <span>
-        {eventPhase === "ENDED"
-          ? "Đã đóng bình chọn"
-          : eventPhase === "UPCOMING"
-            ? "Chưa mở bình chọn"
-            : isLiked
-              ? "Đã bình chọn"
-              : "Bình chọn"}
+        {voteLabel(artwork, isLiked, eventPhase)}
       </span>
       <span
         className={`h-3.5 w-px ${
@@ -545,7 +547,7 @@ export function ArtworkLightbox({
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2.5 backdrop-blur-xs sm:p-6 md:p-8"
+      className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2.5 backdrop-blur-xs sm:p-6 md:p-8"
     >
       <div className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.28)] md:flex-row">
         {/* Mobile Pinned Top Bar (Category + Prev/Next + Close — Never overlaps image) */}
@@ -556,21 +558,21 @@ export function ArtworkLightbox({
           </span>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {hasPrev && (
+            {(inCollection || hasPrev) && (
               <button
                 type="button"
-                onClick={onPrev}
-                aria-label="Tác phẩm trước"
+                onClick={() => move(-1)}
+                aria-label={inCollection ? "Ảnh trước trong bộ" : "Tác phẩm trước"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
-            {hasNext && (
+            {(inCollection || hasNext) && (
               <button
                 type="button"
-                onClick={onNext}
-                aria-label="Tác phẩm tiếp theo"
+                onClick={() => move(1)}
+                aria-label={inCollection ? "Ảnh tiếp theo trong bộ" : "Tác phẩm tiếp theo"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -602,13 +604,13 @@ export function ArtworkLightbox({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain md:flex-row md:overflow-hidden">
           {/* Image Stage */}
           <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 min-w-0 md:flex-1 md:overflow-y-auto md:p-8">
-            <div className="flex min-w-0 w-full max-w-[540px] flex-col md:max-h-full">
+            <div className="my-auto flex min-w-0 w-full max-w-[540px] flex-col">
             <CollectionFrame images={collectionImages} index={imageIndex}
                 onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
                 <div className="relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
               <Image
                 src={activeImage?.imageUrl || artwork.imageUrl}
-                alt={artwork.title}
+                alt={activeImage?.title || artwork.title}
                 fill
                 sizes="(max-width: 768px) 92vw, 600px"
                 className="rounded-lg object-contain"
@@ -616,56 +618,24 @@ export function ArtworkLightbox({
               />
             </div>
             </CollectionFrame>
-              {collectionImages.length > 1 && (
-              <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto p-1">
-                {collectionImages.map((image, index) => {
-                  const isActive = index === imageIndex;
-                  return (
-                    <button
-                      key={`${image.imageUrl}-${index}`}
-                      type="button"
-                      onClick={() =>
-                        setImageCursor({
-                          artworkId: artwork?.id ?? null,
-                          index,
-                        })
-                      }
-                      aria-label={`Ảnh ${index + 1} trong bộ sưu tập`}
-                      aria-pressed={isActive}
-                      className={`relative h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-[#f3f3f6] ring-2 ${
-                        isActive ? "ring-[#ea4c89]" : "ring-transparent"
-                      }`}
-                    >
-                      <Image
-                        src={image.thumbUrl || image.imageUrl}
-                        alt=""
-                        fill
-                        sizes="56px"
-                        className="object-cover"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             </div>
 
-            {hasPrev && (
+            {(inCollection || hasPrev) && (
               <button
                 type="button"
-                onClick={onPrev}
-                aria-label="Tác phẩm trước"
+                onClick={() => move(-1)}
+                aria-label={inCollection ? "Ảnh trước trong bộ" : "Tác phẩm trước"}
                 className="hidden md:flex absolute top-1/2 left-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
 
-            {hasNext && (
+            {(inCollection || hasNext) && (
               <button
                 type="button"
-                onClick={onNext}
-                aria-label="Tác phẩm tiếp theo"
+                onClick={() => move(1)}
+                aria-label={inCollection ? "Ảnh tiếp theo trong bộ" : "Tác phẩm tiếp theo"}
                 className="hidden md:flex absolute top-1/2 right-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -688,9 +658,10 @@ export function ArtworkLightbox({
               </div>
 
               <div>
+                <CollectionBadge artwork={artwork} />
                 <h2
                   id="lightbox-artwork-title"
-                  className="text-[18px] font-bold leading-snug tracking-[-0.02em] text-[#0d0c22] sm:text-[20px]"
+                  className="not-first:mt-2 text-[18px] font-bold leading-snug tracking-[-0.02em] text-[#0d0c22] sm:text-[20px]"
                 >
                   {artwork.title}
                 </h2>
@@ -741,6 +712,7 @@ export function ArtworkLightbox({
             <div className="hidden shrink-0 space-y-2.5 border-t border-[#e7e7e9] bg-white px-6 py-4 md:block">
               {voteStatusLine}
               {voteActionButton}
+              <CollectionVoteNote artwork={artwork} />
             </div>
           </div>
         </div>
@@ -749,6 +721,7 @@ export function ArtworkLightbox({
         <div className="shrink-0 space-y-2 border-t border-[#e7e7e9] bg-white px-4 py-3 md:hidden">
           {voteStatusLine}
           {voteActionButton}
+          <CollectionVoteNote artwork={artwork} />
         </div>
       </div>
     </div>

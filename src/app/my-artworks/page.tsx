@@ -2,6 +2,7 @@ import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
+import { submissionLink } from "@/lib/submission-link";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   ARTWORK_ADMIN_SELECT,
@@ -25,8 +26,15 @@ export const metadata: Metadata = {
     "Nộp một ảnh, bộ sưu tập nhiều ảnh, hoặc video YouTube theo sự kiện tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
 };
 
-async function MyArtworksStream() {
-  const user = await requireUser({ nextPath: "/my-artworks" });
+type StudioPageProps = PageProps<"/my-artworks">;
+
+async function MyArtworksStream({ searchParams }: StudioPageProps) {
+  const { submit, event } = await searchParams;
+  const openSubmission = submit === "1";
+  const eventId = openSubmission && typeof event === "string" ? event : undefined;
+  const user = await requireUser({
+    nextPath: openSubmission ? submissionLink(eventId) : "/my-artworks",
+  });
   const admin = createSupabaseAdminClient();
 
   const [artworksRes, eventsRes, initialThemes] = await Promise.all([
@@ -59,6 +67,9 @@ async function MyArtworksStream() {
 
   return (
     <MyArtworksStudio
+      key={openSubmission ? submissionLink(eventId) : "studio"}
+      openSubmission={openSubmission}
+      initialEventId={eventId}
       user={user}
       initialArtworks={initialArtworks}
       initialEvents={initialEvents}
@@ -69,7 +80,7 @@ async function MyArtworksStream() {
 
 function MyArtworksSkeleton() {
   return (
-    <div className="gallery-surface min-h-screen bg-white">
+    <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white">
       <div className="h-[66px] border-b border-[#e7e7e9]" />
       <div className="mx-auto max-w-[1140px] space-y-6 px-5 pt-8 sm:px-8">
         <div className="h-14 w-72 animate-pulse rounded-2xl bg-[#f3f3f6]" />
@@ -82,10 +93,10 @@ function MyArtworksSkeleton() {
   );
 }
 
-export default function MyArtworksPage() {
+export default function MyArtworksPage(props: StudioPageProps) {
   return (
     <Suspense fallback={<MyArtworksSkeleton />}>
-      <MyArtworksStream />
+      <MyArtworksStream {...props} />
     </Suspense>
   );
 }

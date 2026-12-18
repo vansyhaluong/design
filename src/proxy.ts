@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminEmail } from "@/lib/auth";
+import { submissionLink } from "@/lib/submission-link";
 
 async function hasReviewerDbRole(userId: string): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -77,7 +78,9 @@ export async function proxy(request: NextRequest) {
   if (isMyArtworksPage && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.search = `?next=${encodeURIComponent(pathname)}`;
+    const params = request.nextUrl.searchParams;
+    const next = params.get("submit") === "1" ? submissionLink(params.get("event")) : pathname;
+    loginUrl.search = new URLSearchParams({ next }).toString();
     return NextResponse.redirect(loginUrl);
   }
 

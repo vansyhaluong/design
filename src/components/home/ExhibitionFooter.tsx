@@ -34,12 +34,12 @@ export function ExhibitionFooter({
   return (
     <footer
       aria-label="Chân trang Trường Cao Đẳng Công Nghệ Thủ Đức"
-      className="relative isolate mt-8 w-full overflow-hidden border-t border-[#e7e7e9] bg-white text-[#0d0c22]"
+      className="relative isolate w-full overflow-hidden border-t border-[#e7e7e9] bg-white text-[#0d0c22]"
     >
       {/* Full-bleed panoramic graphic design landscape artwork with soft top fade */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[300px] select-none sm:h-[440px] lg:h-[520px] [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.12)_28%,black_78%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.12)_28%,black_78%)]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[264px] select-none sm:h-[384px] lg:h-[456px] [mask-image:linear-gradient(to_bottom,transparent,rgba(0,0,0,0.05)_35%,rgba(0,0,0,0.14)_65%,black_85%)]"
       >
         <Image
           src="/images/footer-graphic-landscape.jpg"
@@ -51,9 +51,9 @@ export function ExhibitionFooter({
         />
       </div>
 
-      {/* Upper Navigation & Brand Grid — generous bottom padding reveals the full graphic landscape */}
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pt-14 pb-52 sm:px-6 sm:pb-64 lg:px-10 lg:pb-[320px]">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))] lg:gap-x-8">
+      {/* Keep the lower links over the softly faded portion of the landscape. */}
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pt-5 pb-24 sm:px-6 sm:pb-36 lg:px-10 lg:pb-40">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))] lg:gap-x-8 lg:items-center">
           {/* Brand Column */}
           <div className="col-span-2 max-w-sm lg:col-span-1">
             <button
@@ -75,22 +75,22 @@ export function ExhibitionFooter({
               </span>
             </button>
 
-            <p className="mt-4 text-[13.5px] leading-6 text-[#6e6d7a]">
+            <p className="mt-4 text-[13.5px] leading-6 text-[#524b63]">
               Không gian trưng bày và bình chọn trực tuyến các đồ án thiết kế đồ
               họa của sinh viên Khoa Công nghệ Thông tin.
             </p>
 
-            <p className="mt-3.5 text-[13px] leading-5 text-[#6e6d7a]">
+            <p className="mt-3.5 text-[13px] leading-5 text-[#524b63]">
               Tổ chức bởi{" "}
               <span className="font-medium text-[#0d0c22]">
                 Khoa Công nghệ Thông tin
               </span>
             </p>
-            <p className="mt-1 text-[12.5px] leading-5 text-[#6e6d7a]">
+            <p className="mt-1 text-[12.5px] leading-5 text-[#524b63]">
               53 Võ Văn Ngân, P. Linh Chiểu, TP. Thủ Đức, TP. HCM
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[#6e6d7a] tabular-nums">
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[#524b63] tabular-nums">
               <span>
                 <strong className="font-semibold text-[#0d0c22]">
                   {artworksCount}
@@ -111,7 +111,7 @@ export function ExhibitionFooter({
                 href="mailto:tdc@tdc.edu.vn"
                 aria-label="Gửi email tới tdc@tdc.edu.vn"
                 title="tdc@tdc.edu.vn"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#6e6d7a] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#524b63] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
               >
                 <Mail className="h-4 w-4" />
               </a>
@@ -121,7 +121,7 @@ export function ExhibitionFooter({
                 rel="noopener noreferrer"
                 aria-label="Trang chủ Trường Cao Đẳng Công Nghệ Thủ Đức"
                 title="tdc.edu.vn"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#6e6d7a] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#524b63] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
               >
                 <Globe className="h-4 w-4" />
               </a>
@@ -129,7 +129,7 @@ export function ExhibitionFooter({
                 href="tel:02838966825"
                 aria-label="Gọi điện thoại (028) 3896 6825"
                 title="(028) 3896 6825"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#6e6d7a] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#524b63] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -138,7 +138,7 @@ export function ExhibitionFooter({
                 onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                 aria-label="Lên đầu trang"
                 title="Lên đầu trang"
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#6e6d7a] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#524b63] transition-colors duration-150 hover:bg-[#f3f3f6] hover:text-[#0d0c22]"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -147,10 +147,10 @@ export function ExhibitionFooter({
 
           {/* Column 1: Khám phá */}
           <nav aria-label="Khám phá triển lãm">
-            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#6e6d7a] uppercase">
+            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#524b63] uppercase">
               Khám phá
             </h3>
-            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#6e6d7a]">
+            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#524b63]">
               <li>
                 <button
                   type="button"
@@ -200,10 +200,10 @@ export function ExhibitionFooter({
 
           {/* Column 2: Chủ đề */}
           {themes.length > 0 && <nav aria-label="Chủ đề nổi bật">
-            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#6e6d7a] uppercase">
+            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#524b63] uppercase">
               Chủ đề
             </h3>
-            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#6e6d7a]">
+            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#524b63]">
               {themes.map((theme) => (
                 <li key={theme.id}>
                   <button
@@ -220,10 +220,10 @@ export function ExhibitionFooter({
 
           {/* Column 3: Không gian */}
           <nav aria-label="Không gian trưng bày">
-            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#6e6d7a] uppercase">
+            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#524b63] uppercase">
               Không gian
             </h3>
-            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#6e6d7a]">
+            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#524b63]">
               {EXHIBITION_HALLS.map((hall) => (
                 <li key={hall}>
                   <button
@@ -249,10 +249,10 @@ export function ExhibitionFooter({
 
           {/* Column 4: Liên hệ TDC */}
           <nav aria-label="Liên hệ Trường TDC">
-            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#6e6d7a] uppercase">
+            <h3 className="text-[11.5px] font-medium tracking-[0.06em] text-[#524b63] uppercase">
               Liên hệ TDC
             </h3>
-            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#6e6d7a]">
+            <ul className="mt-3.5 space-y-0.5 text-[13.5px] text-[#524b63]">
               <li>
                 <a
                   href="tel:02838966825"

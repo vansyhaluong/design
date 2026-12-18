@@ -3,7 +3,7 @@ import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { fetchImagesForArtworks } from "@/lib/artwork-images";
-import { enrichEventWithPhase } from "@/lib/events";
+import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
 import type {
   ArtworkImage,
   ArtworkMediaType,
@@ -518,13 +518,15 @@ export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
 
     const { data, error } = await supabase
       .from("events")
-      .select(
-        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
-      )
+      .select(EVENT_SELECT)
       .order("starts_at", { ascending: false });
 
     if (error || !data) return [];
-    return (data as ExhibitionEvent[]).map(enrichEventWithPhase);
+    const now = Date.now();
+    return (data as ExhibitionEvent[]).map(event => enrichEventWithPhase({
+      ...event,
+      banner_enabled: Boolean(event.banner_enabled && Date.parse(event.ends_at) > now),
+    }));
   } catch {
     return [];
   }

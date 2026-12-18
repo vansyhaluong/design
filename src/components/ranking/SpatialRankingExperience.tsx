@@ -18,22 +18,20 @@ import {
   Expand,
   Heart,
   ListOrdered,
-  Moon,
   Pause,
   Play,
   RotateCcw,
-  Sun,
   Trophy,
   X,
 } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 import type { ExhibitionEvent } from "@/types/database";
-import { isEventOpenForAction } from "@/lib/events";
+import { CollectionBadge, CollectionVoteNote, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 import { useArtworkVoting } from "@/hooks/useArtworkVoting";
 import { useClientNow } from "@/hooks/useClientNow";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 
-type StageTheme = "dark" | "light";
+import { GalleryThemeToggle, useGalleryDarkMode } from "@/components/shared/GalleryThemeToggle";
 
 interface SpatialRankingExperienceProps {
   artworks: GalleryArtwork[];
@@ -75,7 +73,7 @@ export function SpatialRankingExperience({
   events = [],
   profileSlot,
 }: SpatialRankingExperienceProps) {
-  const [theme, setTheme] = useState<StageTheme>("dark");
+  const isDark = useGalleryDarkMode();
   const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
   const [isEventMenuOpen, setIsEventMenuOpen] = useState(false);
   const eventMenuRef = useRef<HTMLDivElement>(null);
@@ -188,7 +186,7 @@ export function SpatialRankingExperience({
     autoDir: 1,
     clock: 0,
     lastReportedIdx: 0,
-    theme: "dark" as StageTheme,
+    isDark,
     reducedMotion: false,
     count: 10,
   });
@@ -202,8 +200,8 @@ export function SpatialRankingExperience({
   }, [isAutoTouring]);
 
   useEffect(() => {
-    animRef.current.theme = theme;
-  }, [theme]);
+    animRef.current.isDark = isDark;
+  }, [isDark]);
 
   useEffect(() => {
     animRef.current.reducedMotion = reducedMotion;
@@ -401,16 +399,16 @@ export function SpatialRankingExperience({
       }
 
       const [r, g, b] = a.currentRgb.map((v) => Math.round(v));
-      const isDark = a.theme === "dark";
+      const isDark = a.isDark;
 
       if (ambientBgRef.current) {
         ambientBgRef.current.style.background = isDark
-          ? `radial-gradient(ellipse at 50% 42%, rgba(${r},${g},${b},0.28) 0%, #060318 68%)`
+          ? `radial-gradient(ellipse at 50% 42%, rgba(${r},${g},${b},0.18) 0%, #101010 68%)`
           : `radial-gradient(ellipse at 50% 42%, rgba(${r},${g},${b},0.14) 0%, #ffffff 68%)`;
       }
       if (ambientHaloRef.current) {
         ambientHaloRef.current.style.background = isDark
-          ? `radial-gradient(circle at 50% 46%, rgba(${r},${g},${b},0.2), transparent 52%)`
+          ? `radial-gradient(circle at 50% 46%, rgba(${r},${g},${b},0.12), transparent 52%)`
           : `radial-gradient(circle at 50% 46%, rgba(${r},${g},${b},0.11), transparent 52%)`;
       }
 
@@ -497,12 +495,12 @@ export function SpatialRankingExperience({
   );
   const lightboxEntry = lightboxIndex >= 0 ? rankedList[lightboxIndex] : null;
 
-  const isDark = theme === "dark";
+
 
   return (
     <div
-      className={`gallery-surface relative h-dvh w-screen overflow-hidden select-none transition-colors duration-500 ${
-        isDark ? "bg-[#060318] text-white" : "bg-[#ffffff] text-[#0d0c22]"
+      className={`ranking-stage gallery-surface relative h-dvh w-screen overflow-hidden select-none transition-colors duration-500 ${
+        isDark ? "bg-[#101010] text-white" : "bg-[#ffffff] text-[#0d0c22]"
       }`}
     >
       {/* Dynamic Mood-Based Room Atmosphere */}
@@ -524,7 +522,7 @@ export function SpatialRankingExperience({
         data-ui-overlay
         className={`fixed inset-x-0 top-0 z-40 flex h-[66px] items-center justify-between gap-3 px-4 sm:px-6 backdrop-blur-xl transition-colors duration-300 ${
           isDark
-            ? "border-b border-white/[0.08] bg-[#0d0c22]/70"
+            ? "border-b border-white/[0.08] bg-[#101010]/90"
             : "border-b border-black/[0.06] bg-white/78"
         }`}
       >
@@ -606,7 +604,7 @@ export function SpatialRankingExperience({
                 <div
                   className={`absolute left-1/2 z-50 mt-2 w-56 -translate-x-1/2 rounded-xl p-1.5 shadow-xl ring-1 backdrop-blur-xl ${
                     isDark
-                      ? "bg-[#14122b]/95 text-white ring-white/12"
+                      ? "bg-[#191919]/95 text-white ring-white/12"
                       : "bg-white text-[#0d0c22] ring-black/[0.08]"
                   }`}
                 >
@@ -677,30 +675,13 @@ export function SpatialRankingExperience({
 
         {/* Right: Theme Toggle + Drawer + Profile */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              setTheme((prev) => (prev === "dark" ? "light" : "dark"))
-            }
-            title={
-              isDark ? "Chuyển nền sáng triển lãm" : "Chuyển nền tối điện ảnh"
-            }
-            aria-label={isDark ? "Chuyển nền sáng" : "Chuyển nền tối"}
-            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
-              isDark
-                ? "bg-white/[0.08] text-white/80 hover:bg-white/[0.15] hover:text-white"
-                : "bg-black/[0.05] text-[#0d0c22] hover:bg-black/[0.09]"
-            }`}
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+          <div className="gallery-controls flex">
+            <GalleryThemeToggle />
+          </div>
 
           <button
             type="button"
+            aria-label="Mở bảng xếp hạng"
             onClick={() => setIsDrawerOpen(true)}
             className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${
               isDark
@@ -712,7 +693,7 @@ export function SpatialRankingExperience({
             <span className="hidden lg:inline">Bảng xếp hạng</span>
           </button>
 
-          <div className="hidden sm:block">{profileSlot}</div>
+          <div className="gallery-controls hidden sm:block">{profileSlot}</div>
         </div>
       </header>
 
@@ -816,10 +797,10 @@ export function SpatialRankingExperience({
                   className={`relative h-full w-full overflow-hidden rounded-[20px] transition-shadow duration-300 ${
                     isDark
                       ? isApex
-                        ? "bg-[#16142b] ring-1 ring-[#f082ac]/65 shadow-[0_30px_85px_rgba(0,0,0,0.68)] group-hover:ring-[#f082ac]"
+                        ? "bg-[#191919] ring-1 ring-[#f082ac]/65 shadow-[0_30px_85px_rgba(0,0,0,0.68)] group-hover:ring-[#f082ac]"
                         : isSelected
-                          ? "bg-[#16142b] ring-2 ring-white/85 shadow-[0_32px_90px_rgba(0,0,0,0.75)]"
-                          : "bg-[#16142b] ring-1 ring-white/15 shadow-[0_24px_65px_rgba(0,0,0,0.55)] group-hover:ring-white/45"
+                          ? "bg-[#191919] ring-2 ring-white/85 shadow-[0_32px_90px_rgba(0,0,0,0.75)]"
+                          : "bg-[#191919] ring-1 ring-white/15 shadow-[0_24px_65px_rgba(0,0,0,0.55)] group-hover:ring-white/45"
                       : isApex
                         ? "bg-white ring-2 ring-[#ea4c89]/75 shadow-[0_24px_64px_rgba(15,23,42,0.18)]"
                         : isSelected
@@ -855,12 +836,11 @@ export function SpatialRankingExperience({
 
                     <button
                       type="button"
+                      {...quickVoteProps(entry, clientNowMs, Boolean(votingIds[entry.artwork.id]))}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleLike(entry.artwork.id);
                       }}
-                      aria-pressed={entry.isLiked}
-                      aria-label={`Bình chọn cho ${entry.artwork.title}`}
                       className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tabular-nums backdrop-blur-md transition-all active:scale-95 ${
                         entry.isLiked
                           ? "bg-[#ea4c89] text-white shadow-[0_4px_14px_rgba(234,76,137,0.45)]"
@@ -880,6 +860,7 @@ export function SpatialRankingExperience({
 
                   {/* Bottom Artwork Metadata */}
                   <div className="absolute inset-x-0 bottom-0 z-10 p-4">
+                    <CollectionBadge artwork={entry.artwork} overlay />
                     <p className="truncate text-[15.5px] font-semibold tracking-[-0.015em] text-white">
                       {entry.artwork.title}
                     </p>
@@ -900,9 +881,9 @@ export function SpatialRankingExperience({
       {displayEntry && (
         <aside
           data-ui-overlay
-          className={`fixed bottom-24 left-4 z-30 hidden w-[300px] rounded-2xl p-4 backdrop-blur-xl transition-all duration-300 md:block sm:left-6 ${
+          className={`fixed bottom-24 left-4 z-30 hidden max-h-[calc(100dvh-11rem)] w-[300px] overflow-y-auto rounded-2xl p-4 backdrop-blur-xl transition-all duration-300 md:block sm:left-6 ${
             isDark
-              ? "border border-white/10 bg-[#0d0c22]/75 shadow-[0_18px_50px_rgba(0,0,0,0.4)]"
+              ? "border border-white/10 bg-[#191919]/95 shadow-[0_18px_50px_rgba(0,0,0,0.4)]"
               : "border border-black/[0.07] bg-white/84 shadow-[0_14px_40px_rgba(15,23,42,0.08)]"
           }`}
         >
@@ -921,6 +902,7 @@ export function SpatialRankingExperience({
               )}
               <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {count}</span>
             </span>
+            <CollectionBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>
 
           <h1
@@ -948,16 +930,12 @@ export function SpatialRankingExperience({
 
           <div className="mt-3.5 flex items-center gap-2">
             {(() => {
-              const voteOpen = isEventOpenForAction(
-                {
-                  starts_at: displayEntry.artwork.eventStartsAt,
-                  ends_at: displayEntry.artwork.eventEndsAt,
-                },
-                clientNowMs
-              );
+              const phase = votePhase(displayEntry.artwork, clientNowMs);
+              const voteOpen = phase === "ACTIVE";
               return (
                 <button
                   type="button"
+                  aria-pressed={displayEntry.isLiked}
                   disabled={!voteOpen || Boolean(votingIds[displayEntry.artwork.id])}
                   onClick={() => toggleLike(displayEntry.artwork.id)}
                   className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-semibold tabular-nums transition-all ${
@@ -978,11 +956,7 @@ export function SpatialRankingExperience({
                     }`}
                   />
                   <span>
-                    {!voteOpen
-                      ? "Đã đóng bình chọn"
-                      : displayEntry.isLiked
-                        ? "Đã bình chọn"
-                        : "Bình chọn"}{" "}
+                    {voteLabel(displayEntry.artwork, displayEntry.isLiked, phase)}{" "}
                     · {displayEntry.votes}
                   </span>
                 </button>
@@ -1003,6 +977,8 @@ export function SpatialRankingExperience({
               <Expand className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <CollectionVoteNote artwork={displayEntry.artwork} dark={isDark} />
 
           {focusedEntry && (
             <button
@@ -1088,7 +1064,7 @@ export function SpatialRankingExperience({
         data-ui-overlay
         className={`fixed bottom-5 left-1/2 z-30 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-full px-3 py-2 backdrop-blur-xl transition-colors ${
           isDark
-            ? "border border-white/12 bg-[#0d0c22]/80 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+            ? "border border-white/12 bg-[#191919]/95 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
             : "border border-black/[0.08] bg-white/88 shadow-[0_14px_38px_rgba(15,23,42,0.1)]"
         }`}
       >
@@ -1106,7 +1082,7 @@ export function SpatialRankingExperience({
           {isAutoTouring ? (
             <>
               <Pause className="h-3 w-3" />
-              <span>Dừng dạo tháp</span>
+              <span>Dừng lại</span>
             </>
           ) : (
             <>
@@ -1170,7 +1146,7 @@ export function SpatialRankingExperience({
           <div
             className={`flex h-full w-full max-w-md flex-col overflow-hidden shadow-2xl ${
               isDark
-                ? "border-l border-white/10 bg-[#0d0c22] text-white"
+                ? "border-l border-white/10 bg-[#191919] text-white"
                 : "border-l border-black/10 bg-white text-[#0d0c22]"
             }`}
           >
@@ -1255,6 +1231,7 @@ export function SpatialRankingExperience({
                     </div>
 
                     <div className="min-w-0 flex-1">
+                      <CollectionBadge artwork={entry.artwork} />
                       <p className="truncate text-[13px] font-semibold">
                         {entry.artwork.title}
                       </p>
@@ -1269,6 +1246,7 @@ export function SpatialRankingExperience({
 
                     <button
                       type="button"
+                      {...quickVoteProps(entry, clientNowMs, Boolean(votingIds[entry.artwork.id]))}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleLike(entry.artwork.id);

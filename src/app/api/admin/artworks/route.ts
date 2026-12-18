@@ -17,7 +17,7 @@ import {
   attachArtworkImages, fetchImagesForArtworks, readImagePlan, materializeImagePlan,
   coverFromImages, saveArtworkImageRows, type StoredCollectionImage,
 } from "@/lib/artwork-images";
-import { enrichEventWithPhase } from "@/lib/events";
+import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
 import type {
   ArtworkExhibitMode,
   ArtworkMediaType,
@@ -45,9 +45,7 @@ export async function GET() {
       listThemes(true),
       admin
         .from("events")
-        .select(
-          "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
-        )
+        .select(EVENT_SELECT)
         .order("starts_at", { ascending: false }),
     ]);
 

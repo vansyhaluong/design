@@ -7,14 +7,14 @@ import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface GriflanScrollStageProps {
   artworks: GalleryArtwork[];
-  onSelectArtwork: (id: string) => void;
+  onSelectArtwork: (id: string, imageIndex: number) => void;
   onExploreBelow: () => void;
 }
 
 interface MosaicCluster {
-  id: string;
-  label: string;
-  items: GalleryArtwork[];
+  artwork: GalleryArtwork;
+  images: NonNullable<GalleryArtwork["images"]>;
+  columns: number;
 }
 
 interface GridSlot {
@@ -25,11 +25,9 @@ interface GridSlot {
 }
 
 const COLS = 4;
-const ROWS = 3;
 const STEP_X = 490;
 const STEP_Y = 315;
 const WORLD_W = COLS * STEP_X;
-const WORLD_H = ROWS * STEP_Y;
 const CLUSTER_W = 366;
 const CLUSTER_H = 194;
 const GRID_CELL = 52;
@@ -80,40 +78,24 @@ export function GriflanScrollStage({
     tiltY: 0,
   });
 
-  // Group real project artworks into flush 3x2 (6-artwork) mosaic clusters
-  const clusters = useMemo<MosaicCluster[]>(() => {
-    if (artworks.length === 0) return [];
-    // Prioritize image artworks first for crispest visual mosaics, interspersed with video covers
-    const sorted = [...artworks].sort((a, b) => b.votesCount - a.votesCount);
-    const clusterCount = Math.max(4, Math.ceil(sorted.length / 6));
-    const result: MosaicCluster[] = [];
+  // Each mosaic represents exactly one submission, in the author’s image order.
+  const clusters = useMemo<MosaicCluster[]>(() => artworks.flatMap(artwork => {
+    const images = artwork.images;
+    if (!images || images.length < 2) return [];
+    return [{ artwork, images, columns: Math.max(2, Math.ceil(images.length / 2)) }];
+  }), [artworks]);
+  const rows = Math.max(3, Math.ceil(clusters.length / COLS));
+  const worldHeight = rows * STEP_Y;
 
-    for (let c = 0; c < clusterCount; c++) {
-      const items: GalleryArtwork[] = [];
-      for (let i = 0; i < 6; i++) {
-        const idx = (c * 6 + i) % sorted.length;
-        items.push(sorted[idx]);
-      }
-      const primaryCategory = items[0]?.category || `Cụm ${c + 1}`;
-      result.push({
-        id: `cluster-${c}`,
-        label: primaryCategory,
-        items,
-      });
-    }
-    return result;
-  }, [artworks]);
-
-  // Lay out 4x3 staggered checkerboard cluster slots across the infinite 3D plane
   const slots = useMemo<GridSlot[]>(() => {
     if (clusters.length === 0) return [];
     const list: GridSlot[] = [];
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < rows; row++) {
       for (let col = 0; col < COLS; col++) {
         const idx = row * COLS + col;
         const rowShift = row % 2 === 1 ? STEP_X * 0.5 : 0;
         const baseX = (col - COLS / 2) * STEP_X + rowShift + STEP_X * 0.25;
-        const baseY = (row - ROWS / 2) * STEP_Y + STEP_Y * 0.45;
+        const baseY = (row - rows / 2) * STEP_Y + STEP_Y * 0.45;
         list.push({
           slotId: `slot-${row}-${col}`,
           baseX,
@@ -123,7 +105,7 @@ export function GriflanScrollStage({
       }
     }
     return list;
-  }, [clusters]);
+  }, [clusters, rows]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -183,7 +165,7 @@ export function GriflanScrollStage({
         if (!el) continue;
         const slot = slots[i];
         const x = wrapCentered(slot.baseX + s.offsetX, WORLD_W) - CLUSTER_W / 2;
-        const y = wrapCentered(slot.baseY + s.offsetY, WORLD_H) - CLUSTER_H / 2;
+        const y = wrapCentered(slot.baseY + s.offsetY, worldHeight) - CLUSTER_H / 2;
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       }
 
@@ -203,7 +185,7 @@ export function GriflanScrollStage({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [slots, isPaused, prefersReducedMotion]);
+  }, [slots, isPaused, prefersReducedMotion, worldHeight]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -255,9 +237,9 @@ export function GriflanScrollStage({
   }, []);
 
   const handleTileClick = useCallback(
-    (artworkId: string) => {
+    (artworkId: string, imageIndex: number) => {
       if (animRef.current.totalDragDist > 8) return;
-      onSelectArtwork(artworkId);
+      onSelectArtwork(artworkId, imageIndex);
     },
     [onSelectArtwork]
   );
@@ -354,7 +336,7 @@ export function GriflanScrollStage({
           ref={planeRef}
           style={{
             width: `${WORLD_W + 600}px`,
-            height: `${WORLD_H + 600}px`,
+            height: `${worldHeight + 600}px`,
             transformStyle: "preserve-3d",
             transform: "translate3d(-50%, -44%, 0) rotateX(43deg) rotateY(0deg)",
           }}
@@ -386,21 +368,23 @@ export function GriflanScrollStage({
                 }}
                 className="absolute top-0 left-0 will-change-transform"
               >
-                {/* Flush 3x2 Mosaic Cluster of 6 Real Project Artworks */}
-                <div className="grid h-full w-full grid-cols-3 grid-rows-2 gap-[2px] bg-[#0e0e11] p-[2px] shadow-[0_18px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.09]">
-                  {slot.cluster.items.map((art, tileIdx) => (
+                <div
+                  style={{ gridTemplateColumns: "repeat(" + slot.cluster.columns + ", minmax(0, 1fr))" }}
+                  className="grid h-full w-full grid-rows-2 gap-[2px] bg-[#0e0e11] p-[2px] shadow-[0_18px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.09]">
+                  {slot.cluster.images.map((image, tileIdx) => (
                     <button
-                      key={`${slot.slotId}-${art.id}-${tileIdx}`}
+                      key={`${slot.slotId}-${slot.cluster.artwork.id}-${tileIdx}`}
+                      style={{ gridRow: slot.cluster.images.length === 2 || (tileIdx === 0 && slot.cluster.images.length % 2) ? "span 2" : undefined }}
                       type="button"
-                      onClick={() => handleTileClick(art.id)}
-                      onMouseEnter={() => setHoveredArtwork(art)}
-                      onFocus={() => setHoveredArtwork(art)}
-                      aria-label={`Xem tác phẩm ${art.title} của ${art.studentName}`}
+                      onClick={() => handleTileClick(slot.cluster.artwork.id, tileIdx)}
+                      onMouseEnter={() => setHoveredArtwork(slot.cluster.artwork)}
+                      onFocus={() => setHoveredArtwork(slot.cluster.artwork)}
+                      aria-label={`Ảnh ${tileIdx + 1} · ${slot.cluster.artwork.title} của ${slot.cluster.artwork.studentName}`}
                       className="group relative h-full w-full cursor-pointer overflow-hidden bg-[#19191f] text-left focus:z-10 focus:ring-2 focus:ring-[#ea4c89] focus:outline-none"
                     >
                       <Image
-                        src={art.imageUrl}
-                        alt={art.title}
+                        src={image.thumbUrl || image.imageUrl}
+                        alt={image.title || slot.cluster.artwork.title}
                         fill
                         sizes="180px"
                         draggable={false}
@@ -410,10 +394,10 @@ export function GriflanScrollStage({
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
                       <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 translate-y-1 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100">
                         <p className="truncate text-[10.5px] font-semibold leading-tight text-white">
-                          {art.title}
+                          {image.title || slot.cluster.artwork.title}
                         </p>
                         <p className="truncate text-[9.5px] text-white/75">
-                          {art.studentName}
+                          {slot.cluster.artwork.studentName}
                         </p>
                       </div>
                     </button>

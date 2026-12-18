@@ -1,5 +1,7 @@
 "use client";
 
+import { CollectionBadge, CollectionVoteNote, collectionSize, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
+
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -21,7 +23,6 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { getEventPhase } from "@/lib/events";
 import { formatVideoDuration } from "@/lib/youtube";
 import { useClientNow } from "@/hooks/useClientNow";
 import { useArtworkVoting } from "@/hooks/useArtworkVoting";
@@ -114,10 +115,7 @@ export function ArtworkDetailView({
   const isVoting = Boolean(votingIds[artwork.id]);
   const displayVotes = getDisplayVotes(artwork);
 
-  const eventPhase =
-    artwork.eventStartsAt && artwork.eventEndsAt
-      ? getEventPhase(artwork.eventStartsAt, artwork.eventEndsAt, clientNowMs)
-      : "ACTIVE";
+  const eventPhase = votePhase(artwork, clientNowMs);
 
   const isVoteClosed = eventPhase !== "ACTIVE";
   const isVideo = Boolean(
@@ -172,7 +170,7 @@ export function ArtworkDetailView({
   }
 
   return (
-    <div className="gallery-surface min-h-screen bg-white text-[#0d0c22]">
+    <div className="gallery-page gallery-surface min-h-screen bg-white text-[#0d0c22]">
       {/* Sticky Minimal Gallery Header */}
       <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
@@ -273,7 +271,7 @@ export function ArtworkDetailView({
                 >
                   <Image
                     src={activeImage.imageUrl}
-                    alt={artwork.title}
+                    alt={activeImage.title || artwork.title}
                     fill
                     priority
                     sizes="(max-width: 1024px) 96vw, 680px"
@@ -292,37 +290,6 @@ export function ArtworkDetailView({
                 </button>
                 </div>
                 </CollectionFrame>
-              {collectionImages.length > 1 && (
-                  <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto p-1">
-                    {collectionImages.map((image, index) => {
-                      const isActive =
-                        index ===
-                        Math.min(imageIndex, collectionImages.length - 1);
-                      return (
-                        <button
-                          key={`${image.imageUrl}-${index}`}
-                          type="button"
-                          onClick={() =>
-                            setImageCursor({ artworkId: artwork.id, index })
-                          }
-                          aria-label={`Xem ảnh ${index + 1} trong bộ sưu tập`}
-                          aria-pressed={isActive}
-                          className={`relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-[#f3f3f6] ring-2 ${
-                            isActive ? "ring-[#ea4c89]" : "ring-transparent"
-                          }`}
-                        >
-                          <Image
-                            src={image.thumbUrl || image.imageUrl}
-                            alt=""
-                            fill
-                            sizes="64px"
-                            className="object-cover"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -340,6 +307,7 @@ export function ArtworkDetailView({
                 <span>{artwork.category}</span>
               </span>
 
+              <CollectionBadge artwork={artwork} />
               {artwork.exhibitCode && (
                 <span className="rounded-full bg-[#0d0c22] px-2.5 py-1 font-mono text-[11.5px] font-semibold text-white">
                   {artwork.exhibitCode}
@@ -401,13 +369,7 @@ export function ArtworkDetailView({
                   />
                 )}
                 <span>
-                  {eventPhase === "ENDED"
-                    ? "Đã đóng bình chọn"
-                    : eventPhase === "UPCOMING"
-                      ? "Chưa mở bình chọn"
-                      : isLiked
-                        ? "Đã bình chọn"
-                        : "Bình chọn tác phẩm"}
+                  {voteLabel(artwork, isLiked, eventPhase, "Bình chọn tác phẩm")}
                 </span>
                 <span
                   className={`h-4 w-px ${
@@ -417,7 +379,8 @@ export function ArtworkDetailView({
                 <span>{displayVotes}</span>
               </button>
 
-              {isLiked && !isVoteClosed && (
+              <CollectionVoteNote artwork={artwork} />
+              {isLiked && !isVoteClosed && !collectionSize(artwork) && (
                 <p className="text-center text-[13px] font-medium text-[#ea4c89]">
                   Cảm ơn bạn đã bình chọn cho tác phẩm này
                 </p>
@@ -684,15 +647,7 @@ export function ArtworkDetailView({
                 {liveTopTen.map((entry) => {
                   const isCurrent = entry.artwork.id === artwork.id;
                   const entryVoting = Boolean(votingIds[entry.artwork.id]);
-                  const entryPhase =
-                    entry.artwork.eventStartsAt && entry.artwork.eventEndsAt
-                      ? getEventPhase(
-                          entry.artwork.eventStartsAt,
-                          entry.artwork.eventEndsAt,
-                          clientNowMs
-                        )
-                      : "ACTIVE";
-                  const entryVoteClosed = entryPhase !== "ACTIVE";
+                  const entryVoteClosed = votePhase(entry.artwork, clientNowMs) !== "ACTIVE";
 
                   return (
                     <div
@@ -731,6 +686,7 @@ export function ArtworkDetailView({
                         </div>
 
                         <div className="min-w-0 flex-1">
+                          <CollectionBadge artwork={entry.artwork} />
                           <div className="flex items-center gap-1.5">
                             <p className="truncate text-[13.5px] font-semibold text-[#0d0c22]">
                               {entry.artwork.title}
@@ -762,10 +718,8 @@ export function ArtworkDetailView({
 
                       <button
                         type="button"
-                        disabled={entryVoteClosed || entryVoting}
+                        {...quickVoteProps(entry, clientNowMs, entryVoting)}
                         onClick={() => void toggleVote(entry.artwork.id)}
-                        aria-pressed={entry.isLiked}
-                        aria-label={`Bình chọn cho ${entry.artwork.title}`}
                         className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold tabular-nums transition-colors ${
                           entryVoteClosed
                             ? "cursor-not-allowed bg-[#f3f3f6] text-[#98959f]"
