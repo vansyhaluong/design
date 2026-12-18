@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -101,6 +101,17 @@ function mapSupabaseUserToAuthUser(
   };
 }
 
+function readAuthError() {
+  if (typeof window === "undefined") return null;
+  const error = new URLSearchParams(window.location.search).get("auth_error");
+  if (!error) return null;
+  return error === "missing_code"
+    ? "Không nhận được mã xác thực từ Google. Vui lòng thử đăng nhập lại."
+    : "Đăng nhập Google chưa thành công. Vui lòng thử lại.";
+}
+
+const subscribeToHydration = () => () => {};
+
 export function TopRightProfile({
   user,
 }: TopRightProfileProps) {
@@ -109,8 +120,9 @@ export function TopRightProfile({
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(user);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [authErrorMsg, setAuthErrorMsg] = useState<string | null>(null);
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const [authErrorMsg, setAuthErrorMsg] = useState(readAuthError);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(Boolean(authErrorMsg));
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
@@ -118,10 +130,12 @@ export function TopRightProfile({
   const notifRef = useRef<HTMLDivElement>(null);
 
   // Sync server-provided user prop updates
-  useEffect(() => {
+  const [previousUser, setPreviousUser] = useState(user);
+  if (user !== previousUser) {
+    setPreviousUser(user);
     setCurrentUser(user);
     setAvatarLoadFailed(false);
-  }, [user]);
+  }
 
   // Live client session sync so OAuth redirect & sign-out always reflect immediately
   useEffect(() => {
@@ -180,13 +194,6 @@ export function TopRightProfile({
     const params = new URLSearchParams(window.location.search);
     const authError = params.get("auth_error");
     if (!authError) return;
-
-    setAuthErrorMsg(
-      authError === "missing_code"
-        ? "Không nhận được mã xác thực từ Google. Vui lòng thử đăng nhập lại."
-        : "Đăng nhập Google chưa thành công. Vui lòng thử lại."
-    );
-    setIsLoginModalOpen(true);
 
     params.delete("auth_error");
     const nextUrl =
@@ -508,7 +515,7 @@ export function TopRightProfile({
       </div>
 
       <LoginModal
-        open={isLoginModalOpen}
+        open={hydrated && isLoginModalOpen}
         onClose={() => {
           setIsLoginModalOpen(false);
           setAuthErrorMsg(null);

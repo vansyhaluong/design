@@ -39,8 +39,24 @@ interface ArtworkQrModalProps {
 }
 
 export function ArtworkQrModal({ artwork, onClose }: ArtworkQrModalProps) {
-  const hasArtworkImage = Boolean(artwork?.cover_image_url);
-  const [mode, setMode] = useState<QrRenderMode>("visual");
+  if (!artwork?.qr_token) return null;
+  return (
+    <ArtworkQrSession
+      key={JSON.stringify([artwork.id, artwork.cover_image_url, artwork.qr_token])}
+      artwork={artwork}
+      qrTargetUrl={buildArtworkQrUrl(artwork.qr_token)}
+      onClose={onClose}
+    />
+  );
+}
+
+function ArtworkQrSession({ artwork, qrTargetUrl, onClose }: {
+  artwork: NonNullable<ArtworkQrModalProps["artwork"]>;
+  qrTargetUrl: string;
+  onClose: () => void;
+}) {
+  const hasArtworkImage = Boolean(artwork.cover_image_url);
+  const [mode, setMode] = useState<QrRenderMode>(hasArtworkImage ? "visual" : "standard");
   const [showCustomize, setShowCustomize] = useState(false);
 
   const [zoom, setZoom] = useState(DEFAULT_VISUAL_QR_OPTIONS.zoom);
@@ -55,32 +71,10 @@ export function ArtworkQrModal({ artwork, onClose }: ArtworkQrModalProps) {
 
   const [pngDataUrl, setPngDataUrl] = useState<string | null>(null);
   const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
-  const [qrTargetUrl, setQrTargetUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
-  // Reset to Visual QR default whenever switching artworks
   useEffect(() => {
-    if (!artwork) return;
-    setMode(artwork.cover_image_url ? "visual" : "standard");
-    setShowCustomize(false);
-    setZoom(DEFAULT_VISUAL_QR_OPTIONS.zoom);
-    setBrightness(DEFAULT_VISUAL_QR_OPTIONS.brightness);
-    setContrast(DEFAULT_VISUAL_QR_OPTIONS.contrast);
-    setDotScale(DEFAULT_VISUAL_QR_OPTIONS.dotScale);
-    setDotShape(DEFAULT_VISUAL_QR_OPTIONS.dotShape);
-  }, [artwork?.id, artwork?.cover_image_url]);
-
-  useEffect(() => {
-    if (!artwork || !artwork.qr_token) {
-      setPngDataUrl(null);
-      setSvgMarkup(null);
-      setQrTargetUrl("");
-      return;
-    }
-
-    const target = buildArtworkQrUrl(artwork.qr_token);
-    setQrTargetUrl(target);
-
+    const target = qrTargetUrl;
     let cancelled = false;
 
     async function renderQr() {
@@ -125,10 +119,9 @@ export function ArtworkQrModal({ artwork, onClose }: ArtworkQrModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [artwork, mode, zoom, brightness, contrast, dotScale, dotShape]);
+  }, [artwork.cover_image_url, qrTargetUrl, mode, zoom, brightness, contrast, dotScale, dotShape]);
 
   useEffect(() => {
-    if (!artwork) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
@@ -136,7 +129,6 @@ export function ArtworkQrModal({ artwork, onClose }: ArtworkQrModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [artwork, onClose]);
 
-  if (!artwork || !artwork.qr_token) return null;
 
   const isVisualActive = mode === "visual" && hasArtworkImage;
 

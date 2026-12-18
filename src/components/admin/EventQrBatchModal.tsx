@@ -47,6 +47,8 @@ interface GeneratedQrEntry {
   pngDataUrl: string;
 }
 
+const EMPTY_ENTRIES: GeneratedQrEntry[] = [];
+
 interface EventQrBatchModalProps {
   event: ExhibitionEvent | null;
   onClose: () => void;
@@ -80,22 +82,48 @@ function sanitizeFileSegment(input: string): string {
   );
 }
 
-export function EventQrBatchModal({
-  event,
-  onClose,
-  onTokensSynced,
-  onNotify,
-}: EventQrBatchModalProps) {
+export function EventQrBatchModal(props: EventQrBatchModalProps) {
   const [statusFilter, setStatusFilter] = useState<"PUBLISHED" | "ALL">(
     "PUBLISHED"
   );
   const [qrMode, setQrMode] = useState<QrRenderMode>("visual");
+  if (!props.event) return null;
+  return (
+    <BatchSession
+      key={props.event.id}
+      {...props}
+      event={props.event}
+      statusFilter={statusFilter}
+      setStatusFilter={setStatusFilter}
+      qrMode={qrMode}
+      setQrMode={setQrMode}
+    />
+  );
+}
+
+function BatchSession({
+  event, onClose, onTokensSynced, onNotify,
+  statusFilter, setStatusFilter, qrMode, setQrMode,
+}: EventQrBatchModalProps & {
+  event: ExhibitionEvent;
+  statusFilter: "PUBLISHED" | "ALL";
+  setStatusFilter: (value: "PUBLISHED" | "ALL") => void;
+  qrMode: QrRenderMode;
+  setQrMode: (mode: QrRenderMode) => void;
+}) {
   const [rawArtworks, setRawArtworks] = useState<BatchQrArtworkItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isRenderingQr, setIsRenderingQr] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [generatedCount, setGeneratedCount] = useState(0);
-  const [entries, setEntries] = useState<GeneratedQrEntry[]>([]);
+  const [rendered, setRendered] = useState<{
+    source: BatchQrArtworkItem[];
+    mode: QrRenderMode;
+    entries: GeneratedQrEntry[];
+    error?: string;
+  } | null>(null);
+  const result = rendered?.source === rawArtworks && rendered.mode === qrMode ? rendered : null;
+  const isRenderingQr = rawArtworks.length > 0 && !result;
+  const entries = result?.entries ?? EMPTY_ENTRIES;
   const [isZipping, setIsZipping] = useState(false);
   const [syncNonce, setSyncNonce] = useState(0);
 
@@ -106,25 +134,14 @@ export function EventQrBatchModal({
     onNotifyRef.current = onNotify;
   }, [onTokensSynced, onNotify]);
 
-  const eventId = event?.id ?? null;
-  const eventName = event?.name ?? "";
+  const eventId = event.id;
+  const eventName = event.name;
 
   // Step 1: Sync & backfill qr_token from backend for all artworks in this event
   useEffect(() => {
-    if (!eventId) {
-      setRawArtworks([]);
-      setEntries([]);
-      setErrorMsg(null);
-      setGeneratedCount(0);
-      return;
-    }
-
     let cancelled = false;
-    setIsLoading(true);
-    setErrorMsg(null);
 
     async function fetchBatch() {
-      if (!eventId) return;
       try {
         const res = await fetch(`/api/admin/events/${eventId}/qr-batch`, {
           method: "POST",
@@ -179,13 +196,9 @@ export function EventQrBatchModal({
 
   // Step 2: Render either Visual QR (artwork embedded) or Standard B&W QR
   useEffect(() => {
-    if (rawArtworks.length === 0) {
-      setEntries([]);
-      return;
-    }
+    if (rawArtworks.length === 0) return;
 
     let cancelled = false;
-    setIsRenderingQr(true);
 
     async function renderAll() {
       try {
@@ -206,14 +219,12 @@ export function EventQrBatchModal({
             })
         );
         if (!cancelled) {
-          setEntries(qrItems);
+          setRendered({ source: rawArtworks, mode: qrMode, entries: qrItems });
         }
       } catch {
         if (!cancelled) {
-          setErrorMsg("Không thể tạo hình ảnh mã QR.");
+          setRendered({ source: rawArtworks, mode: qrMode, entries: [], error: "Không thể tạo hình ảnh mã QR." });
         }
-      } finally {
-        if (!cancelled) setIsRenderingQr(false);
       }
     }
 
@@ -225,7 +236,6 @@ export function EventQrBatchModal({
   }, [rawArtworks, qrMode]);
 
   useEffect(() => {
-    if (!event) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
@@ -247,8 +257,6 @@ export function EventQrBatchModal({
     () => (statusFilter === "PUBLISHED" ? publishedEntries : entries),
     [statusFilter, publishedEntries, entries]
   );
-
-  if (!event) return null;
 
   function handleDownloadSingle(item: GeneratedQrEntry) {
     const a = document.createElement("a");
@@ -654,7 +662,11 @@ export function EventQrBatchModal({
 
             <button
               type="button"
-              onClick={() => setSyncNonce((n) => n + 1)}
+              onClick={() => {
+                setIsLoading(true);
+                setErrorMsg(null);
+                setSyncNonce((n) => n + 1);
+              }}
               disabled={isLoading || isRenderingQr}
               title="Đồng bộ lại mã QR từ hệ thống"
               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-[#524b63] ring-1 ring-[#e7e7e9] transition-colors hover:text-[#0d0c22] disabled:opacity-50"
@@ -707,9 +719,9 @@ export function EventQrBatchModal({
                 Hệ thống tự động sinh mã định danh cho các bài chưa có QR.
               </p>
             </div>
-          ) : errorMsg ? (
+          ) : errorMsg || result?.error ? (
             <div className="rounded-2xl bg-rose-50 px-5 py-8 text-center text-[13.5px] font-medium text-rose-700 ring-1 ring-rose-200">
-              {errorMsg}
+              {errorMsg || result?.error}
             </div>
           ) : visibleEntries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#e7e7e9] bg-[#faf9fb] px-6 py-16 text-center">

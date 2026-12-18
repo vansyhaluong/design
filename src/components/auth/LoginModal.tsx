@@ -39,12 +39,6 @@ export function LoginModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
 
   useEffect(() => {
-    if (initialError) {
-      setErrorMsg(initialError);
-    }
-  }, [initialError]);
-
-  useEffect(() => {
     if (!open) return;
 
     function handleKeyDown(e: KeyboardEvent) {

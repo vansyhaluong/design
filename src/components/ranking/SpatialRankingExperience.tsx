@@ -1,5 +1,7 @@
 "use client";
 
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+
 import {
   useCallback,
   useEffect,
@@ -82,7 +84,7 @@ export function SpatialRankingExperience({
   const [isAutoTouring, setIsAutoTouring] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lightboxArtworkId, setLightboxArtworkId] = useState<string | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = useReducedMotion();
   const clientNowMs = useClientNow();
 
   const {
@@ -93,15 +95,6 @@ export function SpatialRankingExperience({
     getDisplayVotes,
     toggleVote,
   } = useArtworkVoting(artworks);
-
-  // Hydrate reduced motion preference
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onMqChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", onMqChange);
-    return () => mq.removeEventListener("change", onMqChange);
-  }, []);
 
   // Close event filter menu on outside click
   useEffect(() => {

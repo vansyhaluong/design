@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import Image from "next/image";
 import { ArrowDown, Pause, Play } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
@@ -51,7 +52,7 @@ export function GriflanScrollStage({
   const [isPaused, setIsPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [hoveredArtwork, setHoveredArtwork] = useState<GalleryArtwork | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const stageRef = useRef<HTMLDivElement>(null);
   const planeRef = useRef<HTMLDivElement>(null);
@@ -106,15 +107,6 @@ export function GriflanScrollStage({
     }
     return list;
   }, [clusters, rows]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   // 60fps physics + toroidal wrapping loop
   useEffect(() => {
