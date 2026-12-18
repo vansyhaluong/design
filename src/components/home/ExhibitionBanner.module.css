@@ -1,0 +1,240 @@
+.intro {
+  --poster: url("/images/exhibition/poster.webp");
+  display: flow-root;
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 24px;
+  background: white;
+  color: #272727;
+}
+
+.poster {
+  --soften: 23%;
+  --edge: 33%;
+  position: relative;
+  aspect-ratio: 1817 / 866;
+  background:
+    radial-gradient(ellipse 32% 20% at 22% 12%, rgb(95 0 49 / 21%), transparent),
+    var(--poster);
+  background-size: cover;
+  background-position: center;
+}
+
+/* Screen preserves the white lettering and the texture of the brush edge. */
+.poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  background: linear-gradient(122deg,
+    rgb(124 218 215 / var(--soften)) 36%,
+    rgb(255 224 238 / var(--edge)) 51%,
+    transparent 60%);
+}
+
+:global([data-gallery-theme="dark"]) .poster {
+  --soften: 15%;
+  --edge: 20%;
+}
+
+:global([data-gallery-theme="dark"]) .intro {
+  background: #181818;
+  color: #fafafa;
+}
+
+/* Fade the paper into charcoal while keeping the white lettering intact. */
+:global([data-gallery-theme="dark"]) .poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #181818;
+  mask-image: var(--poster), linear-gradient(98deg, transparent 44%, black 47%),
+    linear-gradient(151deg, transparent 56.5%, black 58.5%);
+  mask-size: 100% 100%;
+  mask-mode: luminance, alpha, alpha;
+  mask-composite: intersect, add;
+}
+
+/* Each window uses the corresponding area of the original 1817 × 866 poster. */
+.gallery {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gallery > div {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 999px;
+  background-image: var(--poster);
+  background-size: 101cqw 48.14cqw;
+}
+
+.geometry {
+  left: 49.7%;
+  top: 16.7%;
+  width: 14.3%;
+  height: 72%;
+  background-position: 58% 59.4%;
+  --slide: url("/images/exhibition/mondrian.webp");
+  --delay: 4s;
+}
+
+.ribbon {
+  left: 64.8%;
+  top: 5.6%;
+  width: 15.24%;
+  height: 90%;
+  background-position: 76.44% 55.4%;
+  --slide: url("/images/exhibition/mobius.webp");
+  --delay: 6s;
+}
+
+.landscape {
+  left: 80.7%;
+  top: 15.4%;
+  width: 14.4%;
+  height: 73.2%;
+  background-position: 94.23% 57.4%;
+  --slide: url("/images/exhibition/wave.webp");
+  --delay: 8s;
+}
+
+.submit {
+  position: absolute;
+  z-index: 1;
+  top: 39.6cqw;
+  left: 23.4%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 0 clamp(15px, 1.7cqw, 24px);
+  min-height: clamp(34px, 3.6cqw, 46px);
+  border-radius: 99px;
+  background: white;
+  color: #b21c56;
+  font-size: clamp(13px, 1.18cqw, 16px);
+  font-weight: 600;
+  box-shadow: 0 4px 14px #72003224;
+}
+:global([data-gallery-theme="dark"]) .submit {
+  background: #191919;
+  color: #ff99bf;
+  border: 1px solid #ffffff42;
+}
+.submit:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .submit { transition: translate 180ms ease, box-shadow 180ms ease; }
+  .submit:hover { translate: 0 -2px; box-shadow: 0 7px 20px #55002040; }
+}
+
+.control {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  cursor: pointer;
+}
+
+.control:hover,
+.control:focus-visible {
+  color: white;
+  background: #bf0054;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gallery > div::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--slide) center / cover;
+    opacity: 0;
+    animation: dissolve 16s ease-in-out var(--delay) infinite;
+  }
+
+  .gallery .geometry::before {
+    background-size: auto 108%;
+    background-position: 12% center;
+  }
+
+  .gallery .ribbon::before {
+    background-size: auto 125%;
+    background-position: center 65%;
+  }
+
+  .gallery .landscape::before {
+    background-position: 27% center;
+  }
+
+  .intro[data-paused="true"] .gallery > div::before {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes dissolve {
+  0%, 50%, 100% { opacity: 0; }
+  10%, 40% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control { display: none; }
+}
+
+@container (width > 600px) {
+  /* Trim the margins around the lettering without scaling the type. */
+  .poster {
+    margin-block: -1.2cqw -2.6cqw;
+    clip-path: polygon(0 0, 69% 0, 58% 15%, 49.5% 16.5%, 49.5% 100%, 0 100%);
+  }
+}
+
+@container (max-width: 600px) {
+  .submit {
+    top: 86.8cqw;
+    left: 50%;
+    min-height: clamp(32px, 10cqw, 44px);
+    padding-inline: 19px;
+  }
+
+  .poster::before {
+    background: linear-gradient(145deg,
+      rgb(124 218 215 / var(--soften)) 70%,
+      rgb(255 224 238 / var(--edge)));
+  }
+
+  .poster {
+    aspect-ratio: 1.06;
+    background-size: 217% auto;
+    background-position: left top;
+    mask-image: linear-gradient(black 86%, transparent);
+  }
+
+  :global([data-gallery-theme="dark"]) .poster::after {
+    display: none;
+  }
+
+  .gallery {
+    position: relative;
+    width: 200%;
+    aspect-ratio: 1817 / 740;
+    margin: -5cqw 0 0 -94.7%;
+  }
+
+  .gallery > div {
+    background-size: 202cqw 96.28cqw;
+  }
+
+  .control {
+    right: 4px;
+    bottom: 4px;
+  }
+}

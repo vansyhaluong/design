@@ -1,0 +1,1757 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      if (localStorage.getItem("tdc.home.theme") === "dark") {
+        document.documentElement.dataset.galleryTheme = "dark";
+      }
+    } catch {}
+  </script>
+  <title>Trường Cao Đẳng Công Nghệ Thủ Đức — Triển lãm Đồ họa Sinh viên</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f7f9;
+      --ink: #0d0c22;
+      --ink-secondary: #3d3d4e;
+      --ink-muted: #6e6d7a;
+      --line: #e7e7e9;
+      --line-soft: #f0f0f2;
+      --accent: #ea4c89;
+      --accent-bright: #ff3b9a;
+      --accent-hover: #d63f7a;
+      --nav-h: 60px;
+      --container: 1480px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container);
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: 40px;
+      padding-right: 40px;
+    }
+
+    /* ============================================================
+       1. STREAMLINED STICKY INSTITUTIONAL NAVBAR (60px)
+       ============================================================ */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      height: var(--nav-h);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .header-inner {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .brand-desktop {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    .brand-school {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .brand-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--line);
+    }
+
+    .brand-faculty {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .brand-mobile {
+      display: none;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+
+    .header-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      transition: color 150ms ease;
+    }
+
+    .header-nav-link:hover,
+    .header-nav-link.active {
+      color: var(--ink);
+    }
+
+    .header-nav-link.active {
+      font-weight: 700;
+    }
+
+    .nav-accent-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .theme-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .theme-btn:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .btn-login {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: none;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms ease, transform 160ms ease;
+    }
+
+    .btn-login:hover {
+      background: #2f2b3d;
+    }
+
+    .btn-login:active {
+      transform: scale(0.98);
+    }
+
+    /* ============================================================
+       2. MAGNIFIC-INSPIRED CINEMATIC EXHIBITION HERO BANNER
+       Rich atmospheric photography + crisp white editorial typography
+       + signature right-side interactive pink-pointer reel
+       ============================================================ */
+    .banner-outer {
+      padding-top: 14px;
+      padding-bottom: 12px;
+    }
+
+    .magnific-banner {
+      position: relative;
+      width: 100%;
+      height: 416px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #1a0f18;
+      box-shadow: 0 18px 46px rgba(13, 12, 34, 0.14);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.52fr) minmax(248px, 0.72fr);
+      align-items: center;
+      padding: 32px 52px;
+    }
+
+    /* Stacked crossfade background images from Magnific */
+    .hero-bg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 46%;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity 560ms var(--ease-out), transform 700ms var(--ease-out);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .hero-bg-layer.is-active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .hero-bg-layer[data-bg="cliff"] {
+      object-position: right 44%;
+    }
+
+    /* Editorial side vignettes keeping center silhouette luminous & clear */
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(
+          90deg,
+          rgba(16, 8, 16, 0.64) 0%,
+          rgba(16, 8, 16, 0.62) 36%,
+          rgba(16, 8, 16, 0.10) 56%,
+          rgba(16, 8, 16, 0.72) 74%,
+          rgba(16, 8, 16, 0.69) 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(12, 8, 16, 0.22) 0%,
+          rgba(12, 8, 16, 0) 32%,
+          rgba(12, 8, 16, 0.32) 100%
+        );
+    }
+
+    /* Left Editorial Copy Column */
+    .hero-left {
+      position: relative;
+      z-index: 10;
+      max-width: 500px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+    }
+
+    .hero-left.is-switching {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+
+    /* Frosted Magnific-style status badge */
+    .hero-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 8px;
+      background: rgba(15, 10, 18, 0.48);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.94);
+      margin-bottom: 18px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .hero-pill-badge:hover {
+      background: rgba(15, 10, 18, 0.66);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .badge-status-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent-bright);
+      box-shadow: 0 0 8px rgba(255, 59, 154, 0.8);
+    }
+
+    .badge-dot.upcoming {
+      background: #ffb26b;
+      box-shadow: 0 0 8px rgba(255, 178, 107, 0.7);
+    }
+
+    .badge-sep {
+      width: 1px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .badge-date {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .badge-arrow {
+      color: var(--accent-bright);
+      display: inline-flex;
+      align-items: center;
+      transition: transform 180ms var(--ease-out);
+    }
+
+    .hero-pill-badge:hover .badge-arrow {
+      transform: translateX(3px);
+    }
+
+    /* Bold Crisp White Display Title */
+    .hero-title {
+      font-size: clamp(30px, 2.95vw, 42px);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      text-shadow: 0 4px 24px rgba(10, 6, 14, 0.28);
+      text-wrap: balance;
+    }
+
+    .hero-desc {
+      margin-top: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.84);
+      max-width: 44ch;
+    }
+
+    /* Magnific Dual CTA Row */
+    .hero-cta-row {
+      margin-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-hero-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 10px;
+      border: none;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+      transition: background-color 160ms ease, transform 160ms ease;
+    }
+
+    .btn-hero-primary:hover {
+      background: #f4f2f7;
+      transform: translateY(-1px);
+    }
+
+    .btn-hero-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(16, 10, 18, 0.26);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .btn-hero-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.62);
+    }
+
+    .hero-venue {
+      margin-top: 18px;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.66);
+      letter-spacing: 0.01em;
+    }
+
+    /* Center Spacer (leaves the Magnific focal figure completely clear) */
+    .hero-center-spacer {
+      pointer-events: none;
+    }
+
+    /* Right Signature Magnific Vertical Reel Selector */
+    .hero-right {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-self: end;
+      gap: 8px;
+      padding-left: 16px;
+    }
+
+    .reel-item {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      border: none;
+      background: transparent;
+      padding: 5px 4px;
+      text-align: left;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 200ms var(--ease-out), transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+    }
+
+    .reel-item.is-near {
+      color: rgba(255, 255, 255, 0.60);
+    }
+
+    .reel-item:hover {
+      color: rgba(255, 255, 255, 0.88);
+      transform: translateX(3px);
+    }
+
+    .reel-item.is-active {
+      color: #ffffff;
+      font-weight: 700;
+      transform: translateX(4px);
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .reel-pointer {
+      width: 11px;
+      height: 12px;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: translateX(-6px) scale(0.8);
+      transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    }
+
+    .reel-item.is-active .reel-pointer {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+
+    /* Mobile compact event tabs (hidden on desktop) */
+    .mobile-event-rail {
+      display: none;
+    }
+
+    /* ============================================================
+       3. STICKY DISCOVERY TOOLBAR (CATEGORIES + SEARCH + CUSTOM FILTERS)
+       ============================================================ */
+    .discovery-toolbar {
+      position: sticky;
+      top: var(--nav-h);
+      z-index: 45;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line-soft);
+      transition: box-shadow 200ms ease;
+    }
+
+    .discovery-toolbar.is-stuck {
+      box-shadow: 0 6px 20px rgba(13, 12, 34, 0.05);
+    }
+
+    .toolbar-inner {
+      padding-top: 11px;
+      padding-bottom: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .category-rail {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .category-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-pill {
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .cat-pill:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .cat-pill.active {
+      background: var(--ink);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      position: relative;
+      width: 248px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 40px 0 15px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      outline: none;
+      transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .search-input::placeholder {
+      color: #9e9ea7;
+    }
+
+    .search-input:focus {
+      background: #ffffff;
+      border-color: rgba(234, 76, 137, 0.45);
+      box-shadow: 0 0 0 3px rgba(234, 76, 137, 0.1);
+    }
+
+    .search-badge {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* Custom Accessible Dropdown Pill (Zero Native Double Arrows) */
+    .dropdown {
+      position: relative;
+    }
+
+    .dropdown-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .dropdown-trigger:hover {
+      border-color: #d0cfd8;
+      background: #fafafc;
+    }
+
+    .dropdown-trigger svg {
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease-out);
+    }
+
+    .dropdown.open .dropdown-trigger svg {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 210px;
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      box-shadow: 0 14px 36px rgba(13, 12, 34, 0.1);
+      display: none;
+      z-index: 80;
+    }
+
+    .dropdown.open .dropdown-menu {
+      display: block;
+    }
+
+    .dropdown-opt {
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 130ms ease, color 130ms ease;
+    }
+
+    .dropdown-opt:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .dropdown-opt.active {
+      background: #f3f2f6;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* ============================================================
+       4. STUDENT ARTWORK GALLERY (VISIBLE ABOVE THE FOLD)
+       ============================================================ */
+    .gallery-main {
+      padding-top: 20px;
+      padding-bottom: 72px;
+    }
+
+    .gallery-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .gallery-heading {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .gallery-count {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .artwork-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 26px 20px;
+    }
+
+    .art-card {
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+    }
+
+    .art-thumb {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f3f2f5;
+    }
+
+    .art-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 360ms var(--ease-out);
+    }
+
+    .art-card:hover .art-thumb img {
+      transform: scale(1.04);
+    }
+
+    .art-meta {
+      margin-top: 9px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .art-info {
+      min-width: 0;
+    }
+
+    .art-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .art-author {
+      margin-top: 2px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .vote-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 5px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .vote-btn:hover {
+      background: #fff0f6;
+      color: var(--accent);
+    }
+
+    .vote-btn.voted {
+      color: var(--accent);
+    }
+
+    .vote-btn.voted svg {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 56px 20px;
+      color: var(--ink-muted);
+      font-size: 14px;
+    }
+
+    .empty-reset {
+      margin-top: 12px;
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ============================================================
+       WIDE DESKTOP (>= 1680px)
+       ============================================================ */
+    @media (min-width: 1680px) {
+      .magnific-banner {
+        height: 436px;
+        padding: 36px 64px;
+      }
+
+      .hero-title {
+        font-size: 44px;
+      }
+
+      .reel-item {
+        font-size: 20px;
+      }
+    }
+
+    /* ============================================================
+       TABLET (<= 1180px)
+       ============================================================ */
+    @media (min-width: 1181px) and (max-width: 1320px) {
+      .brand-sep, .brand-faculty { display: none; }
+      .header-nav { gap: 18px; }
+    }
+
+    @media (max-width: 1180px) {
+      .container {
+        padding-left: 24px;
+        padding-right: 24px;
+      }
+
+      .header-nav {
+        display: none;
+      }
+
+      .magnific-banner {
+        grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+        padding: 28px 34px;
+        gap: 24px;
+      }
+
+      .hero-center-spacer {
+        display: none;
+      }
+
+      .reel-item {
+        font-size: 17px;
+      }
+
+      .toolbar-inner {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .toolbar-right {
+        width: 100%;
+      }
+
+      .search-box {
+        flex: 1;
+        width: auto;
+      }
+
+      .artwork-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* ============================================================
+       MOBILE (<= 640px — Verified at 390x844)
+       ============================================================ */
+    @media (max-width: 640px) {
+      :root {
+        --nav-h: 56px;
+      }
+
+      .container {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .brand-desktop {
+        display: none;
+      }
+
+      .brand-mobile {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+
+      .brand-mobile-title {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .brand-mobile-sub {
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      .btn-login {
+        height: 34px;
+        padding: 0 14px;
+        font-size: 12.5px;
+      }
+
+      .banner-outer {
+        padding-top: 10px;
+        padding-bottom: 10px;
+      }
+
+      .magnific-banner {
+        height: auto;
+        border-radius: 18px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 22px 18px 18px;
+        gap: 18px;
+      }
+
+      .hero-scrim {
+        background: linear-gradient(
+          180deg,
+          rgba(16, 8, 16, 0.56) 0%,
+          rgba(16, 8, 16, 0.63) 55%,
+          rgba(16, 8, 16, 0.78) 100%
+        );
+      }
+
+      .hero-left {
+        max-width: 100%;
+      }
+
+      .hero-pill-badge {
+        height: 29px;
+        padding: 0 10px;
+        font-size: 11px;
+        gap: 7px;
+        margin-bottom: 12px;
+      }
+
+      .hero-title {
+        font-size: 25px;
+      }
+
+      .hero-desc {
+        font-size: 13px;
+        margin-top: 8px;
+      }
+
+      .hero-cta-row {
+        margin-top: 16px;
+        gap: 8px;
+      }
+
+      .btn-hero-primary,
+      .btn-hero-secondary {
+        height: 38px;
+        padding: 0 14px;
+        font-size: 12.5px;
+        border-radius: 9px;
+      }
+
+      .hero-venue,
+      .hero-center-spacer,
+      .hero-right {
+        display: none;
+      }
+
+      .mobile-event-rail {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .mobile-event-rail::-webkit-scrollbar {
+        display: none;
+      }
+
+      .mobile-reel-pill {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(15, 10, 18, 0.36);
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .mobile-reel-pill.is-active {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.56);
+        color: #ffffff;
+        font-weight: 700;
+      }
+
+      .mobile-reel-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        background: var(--accent-bright);
+        display: none;
+      }
+
+      .mobile-reel-pill.is-active .mobile-reel-dot {
+        display: inline-block;
+      }
+
+      .toolbar-inner {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        gap: 8px;
+      }
+
+      .toolbar-right {
+        order: -1;
+        gap: 6px;
+      }
+
+      .search-input {
+        height: 36px;
+        font-size: 13px;
+      }
+
+      .search-badge {
+        width: 28px;
+        height: 28px;
+      }
+
+      .dropdown.hide-mobile {
+        display: none;
+      }
+
+      .dropdown-trigger {
+        height: 36px;
+        padding: 0 12px;
+        font-size: 12.5px;
+      }
+
+      .cat-pill {
+        height: 32px;
+        padding: 0 12px;
+        font-size: 12.5px;
+      }
+
+      .gallery-main {
+        padding-top: 16px;
+        padding-bottom: 56px;
+      }
+
+      .artwork-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 12px;
+      }
+
+      .art-title {
+        font-size: 12.5px;
+      }
+
+      .art-author {
+        font-size: 11px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    .theme-btn { background: var(--surface); }
+    .theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .theme-btn .sun, [data-gallery-theme="dark"] .theme-btn .moon { display: none; }
+    [data-gallery-theme="dark"] .theme-btn .sun { display: block; color: #ffda86; }
+    html[data-gallery-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101010;
+      --surface: #262626;
+      --ink: #f5f5f5;
+      --ink-secondary: #d6d6d6;
+      --ink-muted: #b3b3b3;
+      --line: #404040;
+      --line-soft: #303030;
+      --accent: #ff83b4;
+    }
+    [data-gallery-theme="dark"] :is(.site-header,.discovery-toolbar) { background: rgb(16 16 16 / 96%); }
+    [data-gallery-theme="dark"] :is(.dropdown-trigger,.dropdown-menu,.empty-reset,.search-input:focus,.art-thumb) { background: #191919; }
+    [data-gallery-theme="dark"] :is(.dropdown-trigger:hover,.dropdown-opt.active,.theme-btn:hover) { background: #363636; }
+    [data-gallery-theme="dark"] :is(.btn-login,.cat-pill.active,.btn-hero-primary) { color: #161616; }
+    [data-gallery-theme="dark"] .btn-login:hover { background: #ffdaea; }
+    [data-gallery-theme="dark"] .vote-btn:hover { background: #352028; }
+  </style>
+</head>
+<body>
+  <!-- 1. STREAMLINED STICKY INSTITUTIONAL NAVBAR (60px) -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand-link" aria-label="Trường Cao Đẳng Công Nghệ Thủ Đức - Khoa Công nghệ Thông tin">
+        <img src="./images/logo-fit-tdc.png" alt="Logo Khoa CNTT TDC" class="brand-logo" />
+        <span class="brand-desktop">
+          <span class="brand-school">Trường Cao Đẳng Công Nghệ Thủ Đức</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-faculty">Khoa Công nghệ Thông tin</span>
+        </span>
+        <span class="brand-mobile">
+          <span class="brand-mobile-title">TDC Đồ họa</span>
+          <span class="brand-mobile-sub">Khoa CNTT</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Điều hướng chính">
+        <a href="#gallery" class="header-nav-link active">Tác phẩm</a>
+        <a href="#gallery" class="header-nav-link">Bộ sưu tập</a>
+        <a href="#gallery" class="header-nav-link">Tác giả</a>
+        <a href="#gallery" class="header-nav-link">Không gian</a>
+        <a href="#gallery" class="header-nav-link">
+          <span class="nav-accent-dot" aria-hidden="true"></span>
+          <span>Xếp hạng 3D</span>
+        </a>
+      </nav>
+
+      <div class="header-right">
+        <button type="button" class="theme-btn" aria-label="Chế độ tối" aria-pressed="false">
+          <svg class="moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M20.98 13A9 9 0 1 1 11 3.02 7 7 0 0 0 20.98 13Z"/>
+          </svg>
+          <svg class="sun" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+          </svg>
+        </button>
+        <button type="button" class="btn-login">Đăng nhập</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. MAGNIFIC-INSPIRED CINEMATIC EXHIBITION BANNER -->
+  <section class="container banner-outer" id="top" aria-label="Banner triển lãm">
+    <div class="magnific-banner" id="magnificBanner">
+      <!-- Crossfade Magnific Hero Photography Layers -->
+      <img
+        src="./images/background/bg_homepage.png"
+        alt="Không gian nghệ thuật triển lãm đồ họa sinh viên TDC"
+        class="hero-bg-layer is-active"
+        data-bg="meadow"
+      />
+      <img
+        src="./images/event-poster-bg.jpg"
+        alt="Ánh sáng và hình học hiện đại triển lãm sinh viên TDC"
+        class="hero-bg-layer"
+        data-bg="cliff"
+      />
+      <div class="hero-scrim" aria-hidden="true"></div>
+
+      <!-- Left: Magnific-Style Frosted Pill + White Headline + Dual CTAs -->
+      <div class="hero-left" id="heroLeft">
+        <button type="button" class="hero-pill-badge" id="heroBadgeBtn">
+          <span class="badge-status-wrap">
+            <span class="badge-dot" id="badgeDot" aria-hidden="true"></span>
+            <span id="badgeStatus">Đang diễn ra</span>
+          </span>
+          <span class="badge-sep" aria-hidden="true"></span>
+          <span class="badge-date" id="badgeDate">09/12 – 23/12/2026</span>
+          <span class="badge-arrow" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/>
+              <path d="m12 5 7 7-7 7"/>
+            </svg>
+          </span>
+        </button>
+
+        <h1 class="hero-title" id="heroTitle">
+          Triển lãm Đồ họa<br />Sinh viên TDC 2026
+        </h1>
+
+        <p class="hero-desc" id="heroDesc">
+          Không gian trưng bày và bình chọn trực tuyến đồ án thiết kế đồ họa của sinh viên Khoa Công nghệ Thông tin
+        </p>
+
+        <div class="hero-cta-row">
+          <button type="button" class="btn-hero-primary" id="heroPrimaryBtn">
+            <span id="heroPrimaryText">Khám phá tác phẩm</span>
+          </button>
+          <button type="button" class="btn-hero-secondary" id="heroSecondaryBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"/>
+            </svg>
+            <span id="heroSecondaryText">Xem bảng xếp hạng</span>
+          </button>
+        </div>
+
+        <p class="hero-venue" id="heroVenue">26 tác phẩm chọn lọc — 53 Võ Văn Ngân, TP. Thủ Đức</p>
+      </div>
+
+      <!-- Center: Open visual breathing room for the hero focal subject -->
+      <div class="hero-center-spacer" aria-hidden="true"></div>
+
+      <!-- Right: Magnific Signature Interactive Vertical Reel with Hot-Pink Triangle -->
+      <div class="hero-right" role="tablist" aria-label="Chọn sự kiện và chuyên đề nổi bật" id="heroReel"></div>
+
+      <!-- Mobile Horizontal Switcher -->
+      <div class="mobile-event-rail" id="mobileEventRail" aria-label="Chọn sự kiện trên di động"></div>
+    </div>
+  </section>
+
+  <!-- 3. STICKY DISCOVERY TOOLBAR (CATEGORIES + SEARCH + CUSTOM FILTERS) -->
+  <div class="discovery-toolbar" id="discoveryToolbar">
+    <div class="container toolbar-inner">
+      <nav class="category-rail" aria-label="Chủ đề tác phẩm" id="categoryRail">
+        <button type="button" class="cat-pill active" data-cat="ALL">Tất cả</button>
+        <button type="button" class="cat-pill" data-cat="poster">Poster &amp; Typography</button>
+        <button type="button" class="cat-pill" data-cat="print">Nghệ thuật In ấn</button>
+        <button type="button" class="cat-pill" data-cat="branding">Nhận diện &amp; Bao bì</button>
+        <button type="button" class="cat-pill" data-cat="photo">Nhiếp ảnh</button>
+        <button type="button" class="cat-pill" data-cat="motion">Đồ họa 3D</button>
+      </nav>
+
+      <div class="toolbar-right">
+        <div class="search-box">
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Tìm tác phẩm, tác giả..."
+            aria-label="Tìm kiếm tác phẩm"
+          />
+          <span class="search-badge" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+          </span>
+        </div>
+
+        <div class="dropdown hide-mobile" data-filter="event">
+          <button type="button" class="dropdown-trigger" aria-expanded="false">
+            <span class="dropdown-label">Tất cả sự kiện</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown-menu" role="menu">
+            <button type="button" class="dropdown-opt active" data-val="ALL" role="menuitem">Tất cả sự kiện</button>
+            <button type="button" class="dropdown-opt" data-val="evt-2026" role="menuitem">Triển lãm Đồ họa 2026</button>
+            <button type="button" class="dropdown-opt" data-val="evt-riso" role="menuitem">Tuần lễ In ấn Risograph</button>
+            <button type="button" class="dropdown-opt" data-val="evt-photo" role="menuitem">Nhiếp ảnh &amp; Ánh sáng</button>
+          </div>
+        </div>
+
+        <div class="dropdown" data-filter="sort">
+          <button type="button" class="dropdown-trigger" aria-expanded="false">
+            <span class="dropdown-label">Nổi bật</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown-menu" role="menu">
+            <button type="button" class="dropdown-opt active" data-val="featured" role="menuitem">Nổi bật</button>
+            <button type="button" class="dropdown-opt" data-val="votes" role="menuitem">Bình chọn cao</button>
+            <button type="button" class="dropdown-opt" data-val="newest" role="menuitem">Mới nhất</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. STUDENT ARTWORK GALLERY (COMPLETE FIRST ROW VISIBLE ABOVE FOLD) -->
+  <main class="container gallery-main" id="gallery">
+    <div class="gallery-head">
+      <h2 class="gallery-heading" id="galleryHeading">Tác phẩm trưng bày</h2>
+      <span class="gallery-count" id="galleryCount">15 tác phẩm</span>
+    </div>
+
+    <div class="artwork-grid" id="artworkGrid"></div>
+  </main>
+
+  <script>
+    const themeButton = document.querySelector(".theme-btn");
+    function setGalleryTheme(dark) {
+      document.documentElement.dataset.galleryTheme = dark ? "dark" : "light";
+      themeButton.setAttribute("aria-pressed", String(dark));
+      themeButton.title = dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+    }
+    setGalleryTheme(document.documentElement.dataset.galleryTheme === "dark");
+    themeButton.addEventListener("click", () => {
+      setGalleryTheme(document.documentElement.dataset.galleryTheme !== "dark");
+      try { localStorage.setItem("tdc.home.theme", document.documentElement.dataset.galleryTheme); } catch {}
+    });
+    window.addEventListener("storage", event => {
+      if (event.key === "tdc.home.theme" || event.key === null) setGalleryTheme(event.newValue === "dark");
+    });
+
+    const SLIDES = [
+      {
+        id: "evt-2026",
+        reelLabel: "Triển lãm Đồ họa 2026",
+        mobileLabel: "Triển lãm 2026",
+        bg: "meadow",
+        status: "Đang diễn ra",
+        statusType: "active",
+        dateRange: "09/12 – 23/12/2026",
+        titleHtml: "Triển lãm Đồ họa<br />Sinh viên TDC 2026",
+        desc: "Không gian trưng bày và bình chọn trực tuyến đồ án thiết kế đồ họa của sinh viên Khoa Công nghệ Thông tin",
+        primaryLabel: "Khám phá tác phẩm",
+        secondaryLabel: "Xem bảng xếp hạng",
+        venue: "26 tác phẩm chọn lọc — 53 Võ Văn Ngân, TP. Thủ Đức",
+        filterEvent: "evt-2026",
+        filterCat: "ALL",
+      },
+      {
+        id: "evt-photo",
+        reelLabel: "Nhiếp ảnh & Ánh sáng",
+        mobileLabel: "Nhiếp ảnh",
+        bg: "cliff",
+        status: "Sắp diễn ra",
+        statusType: "upcoming",
+        dateRange: "10/01 – 24/01/2027",
+        titleHtml: "Góc nhìn Nhiếp ảnh<br />&amp; Ánh sáng 2026",
+        desc: "Tuyển tập ảnh nghệ thuật studio, nghiên cứu ánh sáng tự nhiên và hình học kiến trúc của sinh viên thiết kế",
+        primaryLabel: "Xem bộ ảnh tuyển chọn",
+        secondaryLabel: "Chi tiết sự kiện",
+        venue: "18 bộ ảnh trưng bày — Sảnh A, Cao đẳng Công nghệ Thủ Đức",
+        filterEvent: "evt-photo",
+        filterCat: "photo",
+      },
+      {
+        id: "evt-riso",
+        reelLabel: "Nghệ thuật In ấn",
+        mobileLabel: "In ấn Risograph",
+        bg: "meadow",
+        status: "Đang mở bình chọn",
+        statusType: "active",
+        dateRange: "12/12 – 28/12/2026",
+        titleHtml: "Tuần lễ In ấn<br />&amp; Risograph TDC",
+        desc: "Các ấn phẩm biên tập, bao bì thủ công và bản in chồng màu trên giấy mỹ thuật từ xưởng đồ họa sinh viên",
+        primaryLabel: "Xem ấn phẩm in ấn",
+        secondaryLabel: "Xem bảng xếp hạng",
+        venue: "14 dự án in ấn — Studio Đồ họa C1, TP. Thủ Đức",
+        filterEvent: "evt-riso",
+        filterCat: "print",
+      },
+      {
+        id: "cat-poster",
+        reelLabel: "Poster & Typography",
+        mobileLabel: "Poster",
+        bg: "cliff",
+        status: "Chuyên đề nổi bật",
+        statusType: "active",
+        dateRange: "Học kỳ I — 2026",
+        titleHtml: "Ngôn ngữ Chữ<br />&amp; Poster Thị giác",
+        desc: "Khám phá các thiết kế poster lễ hội, lưới hình học Bauhaus và thử nghiệm chữ động giàu cá tính sáng tạo",
+        primaryLabel: "Lọc chuyên đề Poster",
+        secondaryLabel: "Xem tất cả tác phẩm",
+        venue: "Bộ sưu tập sinh viên K22 – K23 Khoa CNTT",
+        filterEvent: "ALL",
+        filterCat: "poster",
+      },
+      {
+        id: "cat-3d",
+        reelLabel: "Đồ họa 3D & Chuyển động",
+        mobileLabel: "Đồ họa 3D",
+        bg: "cliff",
+        status: "Chuyên đề nổi bật",
+        statusType: "upcoming",
+        dateRange: "Học kỳ I — 2026",
+        titleHtml: "Đồ họa 3D<br />&amp; Không gian Số",
+        desc: "Các tác phẩm điêu khắc vật liệu chrome, không gian tương tác và chuyển động thị giác thế hệ mới",
+        primaryLabel: "Khám phá tác phẩm 3D",
+        secondaryLabel: "Xem bảng xếp hạng",
+        venue: "Phòng Lab Đồ họa 3D — Cao đẳng Công nghệ Thủ Đức",
+        filterEvent: "ALL",
+        filterCat: "motion",
+      },
+    ];
+
+    const ARTWORKS = [
+      { id: "w1", title: "Form & Noise In Risograph", author: "Phạm Gia Hân", cls: "CD22DH2", cat: "print", eventId: "evt-riso", votes: 241, order: 1, img: "./images/login-posters/poster-4.webp" },
+      { id: "w2", title: "Meta Form Đồ họa 3D Chrome", author: "Đoàn Khắc Vũ", cls: "CD22DH1", cat: "motion", eventId: "evt-2026", votes: 238, order: 2, img: "./images/exhibition-artworks/art-20-kinetic-3d-chrome.webp" },
+      { id: "w3", title: "Bauhaus 26 Hệ lưới Hình học", author: "Lê Minh Quân", cls: "CD22DH1", cat: "poster", eventId: "evt-2026", votes: 229, order: 3, img: "./images/exhibition-artworks/art-11-bauhaus-grid.webp" },
+      { id: "w4", title: "Bao bì Trà Matcha Thủ công", author: "Lâm Thảo Nhi", cls: "CD22DH2", cat: "branding", eventId: "evt-riso", votes: 198, order: 4, img: "./images/exhibition-artworks/art-12-matcha-packaging.webp" },
+      { id: "w5", title: "HI-FI Chromatic Resonance", author: "Nguyễn Minh Khôi", cls: "ĐH22-A1", cat: "poster", eventId: "evt-2026", votes: 214, order: 5, img: "./images/login-posters/poster-3.webp" },
+      { id: "w6", title: "Pulse 04 Bìa đĩa Vinyl", author: "Trần Gia Kiệt", cls: "CD22DH1", cat: "poster", eventId: "evt-2026", votes: 226, order: 6, img: "./images/exhibition-artworks/art-15-kinetic-vinyl.webp" },
+      { id: "w7", title: "Form & Drape Điêu khắc Vải", author: "Trần Thảo Vy", cls: "ĐH22-B2", cat: "branding", eventId: "evt-2026", votes: 205, order: 7, img: "./images/login-posters/poster-8.webp", pos: "top" },
+      { id: "w8", title: "Riso Thực vật Nhiệt đới", author: "Bùi Khánh Linh", cls: "CD23DH2", cat: "print", eventId: "evt-riso", votes: 172, order: 8, img: "./images/exhibition-artworks/art-13-riso-botanical.webp" },
+      { id: "w9", title: "Nghiên cứu Ánh sáng Bê tông", author: "Lê Anh Khoa", cls: "CD23DH1", cat: "photo", eventId: "evt-photo", votes: 179, order: 9, img: "./images/login-posters/poster-10.webp" },
+      { id: "w10", title: "Hệ thống Ấn phẩm Văn phòng", author: "Võ Thị Mai Anh", cls: "CD22DH2", cat: "branding", eventId: "evt-riso", votes: 185, order: 10, img: "./images/exhibition-artworks/art-17-brand-stationery.webp" },
+      { id: "w11", title: "Sound Lab Poster Lễ hội Jazz", author: "Nguyễn Gia Bảo", cls: "CD23DH1", cat: "poster", eventId: "evt-2026", votes: 193, order: 11, img: "./images/exhibition-artworks/art-16-brutalist-jazz.webp" },
+      { id: "w12", title: "Ấn phẩm Architectonics 04", author: "Ngô Hoàng Nam", cls: "CD22DH1", cat: "print", eventId: "evt-riso", votes: 164, order: 12, img: "./images/exhibition-artworks/art-14-editorial-spread.webp" },
+      { id: "w13", title: "Bóng đổ Kiến trúc Đất nung", author: "Huỳnh Tấn Phát", cls: "CD22DH2", cat: "photo", eventId: "evt-photo", votes: 158, order: 13, img: "./images/exhibition-artworks/art-18-arch-shadow.webp" },
+      { id: "w14", title: "Tĩnh vật Gốm Hình học Cobalt", author: "Trương Ngọc Ánh", cls: "CD23DH1", cat: "photo", eventId: "evt-photo", votes: 181, order: 14, img: "./images/exhibition-artworks/art-19-ceramic-form.webp" },
+      { id: "w15", title: "Chân dung Ánh sáng Lạnh", author: "Đặng Quốc Bảo", cls: "ĐH22-B1", cat: "photo", eventId: "evt-photo", votes: 169, order: 15, img: "./images/login-posters/poster-1.webp", pos: "top" },
+    ];
+
+    let activeSlideIdx = 0;
+    let activeCat = "ALL";
+    let activeEventFilter = "ALL";
+    let activeSort = "featured";
+    let searchQuery = "";
+    const votedSet = new Set(["w1", "w2"]);
+
+    const heroLeft = document.getElementById("heroLeft");
+    const badgeDot = document.getElementById("badgeDot");
+    const badgeStatus = document.getElementById("badgeStatus");
+    const badgeDate = document.getElementById("badgeDate");
+    const heroTitle = document.getElementById("heroTitle");
+    const heroDesc = document.getElementById("heroDesc");
+    const heroPrimaryText = document.getElementById("heroPrimaryText");
+    const heroSecondaryText = document.getElementById("heroSecondaryText");
+    const heroVenue = document.getElementById("heroVenue");
+    const heroReel = document.getElementById("heroReel");
+    const mobileEventRail = document.getElementById("mobileEventRail");
+    const bgLayers = document.querySelectorAll(".hero-bg-layer");
+    const artworkGrid = document.getElementById("artworkGrid");
+    const galleryHeading = document.getElementById("galleryHeading");
+    const galleryCount = document.getElementById("galleryCount");
+    const searchInput = document.getElementById("searchInput");
+
+    const POINTER_SVG = `
+      <svg class="reel-pointer" viewBox="0 0 12 14" fill="none" aria-hidden="true">
+        <path d="M1.5 1.5L10.5 7L1.5 12.5V1.5Z" fill="#ff3b9a"/>
+      </svg>
+    `;
+
+    function renderReel() {
+      heroReel.innerHTML = SLIDES.map((s, i) => {
+        const dist = Math.abs(i - activeSlideIdx);
+        const cls = i === activeSlideIdx ? "is-active" : dist === 1 ? "is-near" : "";
+        return `
+          <button
+            type="button"
+            role="tab"
+            class="reel-item ${cls}"
+            aria-selected="${i === activeSlideIdx}"
+            data-slide="${i}"
+          >
+            ${POINTER_SVG}
+            <span>${s.reelLabel}</span>
+          </button>
+        `;
+      }).join("");
+
+      mobileEventRail.innerHTML = SLIDES.map((s, i) => `
+        <button
+          type="button"
+          class="mobile-reel-pill ${i === activeSlideIdx ? "is-active" : ""}"
+          data-slide="${i}"
+        >
+          <span class="mobile-reel-dot" aria-hidden="true"></span>
+          <span>${s.mobileLabel}</span>
+        </button>
+      `).join("");
+
+      heroReel.querySelectorAll(".reel-item").forEach((btn) => {
+        btn.addEventListener("click", () => switchSlide(Number(btn.dataset.slide)));
+      });
+      mobileEventRail.querySelectorAll(".mobile-reel-pill").forEach((btn) => {
+        btn.addEventListener("click", () => switchSlide(Number(btn.dataset.slide)));
+      });
+    }
+
+    function applySlideContent(slide) {
+      badgeDot.className = "badge-dot" + (slide.statusType === "upcoming" ? " upcoming" : "");
+      badgeStatus.textContent = slide.status;
+      badgeDate.textContent = slide.dateRange;
+      heroTitle.innerHTML = slide.titleHtml;
+      heroDesc.textContent = slide.desc;
+      heroPrimaryText.textContent = slide.primaryLabel;
+      heroSecondaryText.textContent = slide.secondaryLabel;
+      heroVenue.textContent = slide.venue;
+
+      bgLayers.forEach((img) => {
+        img.classList.toggle("is-active", img.dataset.bg === slide.bg);
+      });
+    }
+
+    function switchSlide(nextIdx) {
+      if (nextIdx === activeSlideIdx) return;
+      activeSlideIdx = (nextIdx + SLIDES.length) % SLIDES.length;
+      const slide = SLIDES[activeSlideIdx];
+      renderReel();
+      heroLeft.classList.add("is-switching");
+      window.setTimeout(() => {
+        applySlideContent(slide);
+        heroLeft.classList.remove("is-switching");
+      }, 150);
+    }
+
+    function syncEventDropdown(val) {
+      const dd = document.querySelector('.dropdown[data-filter="event"]');
+      const opts = dd.querySelectorAll(".dropdown-opt");
+      let label = "Tất cả sự kiện";
+      opts.forEach((o) => {
+        const isMatch = o.dataset.val === val;
+        o.classList.toggle("active", isMatch);
+        if (isMatch) label = o.textContent.trim();
+      });
+      dd.querySelector(".dropdown-label").textContent = label;
+    }
+
+    function syncCategoryPills(cat) {
+      document.querySelectorAll(".cat-pill").forEach((pill) => {
+        pill.classList.toggle("active", pill.dataset.cat === cat);
+      });
+    }
+
+    function exploreActiveSlide() {
+      const slide = SLIDES[activeSlideIdx];
+      activeEventFilter = slide.filterEvent;
+      activeCat = slide.filterCat;
+      syncEventDropdown(activeEventFilter);
+      syncCategoryPills(activeCat);
+      renderGallery();
+      document.getElementById("gallery").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    document.getElementById("heroPrimaryBtn").addEventListener("click", exploreActiveSlide);
+    document.getElementById("heroBadgeBtn").addEventListener("click", exploreActiveSlide);
+    document.getElementById("heroSecondaryBtn").addEventListener("click", () => {
+      activeSort = "votes";
+      const dd = document.querySelector('.dropdown[data-filter="sort"]');
+      dd.querySelectorAll(".dropdown-opt").forEach((o) => o.classList.toggle("active", o.dataset.val === "votes"));
+      dd.querySelector(".dropdown-label").textContent = "Bình chọn cao";
+      renderGallery();
+      document.getElementById("gallery").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    function renderGallery() {
+      const q = searchQuery.trim().toLowerCase();
+      let list = ARTWORKS.filter((item) => {
+        if (activeCat !== "ALL" && item.cat !== activeCat) return false;
+        if (activeEventFilter !== "ALL" && item.eventId !== activeEventFilter) return false;
+        if (q && !item.title.toLowerCase().includes(q) && !item.author.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (activeSort === "votes") {
+        list = [...list].sort((a, b) => (b.votes + (votedSet.has(b.id) ? 1 : 0)) - (a.votes + (votedSet.has(a.id) ? 1 : 0)));
+      } else if (activeSort === "newest") {
+        list = [...list].sort((a, b) => b.order - a.order);
+      }
+
+      const activeCatBtn = document.querySelector(".cat-pill.active");
+      galleryHeading.textContent =
+        activeCat === "ALL" ? "Tác phẩm trưng bày" : `Chuyên đề ${activeCatBtn ? activeCatBtn.textContent.trim() : ""}`;
+      galleryCount.textContent = `${list.length} tác phẩm`;
+
+      if (!list.length) {
+        artworkGrid.innerHTML = `
+          <div class="empty-state">
+            Không tìm thấy tác phẩm phù hợp với bộ lọc hiện tại
+            <div><button type="button" class="empty-reset" id="resetFilterBtn">Hiển thị tất cả</button></div>
+          </div>
+        `;
+        document.getElementById("resetFilterBtn").addEventListener("click", () => {
+          activeCat = "ALL";
+          activeEventFilter = "ALL";
+          searchQuery = "";
+          searchInput.value = "";
+          syncCategoryPills("ALL");
+          syncEventDropdown("ALL");
+          renderGallery();
+        });
+        return;
+      }
+
+      artworkGrid.innerHTML = list.map((item) => {
+        const isVoted = votedSet.has(item.id);
+        const totalVotes = item.votes + (isVoted ? 1 : 0);
+        const posStyle = item.pos === "top" ? ' style="object-position: center 20%;"' : "";
+        return `
+          <article class="art-card">
+            <div class="art-thumb">
+              <img src="${item.img}" alt="${item.title}" loading="lazy"${posStyle} />
+            </div>
+            <div class="art-meta">
+              <div class="art-info">
+                <h3 class="art-title">${item.title}</h3>
+                <p class="art-author">${item.author} ${item.cls}</p>
+              </div>
+              <button
+                type="button"
+                class="vote-btn ${isVoted ? "voted" : ""}"
+                data-vote="${item.id}"
+                aria-label="Bình chọn cho ${item.title}"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                </svg>
+                <span>${totalVotes}</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      artworkGrid.querySelectorAll(".vote-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.vote;
+          if (votedSet.has(id)) votedSet.delete(id);
+          else votedSet.add(id);
+          renderGallery();
+        });
+      });
+    }
+
+    // Category pills
+    document.querySelectorAll(".cat-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        activeCat = pill.dataset.cat;
+        syncCategoryPills(activeCat);
+        renderGallery();
+      });
+    });
+
+    // Search
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderGallery();
+    });
+
+    // Custom accessible dropdowns
+    const dropdowns = document.querySelectorAll(".dropdown");
+    dropdowns.forEach((dd) => {
+      const trigger = dd.querySelector(".dropdown-trigger");
+      const labelEl = dd.querySelector(".dropdown-label");
+      const filterType = dd.dataset.filter;
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !dd.classList.contains("open");
+        dropdowns.forEach((other) => {
+          other.classList.remove("open");
+          other.querySelector(".dropdown-trigger").setAttribute("aria-expanded", "false");
+        });
+        if (willOpen) {
+          dd.classList.add("open");
+          trigger.setAttribute("aria-expanded", "true");
+        }
+      });
+
+      dd.querySelectorAll(".dropdown-opt").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          dd.querySelectorAll(".dropdown-opt").forEach((o) => o.classList.remove("active"));
+          opt.classList.add("active");
+          labelEl.textContent = opt.textContent.trim();
+          dd.classList.remove("open");
+          trigger.setAttribute("aria-expanded", "false");
+          if (filterType === "event") activeEventFilter = opt.dataset.val;
+          if (filterType === "sort") activeSort = opt.dataset.val;
+          renderGallery();
+        });
+      });
+    });
+
+    document.addEventListener("click", () => {
+      dropdowns.forEach((dd) => {
+        dd.classList.remove("open");
+        dd.querySelector(".dropdown-trigger").setAttribute("aria-expanded", "false");
+      });
+    });
+
+    // Sticky toolbar elevation
+    const toolbar = document.getElementById("discoveryToolbar");
+    window.addEventListener("scroll", () => {
+      toolbar.classList.toggle("is-stuck", window.scrollY > 420);
+    }, { passive: true });
+
+    // Initialize
+    renderReel();
+    applySlideContent(SLIDES[0]);
+    renderGallery();
+  </script>
+</body>
+</html>
