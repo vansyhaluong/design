@@ -30,7 +30,6 @@ interface AdminEventsPanelProps {
 }
 
 interface EventFormState {
-  code: string;
   name: string;
   description: string;
   starts_at: string;
@@ -51,7 +50,6 @@ function buildDefaultEventForm(): EventFormState {
   const now = new Date();
   const nextWeek = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
   return {
-    code: `TDC-${now.getFullYear()}-01`,
     name: "",
     description: "",
     starts_at: toDatetimeLocalValue(now.toISOString()),
@@ -76,7 +74,6 @@ export function AdminEventsPanel({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<ExhibitionEvent | null>(null);
   const [form, setForm] = useState<EventFormState>({
-    code: "TDC-2026-01",
     name: "",
     description: "",
     starts_at: "",
@@ -139,7 +136,6 @@ export function AdminEventsPanel({
     setImage(null);
     setPreview(ev.image_url ?? null);
     setForm({
-      code: ev.code,
       name: ev.name,
       description: ev.description ?? "",
       starts_at: toDatetimeLocalValue(ev.starts_at),
@@ -204,7 +200,7 @@ export function AdminEventsPanel({
 
   async function handleDelete(ev: ExhibitionEvent) {
     const confirmed = window.confirm(
-      `Xóa sự kiện "${ev.name}" (${ev.code})? Các tác phẩm thuộc sự kiện này sẽ không bị xóa mà chỉ gỡ liên kết sự kiện.`
+      `Xóa sự kiện "${ev.name}"? Các tác phẩm thuộc sự kiện này sẽ không bị xóa mà chỉ gỡ liên kết sự kiện.`
     );
     if (!confirmed) return;
 
@@ -304,9 +300,6 @@ export function AdminEventsPanel({
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[#0d0c22] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-                        {ev.code}
-                      </span>
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ring-1 ${badgeClass}`}
                       >
@@ -445,37 +438,20 @@ export function AdminEventsPanel({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="sm:col-span-1">
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Mã sự kiện *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.code}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))
-                    }
-                    placeholder="TDC-2026-01"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 font-mono text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Tên sự kiện *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, name: e.target.value }))
-                    }
-                    placeholder="Triển lãm Đồ họa Học kỳ 2 — 2026"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
+                  Tên sự kiện *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, name: e.target.value }))
+                  }
+                  placeholder="Triển lãm Đồ họa Học kỳ 2 — 2026"
+                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

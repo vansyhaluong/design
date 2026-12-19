@@ -1,5 +1,20 @@
 import sharp from "sharp";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { REVIEW_HISTORY_SELECT, reviewHistory } from "@/lib/artwork-mapper";
+
+// Read after the write so the AFTER triggers' new records are visible.
+export async function loadReviewHistory(id: string) {
+  const { data, error } = await createSupabaseAdminClient()
+    .from("artworks")
+    .select(REVIEW_HISTORY_SELECT)
+    .eq("id", id)
+    .single();
+  if (error) {
+    console.error("Could not load artwork history", error.code);
+    return undefined;
+  }
+  return reviewHistory(data);
+}
 
 export const ARTWORKS_BUCKET = "artworks";
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15MB

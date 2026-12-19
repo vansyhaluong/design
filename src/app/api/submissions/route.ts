@@ -8,7 +8,7 @@ import {
   removeArtworkStorageFiles,
 } from "@/lib/admin-artworks";
 import {
-  ARTWORK_ADMIN_SELECT,
+  AUTHOR_ARTWORK_SELECT,
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
@@ -41,7 +41,7 @@ export async function GET() {
     const [artworksRes, eventsRes, themes] = await Promise.all([
       admin
         .from("artworks")
-        .select(ARTWORK_ADMIN_SELECT)
+        .select(AUTHOR_ARTWORK_SELECT)
         .eq("submitted_by", user.id)
         .order("created_at", { ascending: false }),
       admin
@@ -245,7 +245,7 @@ export async function POST(request: Request) {
         exhibit_code: null,
         vote_count: 0,
       })
-      .select(ARTWORK_ADMIN_SELECT)
+      .select(AUTHOR_ARTWORK_SELECT)
       .single();
 
     if (error || !data) {

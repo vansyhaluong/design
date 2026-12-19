@@ -15,7 +15,7 @@ import {
   saveArtworkImageRows,
 } from "@/lib/artwork-images";
 import {
-  ARTWORK_ADMIN_SELECT,
+  AUTHOR_ARTWORK_SELECT,
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
@@ -200,7 +200,7 @@ export async function PATCH(
       .eq("submitted_by", user.id)
       .in("status", ["PENDING","REJECTED"])
       .eq("id", id)
-      .select(ARTWORK_ADMIN_SELECT)
+      .select(AUTHOR_ARTWORK_SELECT)
       .single();
 
     if (error || !data) {

@@ -116,11 +116,12 @@
 .mobile, .tabs { display: none; }
 
 @media (max-width: 767px) {
-  .controls { justify-content: flex-end; gap: 2px; }
+  .controls { display: contents; }
   .mobile { display: grid; place-items: center; width: 36px; height: 40px; }
   .mobile svg { width: 20px; }
   .mobile[data-active="true"] { color: var(--accent); }
-  .nav { position: static; }
+  .nav { position: static; order: -1; margin-left: -8px; }
+  .controls > .mobile { margin-left: auto; flex-shrink: 0; }
   .trigger, .search { display: none; }
   .panel, .panel[data-panel="events"], .search[data-open="true"] {
     top: calc(100% + 5px);

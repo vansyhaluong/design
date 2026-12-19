@@ -50,3 +50,5 @@ next-env.d.ts
 !/supabase/migrations/20261215_repair_artwork_images.sql
 !/supabase/migrations/20261216_collection_metadata.sql
 !/supabase/migrations/20261217_event_banners.sql
+!/supabase/migrations/20261219_artwork_approvals.sql
+!/supabase/migrations/20261220_artwork_rejections.sql

@@ -75,6 +75,7 @@ function sanitizeFileSegment(input: string): string {
     input
       .toLowerCase()
       .normalize("NFD")
+      .replace(/đ/g, "d")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "")
@@ -316,11 +317,11 @@ function BatchSession({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `qr-${sanitizeFileSegment(event.code)}.zip`;
+      a.download = `qr-${sanitizeFileSegment(event.name)}.zip`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       onNotify?.(
-        `Đã tải gói ZIP gồm ${visibleEntries.length} mã QR (${event.code}).`
+        `Đã tải gói ZIP gồm ${visibleEntries.length} mã QR cho sự kiện ${event.name}.`
       );
     } catch {
       onNotify?.("Không thể tạo file ZIP mã QR.", "error");
@@ -356,7 +357,6 @@ function BatchSession({
         return `
           <article class="qr-card">
             <div class="card-top">
-              <span class="event-code">${escapeHtml(event.code)}</span>
               ${codeTag}
             </div>
             <div class="qr-wrap">
@@ -375,7 +375,7 @@ function BatchSession({
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
-  <title>Bảng mã QR — ${escapeHtml(event.code)} — ${escapeHtml(event.name)}</title>
+  <title>Bảng mã QR — ${escapeHtml(event.name)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -453,13 +453,6 @@ function BatchSession({
       margin-bottom: 6px;
       font-size: 9.5px;
       font-weight: 700;
-    }
-    .event-code {
-      background: #0d0c22;
-      color: #ffffff;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     .tag-code, .tag-num {
       background: #f3f3f6;
@@ -543,7 +536,7 @@ function BatchSession({
       </div>
       <div class="event-meta">
         <strong>${escapeHtml(event.name)}</strong>
-        <span>${escapeHtml(event.code)} — ${visibleEntries.length} tác phẩm</span>
+        <span>${visibleEntries.length} tác phẩm</span>
       </div>
     </header>
     <section class="grid">${cardsHtml}</section>
@@ -576,10 +569,7 @@ function BatchSession({
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#e7e7e9] px-5 py-4 sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0d0c22] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-                <QrCode className="h-3 w-3 text-[#ea4c89]" />
-                {event.code}
-              </span>
+              <QrCode className="h-4 w-4 shrink-0 text-[#ea4c89]" />
               <h3 className="truncate text-[16.5px] font-bold text-[#0d0c22]">
                 Mã QR toàn bộ tác phẩm — {event.name}
               </h3>

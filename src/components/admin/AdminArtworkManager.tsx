@@ -23,6 +23,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Database,
   Eye,
@@ -50,11 +51,37 @@ import { EventQrBatchModal } from "@/components/admin/EventQrBatchModal";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 import type {
   AdminArtworkRecord,
+  ArtworkReview,
   ArtworkStatus,
   AuthUser,
   ExhibitionEvent,
   Profile,
 } from "@/types/database";
+
+const reviewTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit", minute: "2-digit",
+  day: "2-digit", month: "2-digit", year: "numeric",
+});
+
+function ReviewInfo({ entry }: { entry: ArtworkReview }) {
+  return (
+    <div className="mt-1.5 w-40 text-[11.5px] leading-4 text-[#6e6d7a]">
+      <p className="wrap-anywhere font-medium text-[#524b63]">
+        {entry.reason ? "Từ chối bởi" : "Duyệt bởi"} {entry.reviewer_name}
+      </p>
+      <time dateTime={entry.reviewed_at} title="Giờ Việt Nam">
+        {reviewTime.format(new Date(entry.reviewed_at))}
+      </time>
+      {entry.reason && (
+        <details className="mt-1 text-rose-600">
+          <summary className="cursor-pointer">Lý do từ chối</summary>
+          <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{entry.reason}</p>
+        </details>
+      )}
+    </div>
+  );
+}
 
 interface AdminArtworkManagerProps {
   admin: AuthUser;
@@ -77,6 +104,7 @@ interface FormState {
   exhibit_code: string;
   concept_description: string;
   status: ArtworkStatus;
+  rejection_reason: string;
   media_type: Format;
   youtube_url: string;
   image_url: string;
@@ -100,6 +128,7 @@ const EMPTY_FORM: FormState = {
   exhibit_code: "",
   concept_description: "",
   status: "PUBLISHED",
+  rejection_reason: "",
   media_type: "IMAGE",
   youtube_url: "",
   image_url: "",
@@ -157,6 +186,8 @@ export function AdminArtworkManager({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [eventFilter, setEventFilter] = useState<string>("ALL");
+  const selectedEvent = events.find((event) => event.id === eventFilter);
+  const teacherQrEvent = admin.role === "TEACHER" ? selectedEvent : undefined;
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
@@ -380,7 +411,7 @@ export function AdminArtworkManager({
 
   async function handleConfirmReject(e: FormEvent) {
     e.preventDefault();
-    if (!rejectingTarget) return;
+    if (!rejectingTarget || !rejectReason.trim()) return;
     setIsRejecting(true);
     try {
       const res = await fetch(`/api/admin/artworks/${rejectingTarget.id}`, {
@@ -388,9 +419,7 @@ export function AdminArtworkManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status: "REJECTED",
-          rejection_reason:
-            rejectReason.trim() ||
-            "Tác phẩm chưa đạt yêu cầu, vui lòng chỉnh sửa và nộp lại.",
+          rejection_reason: rejectReason.trim(),
         }),
       });
       const json = (await res.json()) as {
@@ -504,6 +533,7 @@ export function AdminArtworkManager({
       exhibit_code: art.exhibit_code ?? "",
       concept_description: art.concept_description ?? "",
       status: art.status,
+      rejection_reason: "",
       media_type: formatOf(art),
       youtube_url: art.youtube_url ?? "",
       image_url: art.cover_image_url,
@@ -584,6 +614,9 @@ export function AdminArtworkManager({
       fd.set("exhibit_code", form.exhibit_code.trim());
       fd.set("concept_description", form.concept_description.trim());
       fd.set("status", form.status);
+      if (form.status === "REJECTED" && editingArtwork?.status !== "REJECTED") {
+        fd.set("rejection_reason", form.rejection_reason.trim());
+      }
       fd.set("media_type", form.media_type);
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
@@ -844,41 +877,37 @@ export function AdminArtworkManager({
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={eventFilter}
-                  onChange={(e) => setEventFilter(e.target.value)}
-                  className="h-9 rounded-full border border-[#e7e7e9] bg-[#faf9fb] px-3.5 text-[12.5px] font-medium text-[#0d0c22] outline-none focus:border-[#0d0c22]"
-                >
-                  <option value="ALL">Tất cả sự kiện</option>
-                  <option value="NONE">Chưa gắn sự kiện</option>
-                  {events.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.code} — {ev.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:max-w-full">
+                <div className="relative w-full min-w-0 sm:w-56">
+                  <select
+                    aria-label="Lọc theo sự kiện"
+                    value={eventFilter}
+                    onChange={(e) => setEventFilter(e.target.value)}
+                    className="block h-9 w-full min-w-0 appearance-none truncate rounded-full border border-[#e7e7e9] bg-[#faf9fb] pr-10 pl-3.5 text-[12.5px] font-medium text-[#0d0c22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ea4c89]"
+                  >
+                    <option value="ALL">Tất cả sự kiện</option>
+                    <option value="NONE">Chưa gắn sự kiện</option>
+                    {events.map((ev) => (
+                      <option key={ev.id} value={ev.id}>
+                        {ev.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#6e6d7a]" />
+                </div>
 
-                {events.length > 0 && (
+                {teacherQrEvent && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const targetEvent =
-                        events.find((ev) => ev.id === eventFilter) ?? events[0];
-                      if (targetEvent) setQrBatchEvent(targetEvent);
-                    }}
+                    onClick={() => setQrBatchEvent(teacherQrEvent)}
                     className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-white px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
                   >
                     <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
-                    <span>
-                      {eventFilter !== "ALL" && eventFilter !== "NONE"
-                        ? "Tạo QR sự kiện này"
-                        : "Tạo QR theo sự kiện"}
-                    </span>
+                    <span>Tạo QR sự kiện này</span>
                   </button>
                 )}
 
-                <div className="relative w-56">
+                <div className="relative w-full min-w-0 sm:w-56">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#98959f]" />
                   <input
                     type="text"
@@ -974,7 +1003,6 @@ export function AdminArtworkManager({
                             <td className="px-4 py-3.5">
                               {art.event_name ? (
                                 <div className="inline-flex items-center gap-1.5 rounded-full bg-[#fdedf3] px-2.5 py-0.5 text-[11px] font-semibold text-[#ea4c89]">
-                                  <span>{art.event_code}</span>
                                   <span className="max-w-[140px] truncate">
                                     {art.event_name}
                                   </span>
@@ -995,6 +1023,19 @@ export function AdminArtworkManager({
 
                             <td className="px-4 py-3.5">
                               {renderStatusBadge(art.status)}
+                              {art.reviews?.[0] && (
+                                <>
+                                  <ReviewInfo entry={art.reviews[0]} />
+                                  {art.reviews.length > 1 && (
+                                    <details className="mt-1 text-[11.5px] text-[#524b63]">
+                                      <summary className="cursor-pointer">Lịch sử trước đó ({art.reviews.length - 1})</summary>
+                                      {art.reviews.slice(1).map((entry) => (
+                                        <ReviewInfo key={entry.id} entry={entry} />
+                                      ))}
+                                    </details>
+                                  )}
+                                </>
+                              )}
                             </td>
 
                             <td className="px-4 py-3.5 text-right">
@@ -1269,7 +1310,7 @@ export function AdminArtworkManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={isRejecting}
+                  disabled={isRejecting || !rejectReason.trim()}
                   className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-rose-600 px-5 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                   {isRejecting && (
@@ -1473,7 +1514,7 @@ export function AdminArtworkManager({
                   <option value="">Triển lãm chung (không gắn sự kiện)</option>
                   {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
-                      {ev.code} — {ev.name}
+                      {ev.name}
                     </option>
                   ))}
                 </select>
@@ -1539,6 +1580,18 @@ export function AdminArtworkManager({
                     <option value="DRAFT">Đang ẩn (Nháp)</option>
                   )}
                 </select>
+                {form.status === "REJECTED" && editingArtwork?.status !== "REJECTED" && (
+                  <label className="mt-3 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Lý do từ chối
+                    <textarea
+                      required
+                      rows={3}
+                      value={form.rejection_reason}
+                      onChange={(e) => setForm((f) => ({ ...f, rejection_reason: e.target.value }))}
+                      className="mt-1.5 block w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] p-3 text-[13px] font-normal"
+                    />
+                  </label>
+                )}
               </div>
 
               <div>
