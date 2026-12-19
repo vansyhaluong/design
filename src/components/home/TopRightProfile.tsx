@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronDown,
   FolderUp,
   GraduationCap,
   LayoutDashboard,
@@ -341,7 +342,7 @@ export function TopRightProfile({
                 }}
                 aria-expanded={isProfileOpen}
                 aria-label="Mở hồ sơ cá nhân"
-                className="group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#f3f3f6]/90"
+                className={`group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#f3f3f6] ${pathname === "/" ? "max-md:h-10 max-md:w-[84px] max-md:justify-center max-md:gap-2 max-md:p-0" : ""}`}
               >
                 <div className={`hidden text-right ${pathname === "/" ? "2xl:block" : "sm:block"}`}>
                   <div className="flex items-center justify-end gap-1.5">
@@ -396,10 +397,16 @@ export function TopRightProfile({
                     </span>
                   )}
                 </div>
+                {pathname === "/" && (
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 group-aria-expanded:rotate-180 md:hidden"
+                  />
+                )}
               </button>
 
               {isProfileOpen && (
-                <div className="absolute right-0 z-50 mt-2.5 w-68 origin-top-right rounded-2xl bg-white p-2 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
+                <div className="absolute right-0 z-50 mt-2.5 max-h-[calc(100dvh-88px)] w-68 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto overscroll-contain rounded-2xl bg-white p-2 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
                   <div className="flex items-center gap-3 rounded-xl px-2.5 py-2.5">
                     <div className="relative shrink-0">
                       <div
@@ -506,7 +513,7 @@ export function TopRightProfile({
               type="button"
               onClick={handleOpenLogin}
               aria-label="Đăng nhập tài khoản"
-              className={`group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#3a3546] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d0c22] focus-visible:ring-offset-2 ${pathname === "/" ? "max-sm:px-2.5 max-sm:text-[12px]" : ""}`}
+              className={`group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-medium tracking-[-0.005em] text-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] transition-all duration-200 hover:bg-[#3a3546] hover:shadow-[0_6px_18px_rgba(15,23,42,0.16)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d0c22] focus-visible:ring-offset-2 ${pathname === "/" ? "max-md:w-[84px] max-md:px-2 max-md:text-[12px] max-md:whitespace-nowrap" : ""}`}
             >
               <span>Đăng nhập</span>
             </button>

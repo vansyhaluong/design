@@ -60,7 +60,15 @@ export interface ExhibitionEvent {
   pending_count?: number;
 }
 
+export interface ArtworkReview {
+  id: string;
+  reviewer_name?: string;
+  reviewed_at: string;
+  reason?: string;
+}
+
 export interface AdminArtworkRecord {
+  reviews?: ArtworkReview[];
   theme_ids: string[];
   theme_suggestion: string | null;
   id: string;

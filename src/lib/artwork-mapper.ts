@@ -1,14 +1,34 @@
 import type {
   AdminArtworkRecord,
+  ArtworkReview,
   ArtworkExhibitMode,
   ArtworkMediaType,
   ArtworkStatus,
 } from "@/types/database";
 
-export const ARTWORK_ADMIN_SELECT =
-  "id, slug, title, author_name, student_id, class_name, theme_ids, theme_suggestion, course_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_by, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
+const ARTWORK_FIELDS =
+  "id, slug, title, author_name, student_id, class_name, theme_ids, theme_suggestion, course_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
+
+// Reviewer names can contain email addresses. Only expose decisions to the author.
+export const AUTHOR_ARTWORK_SELECT = ARTWORK_FIELDS +
+  ", approvals:artwork_approvals(id, reviewed_at:approved_at), rejections:artwork_rejections(id, reviewed_at:rejected_at, reason)";
+export const ARTWORK_ADMIN_SELECT = ARTWORK_FIELDS + ", reviewed_by";
+
+export const REVIEW_HISTORY_SELECT =
+  "approvals:artwork_approvals(id, reviewer_name:approver_name, reviewed_at:approved_at), rejections:artwork_rejections(id, reviewer_name, reviewed_at:rejected_at, reason)";
+export const REVIEW_QUEUE_SELECT = ARTWORK_ADMIN_SELECT + ", " + REVIEW_HISTORY_SELECT;
+
+export function reviewHistory(row: {
+  approvals?: ArtworkReview[];
+  rejections?: ArtworkReview[];
+}) {
+  return [...(row.approvals ?? []), ...(row.rejections ?? [])]
+    .sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
+}
 
 export interface JoinedArtworkRow {
+  approvals?: ArtworkReview[];
+  rejections?: ArtworkReview[];
   id: string;
   slug: string;
   title: string;
@@ -33,7 +53,7 @@ export interface JoinedArtworkRow {
   exhibit_code: string | null;
   exhibit_location_note: string | null;
   qr_token: string | null;
-  reviewed_by: string | null;
+  reviewed_by?: string | null;
   reviewed_at: string | null;
   rejection_reason: string | null;
   vote_count: number;
@@ -68,6 +88,7 @@ export function mapJoinedArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
     : (row.events ?? null);
 
   return {
+    reviews: row.approvals || row.rejections ? reviewHistory(row) : undefined,
     id: row.id,
     slug: row.slug,
     title: row.title,
@@ -97,7 +118,7 @@ export function mapJoinedArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
     exhibit_code: row.exhibit_code,
     exhibit_location_note: row.exhibit_location_note,
     qr_token: row.qr_token,
-    reviewed_by: row.reviewed_by,
+    reviewed_by: row.reviewed_by ?? null,
     reviewed_at: row.reviewed_at,
     rejection_reason: row.rejection_reason,
     vote_count: row.vote_count ?? 0,

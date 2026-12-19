@@ -25,7 +25,7 @@ async function HomeGalleryStream() {
       artworks={artworks}
       events={events}
       profileSlot={
-        <Suspense fallback={<TopRightProfileSkeleton />}>
+        <Suspense fallback={<TopRightProfileSkeleton home />}>
           <HomeProfileServer />
         </Suspense>
       }
@@ -40,7 +40,7 @@ export default function Home() {
         <ExhibitionGalleryHome
           artworks={CURATED_ARTWORKS}
           events={[]}
-          profileSlot={<TopRightProfileSkeleton />}
+          profileSlot={<TopRightProfileSkeleton home />}
         />
       }
     >

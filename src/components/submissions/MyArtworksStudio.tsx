@@ -22,9 +22,11 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
   Heart,
+  History,
   ImagePlus,
   Images,
   Loader2,
@@ -45,9 +47,53 @@ import { getEventPhase } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type {
   AdminArtworkRecord,
+  ArtworkReview,
   AuthUser,
   ExhibitionEvent,
 } from "@/types/database";
+
+const reviewDate = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit", month: "2-digit", year: "numeric",
+  hour: "2-digit", minute: "2-digit",
+});
+
+function ReviewHistory({ reviews }: { reviews: ArtworkReview[] }) {
+  return (
+    <details className="group mt-3 rounded-xl border border-[#e7e7e9] text-[12px]">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 font-semibold text-[#524b63] hover:bg-[#faf9fb] focus-visible:outline-[#ea4c89] [&::-webkit-details-marker]:hidden">
+        <History aria-hidden="true" className="size-4" />
+        Lịch sử xét duyệt ({reviews.length})
+        <ChevronDown aria-hidden="true" className="ml-auto size-4 group-open:rotate-180" />
+      </summary>
+      <ol className="max-h-64 divide-y divide-[#f3f3f6] overflow-y-auto px-3">
+        {reviews.map((review) => (
+          <li key={review.id} className="py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              {review.reason ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                  <XCircle aria-hidden="true" className="size-3.5" /> Từ chối
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <CheckCircle2 aria-hidden="true" className="size-3.5" /> Đã duyệt
+                </span>
+              )}
+              <time dateTime={review.reviewed_at} title="Giờ Việt Nam" className="text-[11px] text-[#6e6d7a] tabular-nums">
+                {reviewDate.format(new Date(review.reviewed_at))}
+              </time>
+            </div>
+            {review.reason && (
+              <p className="mt-1.5 leading-5 wrap-anywhere whitespace-pre-wrap text-[#524b63]">
+                <strong>Lý do</strong> — {review.reason}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
 
 interface MyArtworksStudioProps {
   openSubmission?: boolean;
@@ -434,10 +480,7 @@ export function MyArtworksStudio({
                 key={ev.id}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-medium text-[#0d0c22] ring-1 ring-[#e7e7e9]"
               >
-                <span className="font-mono text-[11px] font-bold text-[#ea4c89]">
-                  {ev.code}
-                </span>
-                <span>{ev.name}</span>
+                {ev.name}
               </span>
             ))}
           </div>
@@ -526,7 +569,7 @@ export function MyArtworksStudio({
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         {art.event_name && (
                           <span className="rounded-full bg-[#fdedf3] px-2 py-0.5 font-semibold text-[#ea4c89]">
-                            {art.event_code} · {art.event_name}
+                            {art.event_name}
                           </span>
                         )}
                       </div>
@@ -566,11 +609,12 @@ export function MyArtworksStudio({
                       )}
 
                       {isRejected && art.rejection_reason && (
-                        <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] text-rose-700 ring-1 ring-rose-200">
+                        <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] wrap-anywhere text-rose-700 ring-1 ring-rose-200">
                           <strong>Góp ý từ Ban tổ chức:</strong>{" "}
                           {art.rejection_reason}
                         </div>
                       )}
+                      {!!art.reviews?.length && <ReviewHistory reviews={art.reviews} />}
                     </div>
 
                     {/* Footer actions */}
@@ -799,7 +843,7 @@ export function MyArtworksStudio({
                         ) : (
                           activeEvents.map((ev) => (
                             <option key={ev.id} value={ev.id}>
-                              {ev.name} ({ev.code})
+                              {ev.name}
                             </option>
                           ))
                         )}

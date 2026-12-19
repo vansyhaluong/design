@@ -5,10 +5,12 @@ import { requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   buildUniqueSlug,
+  loadReviewHistory,
   removeArtworkStorageFiles,
 } from "@/lib/admin-artworks";
 import {
   ARTWORK_ADMIN_SELECT,
+  REVIEW_QUEUE_SELECT,
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
@@ -40,7 +42,7 @@ export async function GET() {
     const [artworksRes, themes, eventsRes] = await Promise.all([
       admin
         .from("artworks")
-        .select(ARTWORK_ADMIN_SELECT)
+        .select(REVIEW_QUEUE_SELECT)
         .order("created_at", { ascending: false }),
       listThemes(true),
       admin
@@ -117,6 +119,12 @@ export async function POST(request: Request) {
       rawStatus === "ARCHIVED"
         ? rawStatus
         : "PUBLISHED";
+    const reason = formData.get("rejection_reason");
+    const rejectionReason = status === "REJECTED" && typeof reason === "string" ? reason.trim() : null;
+    if (status === "REJECTED" && !rejectionReason) {
+      return NextResponse.json({ error: "Vui lòng nhập lý do từ chối." }, { status: 400 });
+    }
+    const reviewed = status === "PUBLISHED" || status === "REJECTED";
     const rawMode = String(
       formData.get("exhibit_mode") ?? "EXHIBITED"
     ).toUpperCase();
@@ -198,8 +206,9 @@ export async function POST(request: Request) {
         exhibit_mode: exhibitMode,
         exhibit_code: exhibitCode,
         exhibit_location_note: exhibitLocation,
-        reviewed_by: status === "PUBLISHED" ? actor.id : null,
-        reviewed_at: status === "PUBLISHED" ? new Date().toISOString() : null,
+        reviewed_by: reviewed ? actor.id : null,
+        reviewed_at: reviewed ? new Date().toISOString() : null,
+        rejection_reason: rejectionReason,
         vote_count: 0,
       })
       .select(ARTWORK_ADMIN_SELECT)
@@ -214,6 +223,7 @@ export async function POST(request: Request) {
     }
 
     const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+    if (status === "REJECTED") artwork.reviews = await loadReviewHistory(artwork.id);
     if (collection) {
       try {
         artwork.images = await saveArtworkImageRows(artwork.id, collection);

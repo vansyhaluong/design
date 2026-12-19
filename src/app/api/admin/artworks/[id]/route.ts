@@ -5,6 +5,7 @@ import { requireAdmin, requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   removeArtworkStorageFiles,
+  loadReviewHistory,
 } from "@/lib/admin-artworks";
 import {
   ARTWORK_ADMIN_SELECT,
@@ -77,6 +78,13 @@ export async function PATCH(
     const updatePayload: Record<string, unknown> = {
       updated_at: nowIso,
     };
+    function applyRejectionReason(value: unknown) {
+      if (updatePayload.status !== "REJECTED" || existing?.status === "REJECTED") return;
+      if (typeof value !== "string" || !value.trim()) {
+        throw new Error("Vui lòng nhập lý do từ chối.");
+      }
+      updatePayload.rejection_reason = value.trim();
+    }
     let oldStorageToDelete: string | null = null;
     let clearCollection = false;
     let replacementCollection: StoredCollectionImage[] | null = null;
@@ -92,20 +100,13 @@ export async function PATCH(
         }
         if (VALID_STATUSES.has(s)) {
           updatePayload.status = s;
-          if (s === "PUBLISHED" || s === "REJECTED") {
-            updatePayload.reviewed_by = actor.id;
-            updatePayload.reviewed_at = nowIso;
-          }
           if (s === "PUBLISHED") {
             updatePayload.rejection_reason = null;
           }
         }
       }
 
-      if (body.rejection_reason !== undefined) {
-        updatePayload.rejection_reason =
-          String(body.rejection_reason ?? "").trim() || null;
-      }
+      applyRejectionReason(body.rejection_reason);
 
       if (body.exhibit_location_note !== undefined) {
         updatePayload.exhibit_location_note =
@@ -166,16 +167,8 @@ export async function PATCH(
         : existing.status;
       if (requiresReopening(finalStatus)) return rejectedConflict();
       updatePayload.status = finalStatus;
-      if (finalStatus === "PUBLISHED" || finalStatus === "REJECTED") {
-        updatePayload.reviewed_by = actor.id;
-        updatePayload.reviewed_at = nowIso;
-      }
-      if (finalStatus === "REJECTED" && formData.has("rejection_reason")) {
-        updatePayload.rejection_reason =
-          String(formData.get("rejection_reason") ?? "").trim() || null;
-      } else if (finalStatus !== "REJECTED") {
-        updatePayload.rejection_reason = null;
-      }
+      applyRejectionReason(formData.get("rejection_reason"));
+      if (finalStatus !== "REJECTED") updatePayload.rejection_reason = null;
 
       const rawMode = String(
         formData.get("exhibit_mode") ?? "EXHIBITED"
@@ -238,6 +231,14 @@ export async function PATCH(
       }
     }
 
+    if (
+      (existing.status === "PENDING" && updatePayload.status === "PUBLISHED") ||
+      (existing.status !== "REJECTED" && updatePayload.status === "REJECTED")
+    ) {
+      updatePayload.reviewed_by = actor.id;
+      updatePayload.reviewed_at = nowIso;
+    }
+
     if (existing.status === "REJECTED" && updatePayload.status === "PENDING") {
       updatePayload.rejection_reason = null;
       updatePayload.reviewed_at = null;
@@ -267,6 +268,7 @@ export async function PATCH(
     }
 
     const artwork = mapJoinedArtworkRow(data as unknown as JoinedArtworkRow);
+    artwork.reviews = await loadReviewHistory(id);
     if (clearCollection) {
       await clearArtworkImages(id);
       artwork.images = [];

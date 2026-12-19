@@ -38,11 +38,10 @@ export async function saveEvent(request: Request, id?: string) {
       }
       changes = { banner_enabled: body.banner_enabled };
     } else {
-      const code = String(body.code ?? "").trim().toUpperCase().replace(/\s+/g, "-");
       const name = String(body.name ?? "").trim();
       const start = Date.parse(String(body.starts_at ?? ""));
       const end = Date.parse(String(body.ends_at ?? ""));
-      if (!code || !name) return fail("Vui lòng nhập mã và tên sự kiện.");
+      if (!name) return fail("Vui lòng nhập tên sự kiện.");
       if (!(end > start)) return fail("Thời gian kết thúc phải sau thời gian bắt đầu.");
 
       let image = body.remove_image === "true" ? null : current?.image_url ?? null;
@@ -56,7 +55,7 @@ export async function saveEvent(request: Request, id?: string) {
         }
       }
       changes = {
-        code, name, description: String(body.description ?? "").trim() || null,
+        name, description: String(body.description ?? "").trim() || null,
         starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
         image_url: image,
         banner_enabled: Boolean(image && current?.banner_enabled &&
@@ -67,9 +66,8 @@ export async function saveEvent(request: Request, id?: string) {
     const query = current
       ? admin.from("events").update({ ...changes, updated_at: new Date().toISOString() })
           .eq("id", current.id).eq("updated_at", current.updated_at)
-      : admin.from("events").insert({ ...changes, created_by: actor.id });
+      : admin.from("events").insert({ ...changes, code: crypto.randomUUID(), created_by: actor.id });
     const { data, error } = await query.select(EVENT_SELECT).maybeSingle();
-    if (error?.code === "23505") return fail("Mã sự kiện đã được sử dụng.");
     if (error) return fail("Không thể lưu sự kiện.", 500);
     if (!data) return fail("Sự kiện vừa thay đổi. Hãy tải lại trang rồi thử lại.", 409);
     uploaded = undefined;

@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { submissionLink } from "@/lib/submission-link";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
-  ARTWORK_ADMIN_SELECT,
+  AUTHOR_ARTWORK_SELECT,
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
@@ -40,7 +40,7 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
   const [artworksRes, eventsRes, initialThemes] = await Promise.all([
     admin
       .from("artworks")
-      .select(ARTWORK_ADMIN_SELECT)
+      .select(AUTHOR_ARTWORK_SELECT)
       .eq("submitted_by", user.id)
       .order("created_at", { ascending: false }),
     admin

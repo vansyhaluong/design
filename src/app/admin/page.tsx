@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { isAdminEmail, requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
-  ARTWORK_ADMIN_SELECT,
+  REVIEW_QUEUE_SELECT,
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
@@ -35,7 +35,7 @@ async function AdminArtworkStream() {
   const [artworksRes, initialThemes, eventsRes, usersRes] = await Promise.all([
     supabaseAdmin
       .from("artworks")
-      .select(ARTWORK_ADMIN_SELECT)
+      .select(REVIEW_QUEUE_SELECT)
       .order("created_at", { ascending: false }),
     listThemes(true),
     supabaseAdmin
