@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChevronDown,
   FolderUp,
   GraduationCap,
   LayoutDashboard,
@@ -17,33 +16,13 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LoginModal } from "@/components/auth/LoginModal";
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
-import { BellSolidIcon } from "@/components/home/GalleryIcons";
+import { ReviewBell } from "@/components/shared/ReviewBell";
 import type { AuthUser } from "@/types/database";
 
 interface TopRightProfileProps {
   user: AuthUser | null;
 }
 
-const NOTIFICATIONS = [
-  {
-    id: "notif-1",
-    title: "Cổng bình chọn Triển lãm 2026 đang mở",
-    time: "Hôm nay",
-    unread: true,
-  },
-  {
-    id: "notif-2",
-    title: "5 tác phẩm mới vừa được trưng bày tại Sảnh A",
-    time: "2 giờ trước",
-    unread: true,
-  },
-  {
-    id: "notif-3",
-    title: "Lịch chấm giải Khoa CNTT — TDC: 15 Thg 4",
-    time: "Hôm qua",
-    unread: false,
-  },
-];
 
 function GoogleBadgeIcon({ className = "h-3 w-3" }: { className?: string }) {
   return (
@@ -125,10 +104,8 @@ export function TopRightProfile({
   const [authErrorMsg, setAuthErrorMsg] = useState(readAuthError);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(Boolean(authErrorMsg));
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
 
   const profileRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
 
   // Sync server-provided user prop updates
   const [previousUser, setPreviousUser] = useState(user);
@@ -210,15 +187,11 @@ export function TopRightProfile({
       if (profileRef.current && !profileRef.current.contains(target)) {
         setIsProfileOpen(false);
       }
-      if (notifRef.current && !notifRef.current.contains(target)) {
-        setIsNotifOpen(false);
-      }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setIsProfileOpen(false);
-        setIsNotifOpen(false);
       }
     }
 
@@ -275,60 +248,9 @@ export function TopRightProfile({
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-        {pathname === "/" || pathname.startsWith("/artwork/") ? (
-          <GalleryThemeToggle />
-        ) : (
-          <div ref={notifRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setIsNotifOpen((prev) => !prev);
-                setIsProfileOpen(false);
-              }}
-              aria-label="Thông báo triển lãm"
-              aria-expanded={isNotifOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#98959f] transition-colors duration-200 hover:bg-[#f3f3f6] hover:text-[#524b63]"
-            >
-              <BellSolidIcon className="h-[18px] w-[18px]" />
-            </button>
-
-            {isNotifOpen && (
-              <div className="absolute -right-14 z-50 mt-2.5 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0">
-                <div className="flex items-center justify-between px-2 pb-2.5">
-                  <span className="text-[13px] font-semibold text-[#0d0c22]">
-                    Thông báo
-                  </span>
-                  <span className="text-[11px] font-normal text-[#98959f]">
-                    Khoa CNTT — TDC
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  {NOTIFICATIONS.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#faf9fb]"
-                    >
-                      <span
-                        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                          item.unread ? "bg-[#ea4c89]" : "bg-[#d8d6d5]"
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[12.5px] leading-snug text-[#0d0c22]">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#98959f]">
-                          {item.time}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {currentUser && <ReviewBell key={currentUser.id} authorId={currentUser.id} />}
+        {(pathname === "/" || pathname.startsWith("/artwork/")) && <GalleryThemeToggle />}
 
         {/* Profile Section at Top-Right Corner */}
         <div ref={profileRef} className="relative">
@@ -338,11 +260,10 @@ export function TopRightProfile({
                 type="button"
                 onClick={() => {
                   setIsProfileOpen((prev) => !prev);
-                  setIsNotifOpen(false);
                 }}
                 aria-expanded={isProfileOpen}
                 aria-label="Mở hồ sơ cá nhân"
-                className={`group flex items-center gap-3 rounded-full py-1 pr-1 pl-2.5 transition-colors duration-200 hover:bg-[#f3f3f6] ${pathname === "/" ? "max-md:h-10 max-md:w-[84px] max-md:justify-center max-md:gap-2 max-md:p-0" : ""}`}
+                className="group flex items-center gap-3 rounded-full transition-colors duration-200 hover:bg-[#f3f3f6] md:py-1 md:pr-1 md:pl-2.5"
               >
                 <div className={`hidden text-right ${pathname === "/" ? "2xl:block" : "sm:block"}`}>
                   <div className="flex items-center justify-end gap-1.5">
@@ -397,12 +318,6 @@ export function TopRightProfile({
                     </span>
                   )}
                 </div>
-                {pathname === "/" && (
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-4 group-aria-expanded:rotate-180 md:hidden"
-                  />
-                )}
               </button>
 
               {isProfileOpen && (

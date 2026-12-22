@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { resolveRankingEvent } from "@/lib/events";
+import { rankingHref } from "@/lib/ranking";
+import { useClientNow } from "@/hooks/useClientNow";
 import { GalleryNavigation } from "./GalleryNavigation";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -86,6 +89,9 @@ export function ExhibitionGalleryHome({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("2026");
   const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
+  const now = useClientNow(15000);
+  const rankingEvent = resolveRankingEvent(events, selectedEventId === "ALL" ? null : selectedEventId, now);
+  const rankingUrl = rankingHref(rankingEvent?.id);
   const [isEventOpen, setIsEventOpen] = useState(false);
   const [isYearOpen, setIsYearOpen] = useState(false);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
@@ -378,7 +384,7 @@ export function ExhibitionGalleryHome({
       <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-1 py-2.5 sm:gap-4 md:py-3.5 xl:gap-8">
-            {/* Official FIT-TDC Logo + Dancing Script School Name */}
+            {/* Official FIT-TDC logo and school name */}
             <button
               type="button"
               onClick={handleResetToAllWorks}
@@ -393,10 +399,10 @@ export function ExhibitionGalleryHome({
                 className="h-9 w-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none sm:h-[38px] sm:w-[38px]"
               />
               <span className="min-w-0 leading-[1.15] max-[365px]:hidden">
-                <span className="brand-title block whitespace-nowrap text-[17px] font-bold text-[#0d0c22] lg:hidden">
+                <span className="school-name block whitespace-nowrap text-[17px] text-[#0d0c22] lg:hidden">
                   TDC
                 </span>
-                <span className="brand-title hidden whitespace-nowrap text-[19px] font-bold text-[#0d0c22] lg:block lg:text-[21px]">
+                <span className="school-name hidden whitespace-nowrap text-[17px] text-[#0d0c22] lg:block xl:w-[326px] xl:text-[19px] xl:leading-6">
                   Trường Cao Đẳng Công Nghệ Thủ Đức
                 </span>
                 <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a] lg:hidden">
@@ -409,6 +415,7 @@ export function ExhibitionGalleryHome({
             </button>
 
             <GalleryNavigation
+              rankingUrl={rankingUrl}
               active={selectedThemeId ? "memories" : activeNav}
               onSelect={handleSelectNav}
               events={events}
@@ -632,6 +639,7 @@ export function ExhibitionGalleryHome({
                             type="button"
                             onClick={() => {
                               setSelectedEventId(ev.id);
+                              setSelectedYear("Tất cả");
                               setIsEventOpen(false);
                             }}
                             className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-[12.5px] transition-colors ${
@@ -860,6 +868,8 @@ export function ExhibitionGalleryHome({
           {showDiscoverySections && (
             <>
               <TopLeaderboardSection
+                event={rankingEvent}
+                now={now}
                 artworks={artworks}
                 likedIds={likedIds}
                 getDisplayVotes={getDisplayVotes}
@@ -889,6 +899,7 @@ export function ExhibitionGalleryHome({
 
       {/* Full-Bleed Landscape Editorial Footer */}
       <ExhibitionFooter
+        rankingUrl={rankingUrl}
         themes={themes}
         artworksCount={artworks.length}
         totalVotes={totalVotes}

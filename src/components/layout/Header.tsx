@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import Link from "next/link";
 import Image from "next/image";
 import { getCurrentUser } from "@/lib/auth";
@@ -6,6 +7,7 @@ import { AuthControls } from "@/components/layout/AuthControls";
 import { HeaderFrame } from "@/components/layout/HeaderFrame";
 
 async function HeaderAuth() {
+  await io();
   const user = await getCurrentUser();
   return <AuthControls user={user} />;
 }
@@ -35,7 +37,7 @@ export function Header() {
             className="h-9 w-9 shrink-0 object-contain"
           />
           <div className="flex flex-col leading-tight">
-            <span className="brand-title text-[17.5px] font-bold sm:text-[19.5px]">
+            <span className="school-name text-[16px] sm:text-[18px]">
               Trường Cao Đẳng Công Nghệ Thủ Đức
             </span>
             <span className="brand-subtitle hidden text-[11px] font-medium text-zinc-500 sm:inline dark:text-zinc-400">

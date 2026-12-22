@@ -1,6 +1,7 @@
 "use client";
 
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
+import { ReviewBell } from "@/components/shared/ReviewBell";
 
 import { FormatPicker, type Format, FormatFilter } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft, ReviewMedia } from "@/components/shared/ArtworkDraft";
@@ -30,6 +31,7 @@ import {
   EyeOff,
   GraduationCap,
   Heart,
+  History,
   ImagePlus,
   Loader2,
   MapPin,
@@ -39,6 +41,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   Trophy,
   Users,
@@ -46,14 +49,15 @@ import {
   XCircle,
 } from "lucide-react";
 import { AdminEventsPanel } from "@/components/admin/AdminEventsPanel";
+import { AdminLocationsPanel, LocationSelect } from "./AdminLocationsPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 import { EventQrBatchModal } from "@/components/admin/EventQrBatchModal";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 import type {
   AdminArtworkRecord,
-  ArtworkReview,
   ArtworkStatus,
   AuthUser,
+  ExhibitLocation,
   ExhibitionEvent,
   Profile,
 } from "@/types/database";
@@ -64,22 +68,84 @@ const reviewTime = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit", month: "2-digit", year: "numeric",
 });
 
-function ReviewInfo({ entry }: { entry: ArtworkReview }) {
+function ReviewHistoryDialog({ art, onDismiss }: {
+  art: AdminArtworkRecord;
+  onDismiss: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    const overflow = document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      element.close();
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
   return (
-    <div className="mt-1.5 w-40 text-[11.5px] leading-4 text-[#6e6d7a]">
-      <p className="wrap-anywhere font-medium text-[#524b63]">
-        {entry.reason ? "Từ chối bởi" : "Duyệt bởi"} {entry.reviewer_name}
-      </p>
-      <time dateTime={entry.reviewed_at} title="Giờ Việt Nam">
-        {reviewTime.format(new Date(entry.reviewed_at))}
-      </time>
-      {entry.reason && (
-        <details className="mt-1 text-rose-600">
-          <summary className="cursor-pointer">Lý do từ chối</summary>
-          <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{entry.reason}</p>
-        </details>
-      )}
-    </div>
+    <dialog
+      ref={dialog}
+      aria-labelledby="review-history-heading"
+      aria-describedby="review-history-artwork"
+      onCancel={onDismiss}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onDismiss();
+      }}
+      className="m-auto w-[calc(100%-1.5rem)] max-w-[480px] overflow-hidden rounded-[20px] bg-white p-0 text-[#0d0c22] shadow-2xl backdrop:bg-black/45"
+    >
+      <div className="flex max-h-[min(80dvh,640px)] flex-col">
+        <div className="flex shrink-0 items-center gap-3 border-b border-[#e7e7e9] py-4 pr-3 pl-4 sm:pl-6">
+          <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-[#fdedf3] text-[#ea4c89] sm:grid">
+            <History size={21} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="review-history-heading" className="text-base font-bold">Lịch sử xét duyệt</h2>
+            <p id="review-history-artwork" className="mt-1 line-clamp-2 text-[13px] wrap-anywhere text-[#6e6d7a]">{art.title}</p>
+          </div>
+          <button type="button" aria-label="Đóng lịch sử xét duyệt" onClick={onDismiss}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-[#6e6d7a] hover:bg-[#f3f3f6] focus-visible:outline-[#ea4c89]">
+            <X size={18} />
+          </button>
+        </div>
+        <ol className="min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:p-6">
+          {art.reviews?.map((entry) => (
+            <li key={entry.id} className="relative pb-6 pl-9 last:pb-0">
+              {entry !== art.reviews?.at(-1) && (
+                <span aria-hidden="true" className="absolute top-7 bottom-0 left-[13px] border-l border-[#e7e7e9]" />
+              )}
+              <span className={`absolute top-0 left-0 grid size-7 place-items-center rounded-full ${entry.reason ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
+                {entry.reason ? <X size={16} /> : <Check size={16} />}
+              </span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                <strong className={`text-sm leading-7 ${entry.reason ? "text-rose-700" : "text-emerald-700"}`}>{entry.reason ? "Từ chối" : "Đã duyệt"}</strong>
+                <time dateTime={entry.reviewed_at} title="Giờ Việt Nam" className="text-xs text-[#6e6d7a] tabular-nums">
+                  {reviewTime.format(new Date(entry.reviewed_at))}
+                </time>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-[13px] font-semibold wrap-anywhere">{entry.reviewer_name || "Chưa rõ người duyệt"}</span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#f3f3f6] px-2 py-0.5 text-xs font-medium text-[#524b63]">
+                  {entry.reviewer_role === "ADMIN" ? <><ShieldCheck size={14} /> Quản trị viên</>
+                    : entry.reviewer_role === "TEACHER" ? <><GraduationCap size={14} /> Giáo viên</>
+                    : "Chưa ghi nhận vai trò"}
+                </span>
+              </div>
+              {entry.reason && (
+                <p className="mt-2.5 rounded-r-lg border-l-2 border-rose-200 bg-[#faf9fb] px-3 py-2 text-[13px] leading-5 wrap-anywhere whitespace-pre-wrap text-[#524b63]">
+                  <span className="mb-0.5 block text-xs font-semibold">Lý do từ chối</span>
+                  {entry.reason}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+        <p className="shrink-0 border-t border-[#e7e7e9] px-4 py-3 text-xs text-[#6e6d7a] sm:px-6">
+          Vai trò được ghi nhận tại thời điểm xét duyệt
+        </p>
+      </div>
+    </dialog>
   );
 }
 
@@ -89,9 +155,10 @@ interface AdminArtworkManagerProps {
   initialThemes: Theme[];
   initialEvents: ExhibitionEvent[];
   initialUsers: Profile[];
+  initialLocations: ExhibitLocation[];
 }
 
-type AdminTab = "ARTWORKS" | "THEMES" | "EVENTS" | "USERS";
+type AdminTab = "ARTWORKS" | "THEMES" | "EVENTS" | "LOCATIONS" | "USERS";
 type StatusFilter = "ALL" | "PENDING" | "PUBLISHED" | "REJECTED" | "HIDDEN";
 
 interface FormState {
@@ -111,20 +178,13 @@ interface FormState {
 }
 
 
-const DEFAULT_LOCATIONS = [
-  "Sảnh trưng bày A",
-  "Phòng triển lãm B2",
-  "Studio Đồ họa C1",
-  "Khu trưng bày ngoài trời",
-];
-
 const EMPTY_FORM: FormState = {
   title: "",
   author_name: "",
   student_id: "",
   selection: {theme_ids: [], theme_suggestion: null},
   event_id: "",
-  exhibit_location_note: DEFAULT_LOCATIONS[0],
+  exhibit_location_note: "",
   exhibit_code: "",
   concept_description: "",
   status: "PUBLISHED",
@@ -173,6 +233,7 @@ export function AdminArtworkManager({
   initialThemes,
   initialEvents,
   initialUsers,
+  initialLocations,
 }: AdminArtworkManagerProps) {
   const isAdmin = admin.role === "ADMIN";
 
@@ -181,6 +242,7 @@ export function AdminArtworkManager({
     useState<AdminArtworkRecord[]>(initialArtworks);
   const [themes, setThemes] = useState<Theme[]>(initialThemes);
   const [events, setEvents] = useState<ExhibitionEvent[]>(initialEvents);
+  const [locations, setLocations] = useState(initialLocations);
   const [users, setUsers] = useState<Profile[]>(initialUsers);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -200,7 +262,7 @@ export function AdminArtworkManager({
   const [approvingTarget, setApprovingTarget] =
     useState<AdminArtworkRecord | null>(null);
   const [qrBatchEvent, setQrBatchEvent] = useState<ExhibitionEvent | null>(null);
-  const [approveLocation, setApproveLocation] = useState(DEFAULT_LOCATIONS[0]);
+  const [approveLocation, setApproveLocation] = useState("");
   const [approveCode, setApproveCode] = useState("");
   const [isApproving, setIsApproving] = useState(false);
 
@@ -212,6 +274,7 @@ export function AdminArtworkManager({
 
   // QR Modal
   const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<AdminArtworkRecord | null>(null);
 
   // Create / Edit Slide-Over Drawer State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -309,6 +372,10 @@ export function AdminArtworkManager({
   const filteredArtworks = matchingArtworks.filter(art => formatFilter === "ALL" || formatOf(art) === formatFilter);
 
   async function refreshAll() {
+    await loadQueue(true);
+  }
+
+  async function loadQueue(announce: boolean) {
     setIsRefreshing(true);
     try {
       const res = await fetch("/api/admin/artworks", { cache: "no-store" });
@@ -316,6 +383,7 @@ export function AdminArtworkManager({
         artworks?: AdminArtworkRecord[];
         themes?: Theme[];
         events?: ExhibitionEvent[];
+        locations?: ExhibitLocation[];
         error?: string;
       };
       if (!res.ok) throw new Error(json.error || "Tải lại thất bại.");
@@ -325,7 +393,9 @@ export function AdminArtworkManager({
       }
       if (json.themes) setThemes(json.themes);
       if (json.events) setEvents(json.events);
-      showToast("Đã đồng bộ dữ liệu mới nhất.");
+      if (json.locations) setLocations(json.locations);
+      if (announce) showToast("Đã đồng bộ dữ liệu mới nhất.");
+      return json.artworks;
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Lỗi đồng bộ dữ liệu.",
@@ -334,6 +404,25 @@ export function AdminArtworkManager({
     } finally {
       setIsRefreshing(false);
     }
+  }
+
+  async function navigateFromBell(id?: string, resolved?: boolean) {
+    const queue = await loadQueue(false);
+    if (!queue) return;
+    setActiveTab("ARTWORKS");
+    if (!id) {
+      setStatusFilter("PENDING");
+      setSearchQuery("");
+      setEventFilter("ALL");
+      setFormatFilter("ALL");
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const art = queue.find(item => item.id === id);
+    if (!art) showToast("Tác phẩm này không còn trong danh sách.", "error");
+    else if (!resolved && art.status === "PENDING") openApproveModal(art);
+    else if (art.reviews?.length) setHistoryTarget(art);
+    else showToast("Tác phẩm này đã được xử lý.");
   }
 
   async function handleSeedCurated() {
@@ -364,7 +453,7 @@ export function AdminArtworkManager({
 
   function openApproveModal(art: AdminArtworkRecord) {
     setApprovingTarget(art);
-    setApproveLocation(art.exhibit_location_note || DEFAULT_LOCATIONS[0]);
+    setApproveLocation(locations.find(place => place.active && place.name === art.exhibit_location_note)?.name ?? "");
     setApproveCode(art.exhibit_code || "");
   }
 
@@ -529,7 +618,7 @@ export function AdminArtworkManager({
       student_id: art.student_id ?? "",
       selection: {theme_ids: art.theme_ids,theme_suggestion: null},
       event_id: art.event_id ?? "",
-      exhibit_location_note: art.exhibit_location_note ?? DEFAULT_LOCATIONS[0],
+      exhibit_location_note: art.exhibit_location_note ?? "",
       exhibit_code: art.exhibit_code ?? "",
       concept_description: art.concept_description ?? "",
       status: art.status,
@@ -694,6 +783,7 @@ export function AdminArtworkManager({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <ReviewBell artworks={artworks} onNavigate={navigateFromBell} onError={showToast} />
             <GalleryThemeToggle />
             <Link
               href="/ranking"
@@ -712,11 +802,13 @@ export function AdminArtworkManager({
       <main className="mx-auto max-w-[1320px] px-5 pt-7 pb-20 sm:px-8">
         {/* Role Navigation Tabs */}
         <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-[#e7e7e9] pb-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={isAdmin
+            ? "grid w-full grid-cols-2 gap-2 max-sm:[&>button]:justify-center max-sm:[&>button]:gap-1 max-sm:[&>button]:px-1 max-sm:[&>button]:text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center"
+            : "flex flex-wrap items-center gap-2"}>
             <button
               type="button"
               onClick={() => setActiveTab("ARTWORKS")}
-              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
+              className={`col-span-2 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
                 activeTab === "ARTWORKS"
                   ? "bg-[#0d0c22] text-white"
                   : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
@@ -734,7 +826,7 @@ export function AdminArtworkManager({
             {isAdmin && (
               <>
                 <button type="button" onClick={()=>setActiveTab("THEMES")} aria-pressed={activeTab==="THEMES"}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] aria-pressed:bg-[#0d0c22] aria-pressed:text-white">Quản lý chủ đề ({themes.length})</button>
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] aria-pressed:bg-[#0d0c22] aria-pressed:text-white"><span className="sm:hidden">Chủ đề</span><span className="hidden sm:inline">Quản lý chủ đề</span> ({themes.length})</button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("EVENTS")}
@@ -751,6 +843,10 @@ export function AdminArtworkManager({
                   </span>
                 </button>
 
+                <button type="button" onClick={() => setActiveTab("LOCATIONS")} aria-pressed={activeTab === "LOCATIONS"}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] hover:bg-[#ecebf0] aria-pressed:bg-[#0d0c22] aria-pressed:text-white">
+                  <MapPin size={16} /> Nơi trưng bày
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("USERS")}
@@ -761,7 +857,7 @@ export function AdminArtworkManager({
                   }`}
                 >
                   <Users className="h-4 w-4" />
-                  <span>Phân quyền Giáo viên</span>
+                  <span>Phân quyền<span className="hidden sm:inline"> Giáo viên</span></span>
                 </button>
               </>
             )}
@@ -936,13 +1032,30 @@ export function AdminArtworkManager({
                         <th className="px-4 py-3">Tác phẩm</th>
                         <th className="px-4 py-3">Sinh viên</th>
                         <th className="px-4 py-3">Sự kiện & Vị trí</th>
-                        <th className="px-4 py-3">Trạng thái</th>
+                        <th className="hidden px-4 py-3 md:table-cell">Trạng thái</th>
                         <th className="px-4 py-3 text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f3f3f6] text-[13px]">
                       {filteredArtworks.map((art) => {
                         const isBusy = Boolean(togglingIds[art.id]);
+                        const status = (
+                          <div className="inline-flex items-center gap-1 whitespace-nowrap">
+                            {renderStatusBadge(art.status)}
+                            {!!art.reviews?.length && (
+                              <button
+                                type="button"
+                                aria-label={`Xem lịch sử xét duyệt của ${art.title}`}
+                                aria-haspopup="dialog"
+                                title="Lịch sử xét duyệt"
+                                onClick={() => setHistoryTarget(art)}
+                                className="grid size-10 cursor-pointer place-items-center rounded-full text-[#6e6d7a] transition-colors hover:bg-[#fdedf3] hover:text-[#ea4c89] focus-visible:outline-[#ea4c89] md:size-8"
+                              >
+                                <History size={16} />
+                              </button>
+                            )}
+                          </div>
+                        );
                         return (
                           <tr key={art.id} className="hover:bg-[#faf9fb]/60">
                             <td className="px-4 py-3.5">
@@ -978,7 +1091,8 @@ export function AdminArtworkManager({
                                       {art.vote_count}
                                     </span>
                                   </div>
-                                  {art.status === "REJECTED" &&
+                                  <div className="mt-1 md:hidden">{status}</div>
+                                  {art.status === "REJECTED" && !art.reviews?.length &&
                                     art.rejection_reason && (
                                       <p className="mt-1 line-clamp-1 text-[11px] text-rose-600">
                                         Lý do: {art.rejection_reason}
@@ -1021,22 +1135,7 @@ export function AdminArtworkManager({
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              {renderStatusBadge(art.status)}
-                              {art.reviews?.[0] && (
-                                <>
-                                  <ReviewInfo entry={art.reviews[0]} />
-                                  {art.reviews.length > 1 && (
-                                    <details className="mt-1 text-[11.5px] text-[#524b63]">
-                                      <summary className="cursor-pointer">Lịch sử trước đó ({art.reviews.length - 1})</summary>
-                                      {art.reviews.slice(1).map((entry) => (
-                                        <ReviewInfo key={entry.id} entry={entry} />
-                                      ))}
-                                    </details>
-                                  )}
-                                </>
-                              )}
-                            </td>
+                            <td className="hidden px-4 py-3.5 md:table-cell">{status}</td>
 
                             <td className="px-4 py-3.5 text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
@@ -1129,6 +1228,19 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {/* TAB 2: EVENTS (ADMIN ONLY)                                      */}
         {/* =============================================================== */}
+        {activeTab === "LOCATIONS" && isAdmin && (
+          <AdminLocationsPanel locations={locations} artworks={artworks} onSaved={(place, removed) => {
+            const previous = locations.find(item => item.id === place.id);
+            const next = locations.filter(item => item.id !== place.id);
+            if (!removed) next.push(place);
+            setLocations(next.sort((a, b) => a.name.localeCompare(b.name, "vi")));
+            if (previous && !removed && previous.name !== place.name) {
+              setArtworks(items => items.map(art => art.exhibit_location_note === previous.name
+                ? { ...art, exhibit_location_note: place.name } : art));
+            }
+            showToast(removed ? "Đã xóa nơi trưng bày." : "Đã lưu nơi trưng bày.");
+          }} />
+        )}
         {activeTab === "THEMES" && isAdmin && <AdminThemesPanel themes={themes} artworks={artworks} onRefresh={refreshAll} />}
 
         {activeTab === "EVENTS" && isAdmin && (
@@ -1200,25 +1312,7 @@ export function AdminArtworkManager({
               {approvingTarget.theme_suggestion && (isAdmin && approvingTarget.status==="PENDING" ?
                 <ThemeResolution art={approvingTarget} themes={themes} onResolved={refreshAll} /> :
                 <p className="text-sm text-amber-800">Đề xuất “{approvingTarget.theme_suggestion}” cần được quản trị viên xử lý trước khi duyệt.</p>)}
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Vị trí trưng bày *
-                </label>
-                <input
-                  type="text"
-                  required
-                  list="exhibit-location-suggestions"
-                  value={approveLocation}
-                  onChange={(e) => setApproveLocation(e.target.value)}
-                  placeholder="VD: Sảnh trưng bày A · Bảng 05"
-                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                />
-                <datalist id="exhibit-location-suggestions">
-                  {DEFAULT_LOCATIONS.map((loc) => (
-                    <option key={loc} value={loc} />
-                  ))}
-                </datalist>
-              </div>
+              <LocationSelect locations={locations} value={approveLocation} onChange={setApproveLocation} required />
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
@@ -1233,7 +1327,18 @@ export function AdminArtworkManager({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isApproving}
+                  onClick={() => {
+                    setApprovingTarget(null);
+                    openRejectModal(approvingTarget);
+                  }}
+                  className="mr-auto h-10 cursor-pointer rounded-full px-3 text-[13px] font-semibold text-rose-700 hover:bg-rose-50"
+                >
+                  Từ chối
+                </button>
                 <button
                   type="button"
                   onClick={() => setApprovingTarget(null)}
@@ -1243,7 +1348,7 @@ export function AdminArtworkManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={isApproving || !!approvingTarget.theme_suggestion}
+                  disabled={isApproving || !!approvingTarget.theme_suggestion || !approveLocation}
                   className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {isApproving && (
@@ -1522,20 +1627,11 @@ export function AdminArtworkManager({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Vị trí trưng bày
-                  </label>
-                  <input
-                    type="text"
+                  <LocationSelect
+                    locations={locations}
+                    required={editingArtwork?.status === "PENDING" && form.status === "PUBLISHED"}
                     value={form.exhibit_location_note}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        exhibit_location_note: e.target.value,
-                      }))
-                    }
-                    placeholder="VD: Sảnh A · Bảng 05"
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
+                    onChange={name => setForm(f => ({ ...f, exhibit_location_note: name }))}
                   />
                 </div>
                 <div>
@@ -1633,6 +1729,10 @@ export function AdminArtworkManager({
             </form>
           </div>
         </div>
+      )}
+
+      {historyTarget && (
+        <ReviewHistoryDialog art={historyTarget} onDismiss={() => setHistoryTarget(null)} />
       )}
 
       {/* Single Artwork QR Code Modal */}

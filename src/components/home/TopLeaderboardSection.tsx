@@ -1,8 +1,11 @@
 "use client";
 
+import { EventAwards } from "@/components/shared/EventAwards";
 import { CollectionBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
 
-import { useClientNow } from "@/hooks/useClientNow";
+import { rankingStatus } from "@/lib/events";
+import { rankedEntries, rankingHref } from "@/lib/ranking";
+import type { ExhibitionEvent } from "@/types/database";
 import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +13,8 @@ import { ArrowUpRight, Heart } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface TopLeaderboardSectionProps {
+  event: ExhibitionEvent | null;
+  now: number | null;
   artworks: GalleryArtwork[];
   likedIds: Record<string, boolean>;
   getDisplayVotes?: (artwork: GalleryArtwork) => number;
@@ -18,45 +23,43 @@ interface TopLeaderboardSectionProps {
 }
 
 export function TopLeaderboardSection({
+  event,
+  now: clientNowMs,
   artworks,
   likedIds,
   getDisplayVotes,
   onToggleLike,
   onSelectArtwork,
 }: TopLeaderboardSectionProps) {
-  const clientNowMs = useClientNow();
-  const topRanked = useMemo(() => {
-    return [...artworks]
-      .map((artwork) => ({
-        artwork,
-        votes: getDisplayVotes ? getDisplayVotes(artwork) : artwork.votesCount,
-        isLiked: Boolean(likedIds[artwork.id]),
-      }))
-      .sort((a, b) => b.votes - a.votes)
-      .slice(0, 5);
-  }, [artworks, likedIds, getDisplayVotes]);
-
-  if (topRanked.length === 0) return null;
+  const eventId = event?.id ?? "ALL";
+  const topRanked = useMemo(() =>
+    rankedEntries(artworks, eventId, getDisplayVotes, event?.award_results).slice(0, 5)
+      .map(entry => ({ ...entry, isLiked: Boolean(likedIds[entry.artwork.id]) })),
+    [artworks, eventId, likedIds, getDisplayVotes, event?.award_results]);
+  if (!event && !topRanked.length) return null;
 
   const leader = topRanked[0];
   const runnersUp = topRanked.slice(1);
-  const maxVotes = Math.max(leader.votes, 1);
+  const maxVotes = Math.max(leader?.votes ?? 0, 1);
 
   return (
     <section aria-labelledby="leaderboard-heading" className="mt-14">
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
-        <h2
-          id="leaderboard-heading"
-          className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
-        >
-          Top bình chọn
-        </h2>
-        <div className="flex items-center gap-4">
-          <span className="hidden text-[12px] font-normal text-[#98959f] sm:inline">
-            5 tác phẩm dẫn đầu bình chọn
-          </span>
+        <div className="min-w-0 flex-1 basis-52">
+          <h2
+            id="leaderboard-heading"
+            className="text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
+          >
+            Top bình chọn
+          </h2>
+          <p className="mt-1 text-[13px] break-words text-[#6e6d7a]">
+            {event?.name ?? "Tất cả sự kiện"} · {rankingStatus(event, clientNowMs)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {event && <EventAwards event={event} artworks={artworks}/>}
           <Link
-            href="/ranking"
+            href={rankingHref(eventId)}
             className="inline-flex items-center gap-1 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#0d0c22] hover:text-white"
           >
             <span>Xem không gian 3D</span>
@@ -65,7 +68,12 @@ export function TopLeaderboardSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+      {!leader ? (
+        <p className="rounded-xl bg-[#f3f3f6] p-6 text-center text-sm text-[#6e6d7a]">
+          Sự kiện chưa có tác phẩm được duyệt
+        </p>
+      ) : (
+      <div className={runnersUp.length ? "grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch" : ""}>
         {/* #1 Leading Artwork Showcase */}
         <div
           role="button"
@@ -100,8 +108,8 @@ export function TopLeaderboardSection({
                 aria-hidden="true"
                 className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]"
               />
-              <span className="tabular-nums">01</span>
-              <span className="font-normal text-[#6e6d7a]">Dẫn đầu</span>
+              <span className="tabular-nums">{String(leader.rank).padStart(2, "0")}</span>
+              <span className="font-normal text-[#6e6d7a]">{leader.rank === 1 ? "Dẫn đầu" : "Bình chọn"}</span>
             </span>
           </div>
 
@@ -149,9 +157,9 @@ export function TopLeaderboardSection({
         </div>
 
         {/* #02 - #05 Clean Hairline Editorial Ranked Rows */}
-        <div className="flex flex-col justify-between divide-y divide-[#e7e7e9] border-y border-[#e7e7e9] lg:col-span-7">
-          {runnersUp.map((entry, idx) => {
-            const rankNumber = String(idx + 2).padStart(2, "0");
+        {!!runnersUp.length && <div className="flex flex-col justify-between divide-y divide-[#e7e7e9] border-y border-[#e7e7e9] lg:col-span-7">
+          {runnersUp.map((entry) => {
+            const rankNumber = String(entry.rank).padStart(2, "0");
             const barWidthPct = Math.max(
               18,
               Math.round((entry.votes / maxVotes) * 100)
@@ -236,8 +244,9 @@ export function TopLeaderboardSection({
               </div>
             );
           })}
-        </div>
+        </div>}
       </div>
+      )}
     </section>
   );
 }

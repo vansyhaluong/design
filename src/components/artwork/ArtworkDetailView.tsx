@@ -1,5 +1,9 @@
 "use client";
 
+import { AwardBadges } from "@/components/shared/EventAwards";
+import type { ExhibitionEvent } from "@/types/database";
+import { rankingPhaseLabel } from "@/lib/events";
+import { rankedEntries, rankingHref } from "@/lib/ranking";
 import { CollectionBadge, CollectionVoteNote, collectionSize, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
@@ -29,11 +33,10 @@ import { useArtworkVoting } from "@/hooks/useArtworkVoting";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface ArtworkDetailViewProps {
+  event?: ExhibitionEvent;
   artwork: GalleryArtwork;
   relatedArtworks: GalleryArtwork[];
   rankedArtworks: GalleryArtwork[];
-  currentRank: number | null;
-  totalInRanking: number;
   profileSlot: ReactNode;
 }
 
@@ -45,14 +48,13 @@ function getAuthorInitials(name: string): string {
 }
 
 export function ArtworkDetailView({
+  event,
   artwork,
   relatedArtworks,
   rankedArtworks,
-  currentRank,
-  totalInRanking,
   profileSlot,
 }: ArtworkDetailViewProps) {
-  const clientNowMs = useClientNow();
+  const clientNowMs = useClientNow(15000);
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [isFullImageOpen, setIsFullImageOpen] = useState(false);
   const [imageCursor, setImageCursor] = useState({
@@ -77,21 +79,15 @@ export function ArtworkDetailView({
   const { likedIds, votingIds, voteErrorMsg, getDisplayVotes, toggleVote } =
     useArtworkVoting(votingPool);
 
-  const liveTopTen = useMemo(() => {
-    return [...rankedArtworks]
-      .map((item) => ({
-        artwork: item,
-        votes: getDisplayVotes(item),
-        isLiked: Boolean(likedIds[item.id]),
-      }))
-      .sort((a, b) => b.votes - a.votes)
-      .slice(0, 10)
-      .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
-  }, [rankedArtworks, likedIds, getDisplayVotes]);
-
-  const isCurrentInTopTen = liveTopTen.some(
-    (entry) => entry.artwork.id === artwork.id
+  const ranking = useMemo(
+    () => rankedEntries(rankedArtworks, artwork.eventId ?? "ALL", getDisplayVotes, event?.award_results),
+    [artwork.eventId, rankedArtworks, getDisplayVotes, event?.award_results],
   );
+  const currentRank = ranking.find(entry => entry.artwork.id === artwork.id)?.rank;
+  const totalInRanking = event?.award_results?.standings.length ?? ranking.length;
+  const liveTopTen = ranking.slice(0, 10).map(entry => ({
+    ...entry, isLiked: Boolean(likedIds[entry.artwork.id]),
+  }));
 
   // Escape & body scroll lock for ranking drawer / fullscreen image
   useEffect(() => {
@@ -199,7 +195,7 @@ export function ArtworkDetailView({
                 height={28}
                 className="h-7 w-7 shrink-0 object-contain"
               />
-              <span className="brand-title truncate text-[18px] font-bold leading-none text-[#0d0c22]">
+              <span className="school-name truncate text-[17px] text-[#0d0c22]">
                 Trường Cao Đẳng Công Nghệ Thủ Đức
               </span>
             </Link>
@@ -321,6 +317,7 @@ export function ArtworkDetailView({
                 {artwork.title}
               </h1>
 
+              <AwardBadges event={event} id={artwork.id}/>
               {/* Author Row */}
               <div className="mt-4 flex items-center gap-3">
                 <div
@@ -454,7 +451,7 @@ export function ArtworkDetailView({
                   className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#f3f3f6] px-2.5 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#e8e7ee] sm:px-3.5 sm:text-[12.5px]"
                 >
                   <Trophy className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
-                  <span>Xếp hạng</span>
+                  <span>Xếp hạng{currentRank && ` #${currentRank}`}</span>
                 </button>
               </div>
             </div>
@@ -606,12 +603,12 @@ export function ArtworkDetailView({
                 <div className="flex items-center gap-2">
                   <Trophy className="h-4 w-4 shrink-0 text-[#ea4c89]" />
                   <h2 className="truncate text-[15.5px] font-bold tracking-[-0.01em] text-[#0d0c22]">
-                    Bảng xếp hạng trực tiếp
+                    Bảng xếp hạng
                   </h2>
                 </div>
-                <p className="mt-0.5 truncate text-[12px] text-[#6e6d7a]">
-                  Top {liveTopTen.length} tác phẩm dẫn đầu
-                  {artwork.eventName ? ` — ${artwork.eventName}` : ""}
+                <p className="mt-0.5 line-clamp-2 break-words text-[12px] text-[#6e6d7a]">
+                  {artwork.eventName ?? "Tất cả sự kiện"}
+                  {artwork.eventId && ` · ${rankingPhaseLabel(eventPhase)}`}
                 </p>
               </div>
               <button
@@ -624,7 +621,11 @@ export function ArtworkDetailView({
               </button>
             </div>
 
-            {!isCurrentInTopTen && currentRank !== null && (
+            <Link href={rankingHref(artwork.eventId)} className="flex items-center justify-between gap-2 border-b border-[#ecebf0] px-5 py-3 text-[13px] font-semibold text-[#0d0c22] hover:underline">
+              Xem bảng xếp hạng 3D
+              <ArrowRight className="h-4 w-4 text-[#ea4c89]" />
+            </Link>
+            {currentRank && (
               <div className="shrink-0 border-b border-[#ecebf0] bg-[#faf9fb] px-5 py-3">
                 <div className="flex items-center justify-between gap-3 text-[12.5px]">
                   <span className="font-medium text-[#524b63]">

@@ -1,5 +1,7 @@
 import { listThemes } from "@/lib/theme-server";
+import { listExhibitLocations } from "@/lib/exhibit-locations";
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
 import { isAdminEmail, requireReviewer } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -28,11 +30,12 @@ export const metadata: Metadata = {
 };
 
 async function AdminArtworkStream() {
+  await io();
   const actor = await requireReviewer();
   const supabaseAdmin = createSupabaseAdminClient();
   const isAdmin = actor.role === "ADMIN";
 
-  const [artworksRes, initialThemes, eventsRes, usersRes] = await Promise.all([
+  const [artworksRes, initialThemes, eventsRes, usersRes, locations] = await Promise.all([
     supabaseAdmin
       .from("artworks")
       .select(REVIEW_QUEUE_SELECT)
@@ -48,6 +51,7 @@ async function AdminArtworkStream() {
           .select("id, email, full_name, avatar_url, role, created_at")
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as Profile[] }),
+    listExhibitLocations(),
   ]);
 
   const mappedArtworks: AdminArtworkRecord[] = (
@@ -75,6 +79,7 @@ async function AdminArtworkStream() {
       initialThemes={initialThemes}
       initialEvents={initialEvents}
       initialUsers={initialUsers}
+      initialLocations={locations}
     />
   );
 }

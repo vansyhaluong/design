@@ -1,5 +1,6 @@
 import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { submissionLink } from "@/lib/submission-link";
@@ -29,11 +30,13 @@ export const metadata: Metadata = {
 type StudioPageProps = PageProps<"/my-artworks">;
 
 async function MyArtworksStream({ searchParams }: StudioPageProps) {
-  const { submit, event } = await searchParams;
+  const { submit, event, decision } = await searchParams;
   const openSubmission = submit === "1";
+  const decisionId = !openSubmission && typeof decision === "string" ? decision : undefined;
+  const studioPath = decisionId ? `/my-artworks?decision=${encodeURIComponent(decisionId)}` : "/my-artworks";
   const eventId = openSubmission && typeof event === "string" ? event : undefined;
   const user = await requireUser({
-    nextPath: openSubmission ? submissionLink(eventId) : "/my-artworks",
+    nextPath: openSubmission ? submissionLink(eventId) : studioPath,
   });
   const admin = createSupabaseAdminClient();
 
@@ -46,7 +49,7 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
     admin
       .from("events")
       .select(
-        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
+        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at, prizes, award_results"
       )
       .order("starts_at", { ascending: false }),
     listThemes(false),
@@ -55,6 +58,11 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
   const mappedArtworks: AdminArtworkRecord[] = (
     (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
   ).map(mapJoinedArtworkRow);
+  // Resolve only against this user's current submissions, including old notifications.
+  const target = decisionId && mappedArtworks.find(art => art.reviews?.some(r => r.id === decisionId));
+  if (target && target.status === "PUBLISHED" && target.reviews?.[0]?.id === decisionId) {
+    redirect(`/artwork/${encodeURIComponent(target.slug)}`);
+  }
   const initialArtworks = attachArtworkImages(
     mappedArtworks,
     await fetchImagesForArtworks(mappedArtworks.map((artwork) => artwork.id))
@@ -67,7 +75,8 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
 
   return (
     <MyArtworksStudio
-      key={openSubmission ? submissionLink(eventId) : "studio"}
+      key={openSubmission ? submissionLink(eventId) : studioPath}
+      decisionId={target ? decisionId : undefined}
       openSubmission={openSubmission}
       initialEventId={eventId}
       user={user}

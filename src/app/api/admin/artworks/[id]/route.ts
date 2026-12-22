@@ -1,4 +1,5 @@
 import { validateThemes } from "@/lib/theme-server";
+import { validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireReviewer } from "@/lib/auth";
@@ -55,7 +56,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: findErr } = await admin
       .from("artworks")
-      .select("id, status, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
+      .select("id, status, exhibit_location_note, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
       .eq("id", id)
       .single();
 
@@ -108,9 +109,12 @@ export async function PATCH(
 
       applyRejectionReason(body.rejection_reason);
 
-      if (body.exhibit_location_note !== undefined) {
-        updatePayload.exhibit_location_note =
-          String(body.exhibit_location_note ?? "").trim() || null;
+      const approving = existing.status === "PENDING" && updatePayload.status === "PUBLISHED";
+      if (body.exhibit_location_note !== undefined || approving) {
+        updatePayload.exhibit_location_note = await validateLocation(
+          body.exhibit_location_note === undefined ? existing.exhibit_location_note : body.exhibit_location_note,
+          approving, existing.exhibit_location_note
+        );
       }
 
       if (body.exhibit_code !== undefined) {
@@ -152,8 +156,6 @@ export async function PATCH(
         String(formData.get("student_id") ?? "").trim() || null;
       updatePayload.concept_description =
         String(formData.get("concept_description") ?? "").trim() || null;
-      updatePayload.exhibit_location_note =
-        String(formData.get("exhibit_location_note") ?? "").trim() || null;
       updatePayload.exhibit_code =
         String(formData.get("exhibit_code") ?? "").trim() || null;
       updatePayload.event_id =
@@ -167,6 +169,11 @@ export async function PATCH(
         : existing.status;
       if (requiresReopening(finalStatus)) return rejectedConflict();
       updatePayload.status = finalStatus;
+      updatePayload.exhibit_location_note = await validateLocation(
+        formData.get("exhibit_location_note") ?? existing.exhibit_location_note,
+        existing.status === "PENDING" && finalStatus === "PUBLISHED",
+        existing.exhibit_location_note
+      );
       applyRejectionReason(formData.get("rejection_reason"));
       if (finalStatus !== "REJECTED") updatePayload.rejection_reason = null;
 
@@ -248,6 +255,7 @@ export async function PATCH(
     const { data, error } = await admin
       .from("artworks")
       .update(updatePayload)
+      .setHeader("x-artwork-review-role", actor.role)
       .eq("id", id)
       .eq("status", existing.status)
       .select(ARTWORK_ADMIN_SELECT)

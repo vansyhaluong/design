@@ -197,6 +197,7 @@ export async function PATCH(
     const { data, error } = await admin
       .from("artworks")
       .update(updatePayload)
+      .setHeader("x-author-submission", user.id)
       .eq("submitted_by", user.id)
       .in("status", ["PENDING","REJECTED"])
       .eq("id", id)

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
-  CURATED_ARTWORKS,
   getHomeGalleryArtworks,
   getPublicExhibitionEvents,
 } from "@/lib/gallery-data";
@@ -39,13 +38,7 @@ async function RankingStream() {
 export default function RankingPage() {
   return (
     <Suspense
-      fallback={
-        <SpatialRankingExperience
-          artworks={CURATED_ARTWORKS}
-          events={[]}
-          profileSlot={<TopRightProfileSkeleton />}
-        />
-      }
+      fallback={<div className="gallery-page gallery-surface grid h-dvh place-items-center" role="status">Đang tải bảng xếp hạng…</div>}
     >
       <RankingStream />
     </Suspense>

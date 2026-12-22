@@ -1,0 +1,28 @@
+import type { Results } from "@/lib/awards";
+import type { GalleryArtwork } from "@/lib/gallery-data";
+
+export function rankingHref(eventId?: string | null) {
+  return "/ranking?event=" + encodeURIComponent(eventId || "ALL");
+}
+
+export function rankedEntries(
+  artworks: GalleryArtwork[],
+  eventId: string,
+  getVotes: (item: GalleryArtwork) => number = item => item.votesCount,
+  results?: Results | null,
+) {
+  if (eventId !== "ALL" && results) {
+    const visible = new Map(artworks.filter(item => item.isRealDbRecord && item.eventId === eventId)
+      .map(item => [item.id, item]));
+    return results.standings.flatMap(({ id, votes }, index) => {
+      const artwork = visible.get(id);
+      return artwork ? [{ artwork, votes, rank: index + 1 }] : [];
+    });
+  }
+  return artworks
+    .filter(item => item.isRealDbRecord && (eventId === "ALL" || item.eventId === eventId))
+    .map(artwork => ({ artwork, votes: getVotes(artwork) }))
+    // Preserve the gallery's newest-first order for equal vote totals.
+    .sort((a, b) => b.votes - a.votes)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+}

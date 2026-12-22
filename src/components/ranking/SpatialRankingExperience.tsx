@@ -1,5 +1,9 @@
 "use client";
 
+import { EventAwards } from "@/components/shared/EventAwards";
+import { useSearchParams } from "next/navigation";
+import { rankingStatus, resolveRankingEvent } from "@/lib/events";
+import { rankedEntries, rankingHref } from "@/lib/ranking";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 import {
@@ -76,7 +80,11 @@ export function SpatialRankingExperience({
   profileSlot,
 }: SpatialRankingExperienceProps) {
   const isDark = useGalleryDarkMode();
-  const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
+  const clientNowMs = useClientNow(15000);
+  const requestedEvent = useSearchParams().get("event");
+  const selectedEvent = resolveRankingEvent(events, requestedEvent, clientNowMs);
+  const selectedEventId = selectedEvent?.id ?? "ALL";
+  const status = rankingStatus(selectedEvent, clientNowMs);
   const [isEventMenuOpen, setIsEventMenuOpen] = useState(false);
   const eventMenuRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0); // 0 = #01 (apex), N-1 = #10 (base)
@@ -85,7 +93,7 @@ export function SpatialRankingExperience({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lightboxArtworkId, setLightboxArtworkId] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
-  const clientNowMs = useClientNow();
+
 
   const {
     likedIds,
@@ -118,34 +126,14 @@ export function SpatialRankingExperience({
     [toggleVote]
   );
 
-  const eventFilteredArtworks = useMemo(() => {
-    if (selectedEventId === "ALL") return artworks;
-    const filtered = artworks.filter((a) => a.eventId === selectedEventId);
-    return filtered.length > 0 ? filtered : artworks;
-  }, [artworks, selectedEventId]);
-
-  const selectedEventHasNoWorks = useMemo(() => {
-    if (selectedEventId === "ALL") return false;
-    return !artworks.some((a) => a.eventId === selectedEventId);
-  }, [artworks, selectedEventId]);
-
-  // Descending Top 10 ranked list (#01 at index 0 -> #10 at base)
-  const rankedList = useMemo<RankedEntry[]>(() => {
-    return [...eventFilteredArtworks]
-      .map((artwork) => {
-        const isLiked = Boolean(likedIds[artwork.id]);
-        return {
-          artwork,
-          votes: getDisplayVotes(artwork),
-          isLiked,
-          rank: 1,
-          rgb: parseRgbFromGlow(artwork.glowColor),
-        };
-      })
-      .sort((a, b) => b.votes - a.votes)
-      .slice(0, 10)
-      .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
-  }, [eventFilteredArtworks, likedIds, getDisplayVotes]);
+  const rankedList = useMemo<RankedEntry[]>(() =>
+    rankedEntries(artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results).slice(0, 10)
+      .map(entry => ({
+        ...entry,
+        isLiked: Boolean(likedIds[entry.artwork.id]),
+        rgb: parseRgbFromGlow(entry.artwork.glowColor),
+      })),
+    [artworks, selectedEventId, likedIds, getDisplayVotes, selectedEvent?.award_results]);
 
   const count = rankedList.length;
   const maxProgress = Math.max(0, count - 1);
@@ -208,6 +196,15 @@ export function SpatialRankingExperience({
   useEffect(() => {
     animRef.current.count = count;
   }, [count]);
+
+  function selectEvent(id: string) {
+    window.history.replaceState(null, "", rankingHref(id));
+    setActiveIndex(0);
+    setFocusedIndex(null);
+    setIsAutoTouring(false);
+    setIsEventMenuOpen(false);
+    Object.assign(animRef.current, { progress: 0, targetProgress: 0, targetOrbitYaw: 0 });
+  }
 
   const scheduleSnap = useCallback(() => {
     if (snapTimerRef.current !== null) {
@@ -321,13 +318,15 @@ export function SpatialRankingExperience({
   // Keyboard navigation
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (lightboxArtworkId) return;
+      if (lightboxArtworkId || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
-        if (isDrawerOpen) setIsDrawerOpen(false);
+        if (isEventMenuOpen) setIsEventMenuOpen(false);
+        else if (isDrawerOpen) setIsDrawerOpen(false);
         else setFocusedIndex(null);
         return;
       }
-      if (isDrawerOpen) return;
+      if (isDrawerOpen || isEventMenuOpen || !count) return;
+      if (e.code === "Space" && e.target instanceof HTMLElement && e.target.closest("button, a")) return;
 
       if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
@@ -342,7 +341,7 @@ export function SpatialRankingExperience({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [flyToRankIndex, isDrawerOpen, lightboxArtworkId]);
+  }, [count, flyToRankIndex, isDrawerOpen, isEventMenuOpen, lightboxArtworkId]);
 
   // Master 60fps 3D Helix Animation Loop
   useEffect(() => {
@@ -523,6 +522,7 @@ export function SpatialRankingExperience({
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/"
+            aria-label="Về trang chủ"
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors ${
               isDark
                 ? "bg-white/[0.08] text-white/85 hover:bg-white/[0.15] hover:text-white"
@@ -535,7 +535,7 @@ export function SpatialRankingExperience({
 
           <Link
             href="/"
-            className={`brand-title hidden md:inline-flex items-center gap-2.5 text-[18.5px] font-bold leading-none ${
+            className={`school-name hidden min-w-0 items-center gap-2.5 text-[16px] lg:inline-flex xl:text-[17px] ${
               isDark ? "text-white" : "text-[#0d0c22]"
             }`}
           >
@@ -553,7 +553,7 @@ export function SpatialRankingExperience({
         {/* Center: Clean Exhibition Ranking Status Pill + Event Filter */}
         <div className="flex min-w-0 items-center gap-2">
           <div
-            className={`hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors sm:flex ${
+            className={`hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors xl:flex ${
               isDark
                 ? "bg-white/[0.07] text-white/90 ring-1 ring-white/[0.1]"
                 : "bg-black/[0.05] text-[#0d0c22] ring-1 ring-black/[0.06]"
@@ -566,24 +566,23 @@ export function SpatialRankingExperience({
           </div>
 
           {events.length > 0 && (
-            <div ref={eventMenuRef} className="relative shrink-0">
+            <div ref={eventMenuRef} className="relative min-w-0">
               <button
                 type="button"
                 aria-expanded={isEventMenuOpen}
-                aria-label="Lọc bảng xếp hạng theo sự kiện"
+                title={selectedEvent?.name ?? "Tất cả sự kiện"}
+                aria-label={`Lọc bảng xếp hạng theo sự kiện · ${selectedEvent?.name ?? "Tất cả sự kiện"}`}
                 onClick={() => setIsEventMenuOpen((prev) => !prev)}
-                className={`inline-flex h-9 max-w-[175px] cursor-pointer items-center gap-2 rounded-full px-3 text-[12px] font-medium transition-colors sm:h-8 sm:max-w-[200px] ${
+                className={`inline-flex w-full max-w-[min(42vw,210px)] cursor-pointer items-center gap-2 rounded-full px-3 text-[12px] font-medium transition-colors h-11 sm:max-w-[250px] ${
                   isDark
                     ? "bg-white/[0.08] text-white ring-1 ring-white/[0.12] hover:bg-white/[0.14]"
                     : "bg-black/[0.05] text-[#0d0c22] ring-1 ring-black/[0.06] hover:bg-black/[0.09]"
                 }`}
               >
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
-                <span className="truncate">
-                  {selectedEventId === "ALL"
-                    ? "Tất cả sự kiện"
-                    : (events.find((ev) => ev.id === selectedEventId)?.name ??
-                      "Tất cả sự kiện")}
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block truncate">{selectedEvent?.name ?? "Tất cả sự kiện"}</span>
+                  <span className="block truncate text-[10px] opacity-75">{status}</span>
                 </span>
                 <ChevronDown
                   aria-hidden="true"
@@ -595,7 +594,7 @@ export function SpatialRankingExperience({
 
               {isEventMenuOpen && (
                 <div
-                  className={`absolute left-1/2 z-50 mt-2 w-56 -translate-x-1/2 rounded-xl p-1.5 shadow-xl ring-1 backdrop-blur-xl ${
+                  className={`absolute left-1/2 z-50 mt-2 max-h-[65dvh] w-[min(76vw,300px)] -translate-x-1/2 overflow-y-auto rounded-xl p-1.5 shadow-xl ring-1 backdrop-blur-xl ${
                     isDark
                       ? "bg-[#191919]/95 text-white ring-white/12"
                       : "bg-white text-[#0d0c22] ring-black/[0.08]"
@@ -603,14 +602,7 @@ export function SpatialRankingExperience({
                 >
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedEventId("ALL");
-                      setActiveIndex(0);
-                      setFocusedIndex(null);
-                      animRef.current.targetProgress = 0;
-                      animRef.current.targetOrbitYaw = 0;
-                      setIsEventMenuOpen(false);
-                    }}
+                    onClick={() => selectEvent("ALL")}
                     className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
                       selectedEventId === "ALL"
                         ? isDark
@@ -630,14 +622,7 @@ export function SpatialRankingExperience({
                     <button
                       key={ev.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedEventId(ev.id);
-                        setActiveIndex(0);
-                        setFocusedIndex(null);
-                        animRef.current.targetProgress = 0;
-                        animRef.current.targetOrbitYaw = 0;
-                        setIsEventMenuOpen(false);
-                      }}
+                      onClick={() => selectEvent(ev.id)}
                       className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
                         selectedEventId === ev.id
                           ? isDark
@@ -648,7 +633,10 @@ export function SpatialRankingExperience({
                             : "text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
                       }`}
                     >
-                      <span className="truncate">{ev.name}</span>
+                      <span className="min-w-0 break-words">
+                        {ev.name}
+                        <span className="block text-[11px] opacity-75">{rankingStatus(ev, clientNowMs)}</span>
+                      </span>
                       {selectedEventId === ev.id && (
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
                       )}
@@ -659,11 +647,6 @@ export function SpatialRankingExperience({
             </div>
           )}
 
-          {selectedEventHasNoWorks && (
-            <span className="hidden rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium text-amber-300 lg:inline">
-              Sự kiện chưa có bài duyệt — đang hiện tất cả
-            </span>
-          )}
         </div>
 
         {/* Right: Theme Toggle + Drawer + Profile */}
@@ -675,6 +658,7 @@ export function SpatialRankingExperience({
           <button
             type="button"
             aria-label="Mở bảng xếp hạng"
+            disabled={!count}
             onClick={() => setIsDrawerOpen(true)}
             className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${
               isDark
@@ -686,9 +670,14 @@ export function SpatialRankingExperience({
             <span className="hidden lg:inline">Bảng xếp hạng</span>
           </button>
 
-          <div className="gallery-controls hidden sm:block">{profileSlot}</div>
+          <div className="gallery-controls hidden lg:block">{profileSlot}</div>
         </div>
       </header>
+      {selectedEvent && (
+        <div data-ui-overlay className="fixed top-[78px] right-4 z-30 sm:right-6">
+          <EventAwards key={selectedEvent.id} event={selectedEvent} artworks={artworks}/>
+        </div>
+      )}
 
       {/* =================================================================== */}
       {/* 3D HELIX SCULPTURAL TOWER STAGE                                     */}
@@ -703,6 +692,7 @@ export function SpatialRankingExperience({
       >
         <div
           ref={sceneRef}
+          hidden={!count}
           className="absolute inset-0"
           style={{ transformStyle: "preserve-3d" }}
         >
@@ -869,6 +859,13 @@ export function SpatialRankingExperience({
       </div>
 
       {/* =================================================================== */}
+      {!count && (
+        <div role="status" className="absolute inset-0 grid place-content-center gap-2 px-6 text-center">
+          <Trophy className="mx-auto h-7 w-7 text-[#ea4c89]" />
+          <h2 className="max-w-md text-lg font-semibold break-words">{selectedEvent?.name ?? "Bảng xếp hạng"}</h2>
+          <p className="text-sm opacity-75">{selectedEvent ? "Sự kiện chưa có tác phẩm được duyệt" : "Chưa có tác phẩm để xếp hạng"}</p>
+        </div>
+      )}
       {/* FLOATING LEFT TELEMETRY CARD (ACTIVE / FOCUSED ARTWORK)             */}
       {/* =================================================================== */}
       {displayEntry && (
@@ -893,7 +890,7 @@ export function SpatialRankingExperience({
               {displayEntry.rank === 1 && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
               )}
-              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {count}</span>
+              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? count}</span>
             </span>
             <CollectionBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>
@@ -990,6 +987,7 @@ export function SpatialRankingExperience({
       )}
 
       {/* =================================================================== */}
+      {count > 0 && <>
       {/* RIGHT VERTICAL TOWER ALTIMETER (#01 AT TOP -> #10 AT BASE)          */}
       {/* =================================================================== */}
       <div
@@ -1123,6 +1121,7 @@ export function SpatialRankingExperience({
       </div>
 
       {/* =================================================================== */}
+      </>}
       {/* ACCESSIBLE RANKING DRAWER (#01 - #10 QUICK JUMP & VOTE)             */}
       {/* =================================================================== */}
       {isDrawerOpen && (
@@ -1149,13 +1148,13 @@ export function SpatialRankingExperience({
               }`}
             >
               <div>
-                <h2 className="text-[15.5px] font-semibold tracking-[-0.01em]">Bảng xếp hạng trực tiếp</h2>
+                <h2 className="text-[15.5px] font-semibold tracking-[-0.01em]">Bảng xếp hạng · {status}</h2>
                 <p
                   className={`text-[11.5px] ${
                     isDark ? "text-white/55" : "text-[#6e6d7a]"
                   }`}
                 >
-                  Bấm vào bất kỳ tác phẩm nào để xoay tháp tới tầng đó
+                  {selectedEvent?.name ?? "Tất cả sự kiện"}
                 </p>
               </div>
               <button

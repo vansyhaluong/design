@@ -1,4 +1,5 @@
 import { listThemes, validateThemes } from "@/lib/theme-server";
+import { listExhibitLocations, validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireReviewer } from "@/lib/auth";
@@ -39,7 +40,7 @@ export async function GET() {
 
   try {
     const admin = createSupabaseAdminClient();
-    const [artworksRes, themes, eventsRes] = await Promise.all([
+    const [artworksRes, themes, eventsRes, locations] = await Promise.all([
       admin
         .from("artworks")
         .select(REVIEW_QUEUE_SELECT)
@@ -49,6 +50,7 @@ export async function GET() {
         .from("events")
         .select(EVENT_SELECT)
         .order("starts_at", { ascending: false }),
+      listExhibitLocations(),
     ]);
 
     if (artworksRes.error) {
@@ -70,6 +72,7 @@ export async function GET() {
       artworks: attachArtworkImages(artworks, await fetchImagesForArtworks(artworks.map(a => a.id))),
       themes,
       events,
+      locations,
     });
   } catch (err) {
     return NextResponse.json(
@@ -104,8 +107,7 @@ export async function POST(request: Request) {
     const eventId = String(formData.get("event_id") ?? "").trim() || null;
     const conceptDescription =
       String(formData.get("concept_description") ?? "").trim() || null;
-    const exhibitLocation =
-      String(formData.get("exhibit_location_note") ?? "").trim() || null;
+    const exhibitLocation = await validateLocation(formData.get("exhibit_location_note"), false);
     const exhibitCode =
       String(formData.get("exhibit_code") ?? "").trim() || null;
     const rawMediaType = String(formData.get("media_type") ?? "IMAGE").toUpperCase();
@@ -211,6 +213,7 @@ export async function POST(request: Request) {
         rejection_reason: rejectionReason,
         vote_count: 0,
       })
+      .setHeader("x-artwork-review-role", actor.role)
       .select(ARTWORK_ADMIN_SELECT)
       .single();
 

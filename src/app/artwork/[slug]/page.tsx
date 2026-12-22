@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ImageOff } from "lucide-react";
-import { getPublicArtworkBySlug } from "@/lib/gallery-data";
+import { getPublicArtworkBySlug, getPublicExhibitionEvents } from "@/lib/gallery-data";
 import { ArtworkDetailView } from "@/components/artwork/ArtworkDetailView";
 import {
   HomeProfileServer,
@@ -25,8 +25,9 @@ async function ArtworkDetailStream({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { artwork, related, rankedArtworks, currentRank, totalInRanking } =
-    await getPublicArtworkBySlug(slug);
+  const [{ artwork, related, rankedArtworks }, events] = await Promise.all([
+    getPublicArtworkBySlug(slug), getPublicExhibitionEvents(),
+  ]);
 
   if (!artwork) {
     return (
@@ -56,11 +57,10 @@ async function ArtworkDetailStream({
 
   return (
     <ArtworkDetailView
+      event={events.find(item => item.id === artwork.eventId)}
       artwork={artwork}
       relatedArtworks={related}
       rankedArtworks={rankedArtworks}
-      currentRank={currentRank}
-      totalInRanking={totalInRanking}
       profileSlot={
         <Suspense fallback={<TopRightProfileSkeleton />}>
           <HomeProfileServer />
