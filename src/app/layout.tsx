@@ -4,6 +4,7 @@ import {
   Be_Vietnam_Pro,
   Dancing_Script,
   JetBrains_Mono,
+  Lora,
   Mona_Sans,
   Pacifico,
 } from "next/font/google";
@@ -15,6 +16,13 @@ const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const schoolName = Lora({
+  variable: "--font-lora",
+  subsets: ["latin", "vietnamese"],
+  weight: "600",
   display: "swap",
 });
 
@@ -61,7 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${monaSans.variable} ${beVietnamPro.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${beVietnamPro.variable} ${schoolName.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: `

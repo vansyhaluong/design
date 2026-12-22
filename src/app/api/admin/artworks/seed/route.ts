@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { CURATED_ARTWORKS } from "@/lib/gallery-data";
 import { listThemes } from "@/lib/theme-server";
+import { listExhibitLocations } from "@/lib/exhibit-locations";
 
 export async function POST() {
   try {
@@ -23,7 +24,7 @@ export async function POST() {
       (existingRows ?? []).map((r: { slug: string }) => r.slug)
     );
 
-    const themes = await listThemes();
+    const [themes, locations] = await Promise.all([listThemes(), listExhibitLocations()]);
     if (!themes.length) throw new Error("Hãy tạo chủ đề trước khi nạp bài mẫu.");
     let insertedCount = 0;
 
@@ -45,7 +46,7 @@ export async function POST() {
         cover_storage_path: null,
         status: "PUBLISHED",
         exhibit_mode: "EXHIBITED",
-        exhibit_location_note: item.location,
+        exhibit_location_note: locations.find(l => l.active && l.name === item.location)?.name ?? null,
         vote_count: item.votesCount,
       });
 

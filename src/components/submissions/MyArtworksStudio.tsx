@@ -1,6 +1,9 @@
 "use client";
 
+import { AwardBadges } from "@/components/shared/EventAwards";
+
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
+import { ReviewBell } from "@/components/shared/ReviewBell";
 
 import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft } from "@/components/shared/ArtworkDraft";
@@ -58,7 +61,7 @@ const reviewDate = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit", minute: "2-digit",
 });
 
-function ReviewHistory({ reviews }: { reviews: ArtworkReview[] }) {
+function ReviewHistory({ reviews, decisionId }: { reviews: ArtworkReview[]; decisionId?: string }) {
   return (
     <details className="group mt-3 rounded-xl border border-[#e7e7e9] text-[12px]">
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 font-semibold text-[#524b63] hover:bg-[#faf9fb] focus-visible:outline-[#ea4c89] [&::-webkit-details-marker]:hidden">
@@ -68,7 +71,7 @@ function ReviewHistory({ reviews }: { reviews: ArtworkReview[] }) {
       </summary>
       <ol className="max-h-64 divide-y divide-[#f3f3f6] overflow-y-auto px-3">
         {reviews.map((review) => (
-          <li key={review.id} className="py-2.5">
+          <li key={review.id} id={`decision-${review.id}`} className={`scroll-mt-24 py-2.5 ${decisionId === review.id ? "bg-[#fdedf3]/45" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-1">
               {review.reason ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
@@ -96,6 +99,7 @@ function ReviewHistory({ reviews }: { reviews: ArtworkReview[] }) {
 }
 
 interface MyArtworksStudioProps {
+  decisionId?: string;
   openSubmission?: boolean;
   initialEventId?: string;
   user: AuthUser;
@@ -117,6 +121,7 @@ interface SubmissionFormState {
 
 
 export function MyArtworksStudio({
+  decisionId,
   openSubmission = false,
   initialEventId,
   user,
@@ -126,8 +131,12 @@ export function MyArtworksStudio({
 }: MyArtworksStudioProps) {
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
+  const initialEdit = decisionId ? initialArtworks.find(art =>
+    art.status === "REJECTED" && art.reviews?.[0]?.id === decisionId &&
+    initialEvents.some(event => event.id === art.event_id && event.phase === "ACTIVE")
+  ) : undefined;
   const [editingArtwork, setEditingArtwork] =
-    useState<AdminArtworkRecord | null>(null);
+    useState<AdminArtworkRecord | null>(initialEdit ?? null);
   const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -160,14 +169,26 @@ export function MyArtworksStudio({
   const requestedEvent = initialEventId
     ? activeEvents.find(event => event.id === initialEventId)
     : activeEvents[0];
-  const [isDrawerOpen, setIsDrawerOpen] = useState(openSubmission && !!requestedEvent);
-  const [form, setForm] = useState<SubmissionFormState>(() => ({
+  function editForm(art: AdminArtworkRecord): SubmissionFormState {
+    return {
+      event_id: art.event_id ?? activeEvents[0]?.id ?? "",
+      title: art.title,
+      author_name: art.author_name,
+      student_id: art.student_id ?? "",
+      selection: {theme_ids: art.theme_ids.filter(id => themes.some(t=>t.id===id)),theme_suggestion: art.theme_suggestion ?? null},
+      concept_description: art.concept_description ?? "",
+      media_type: formatOf(art),
+      youtube_url: art.youtube_url ?? "",
+    };
+  }
+  const [isDrawerOpen, setIsDrawerOpen] = useState(!!initialEdit || (openSubmission && !!requestedEvent));
+  const [form, setForm] = useState<SubmissionFormState>(() => initialEdit ? editForm(initialEdit) : ({
     ...buildEmptyForm(),
     event_id: requestedEvent?.id ?? "",
   }));
 
   const selectedEvent = activeEvents.find(event => event.id === form.event_id);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(initialEdit?.media_type === "VIDEO" ? initialEdit.cover_image_url : null);
 
   const [isResolvingYt, setIsResolvingYt] = useState(false);
   const [ytResolvedMeta, setYtResolvedMeta] = useState<{
@@ -182,7 +203,7 @@ export function MyArtworksStudio({
     tone: "ok" | "error";
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const draft = useArtworkDraft(form.media_type, setFormError);
+  const draft = useArtworkDraft(form.media_type, setFormError, initialEdit);
 
   const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
@@ -200,13 +221,23 @@ export function MyArtworksStudio({
   }, []);
 
   const submissionDialog = useRef<HTMLDialogElement>(null);
+  const handledDecision = useRef(false);
   useEffect(() => {
-    if (!openSubmission || isDrawerOpen) return;
+    if ((!openSubmission && !decisionId) || isDrawerOpen) return;
+    if (decisionId) {
+      if (handledDecision.current) return;
+      handledDecision.current = true;
+      const row = document.getElementById(`decision-${decisionId}`);
+      const history = row?.closest("details");
+      if (history) history.open = true;
+      row?.scrollIntoView({ block: "center" });
+    }
     const url = new URL(window.location.href);
+    url.searchParams.delete("decision");
     url.searchParams.delete("submit");
     url.searchParams.delete("event");
     window.history.replaceState(null, "", url);
-  }, [openSubmission, isDrawerOpen]);
+  }, [openSubmission, decisionId, isDrawerOpen]);
 
   useEffect(() => {
     const dialog = submissionDialog.current;
@@ -232,16 +263,7 @@ export function MyArtworksStudio({
 
   function openEditDrawer(art: AdminArtworkRecord) {
     setEditingArtwork(art);
-    setForm({
-      event_id: art.event_id ?? activeEvents[0]?.id ?? "",
-      title: art.title,
-      author_name: art.author_name,
-      student_id: art.student_id ?? "",
-      selection: {theme_ids: art.theme_ids.filter(id => themes.some(t=>t.id===id)),theme_suggestion: art.theme_suggestion ?? null},
-      concept_description: art.concept_description ?? "",
-      media_type: formatOf(art),
-      youtube_url: art.youtube_url ?? "",
-    });
+    setForm(editForm(art));
     draft.reset(art);
     setPreviewUrl(art.media_type === "VIDEO" ? art.cover_image_url : null);
     setYtResolvedMeta(null);
@@ -416,6 +438,7 @@ export function MyArtworksStudio({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <ReviewBell key={user.id} authorId={user.id} />
             <GalleryThemeToggle />
             <Link
               href="/ranking"
@@ -432,7 +455,7 @@ export function MyArtworksStudio({
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-3 sm:px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Plus className="h-4 w-4" />
-              <span>Nộp tác phẩm</span>
+              <span className="max-sm:sr-only">Nộp tác phẩm</span>
             </button>
           </div>
         </div>
@@ -577,6 +600,7 @@ export function MyArtworksStudio({
                       <h3 className="mt-2 line-clamp-1 text-[16px] font-bold text-[#0d0c22]">
                         {art.title}
                       </h3>
+                      <AwardBadges event={initialEvents.find(ev => ev.id === art.event_id)} id={art.id}/>
                       <p className="mt-0.5 text-[12.5px] text-[#6e6d7a]">
                         {art.author_name}
                         {art.class_name ? ` · ${art.class_name}` : ""}
@@ -614,7 +638,7 @@ export function MyArtworksStudio({
                           {art.rejection_reason}
                         </div>
                       )}
-                      {!!art.reviews?.length && <ReviewHistory reviews={art.reviews} />}
+                      {!!art.reviews?.length && <ReviewHistory reviews={art.reviews} decisionId={decisionId} />}
                     </div>
 
                     {/* Footer actions */}
@@ -724,6 +748,11 @@ export function MyArtworksStudio({
             >
               {/* Single Compact Scrolling Content Region */}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:px-6">
+                {editingArtwork?.status === "REJECTED" && editingArtwork.rejection_reason && (
+                  <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-[13px] leading-5 wrap-anywhere whitespace-pre-wrap text-rose-700">
+                    <strong>Lý do từ chối</strong> — {editingArtwork.rejection_reason}
+                  </p>
+                )}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,416px)_minmax(0,1fr)] lg:items-start lg:gap-6">
                   {/* Left Column: Media (Format tabs + Image/Collection/Video) */}
                   <div className="min-w-0 space-y-3 lg:[&_[data-dropzone]]:min-h-72">

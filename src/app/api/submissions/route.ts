@@ -245,6 +245,7 @@ export async function POST(request: Request) {
         exhibit_code: null,
         vote_count: 0,
       })
+      .setHeader("x-author-submission", user.id)
       .select(AUTHOR_ARTWORK_SELECT)
       .single();
 

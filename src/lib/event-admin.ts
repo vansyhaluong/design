@@ -68,6 +68,7 @@ export async function saveEvent(request: Request, id?: string) {
           .eq("id", current.id).eq("updated_at", current.updated_at)
       : admin.from("events").insert({ ...changes, code: crypto.randomUUID(), created_by: actor.id });
     const { data, error } = await query.select(EVENT_SELECT).maybeSingle();
+    if (error?.message === "AWARD_LOCKED") return fail("Không thể thay đổi thời gian sau khi công bố giải", 409);
     if (error) return fail("Không thể lưu sự kiện.", 500);
     if (!data) return fail("Sự kiện vừa thay đổi. Hãy tải lại trang rồi thử lại.", 409);
     uploaded = undefined;

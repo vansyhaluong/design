@@ -15,7 +15,7 @@ export const AUTHOR_ARTWORK_SELECT = ARTWORK_FIELDS +
 export const ARTWORK_ADMIN_SELECT = ARTWORK_FIELDS + ", reviewed_by";
 
 export const REVIEW_HISTORY_SELECT =
-  "approvals:artwork_approvals(id, reviewer_name:approver_name, reviewed_at:approved_at), rejections:artwork_rejections(id, reviewer_name, reviewed_at:rejected_at, reason)";
+  "approvals:artwork_approvals(id, reviewer_role, reviewer_name:approver_name, reviewed_at:approved_at), rejections:artwork_rejections(id, reviewer_role, reviewer_name, reviewed_at:rejected_at, reason)";
 export const REVIEW_QUEUE_SELECT = ARTWORK_ADMIN_SELECT + ", " + REVIEW_HISTORY_SELECT;
 
 export function reviewHistory(row: {

@@ -9,6 +9,7 @@ interface ExhibitionFooterProps {
   themes: ExhibitionTheme[];
   artworksCount: number;
   totalVotes: number;
+  rankingUrl: string;
   onSelectTheme: (themeId: string) => void;
   onSelectLocation: (location: string) => void;
   onJumpToSection: (sectionId: string) => void;
@@ -23,6 +24,7 @@ const EXHIBITION_HALLS = [
 ];
 
 export function ExhibitionFooter({
+  rankingUrl,
   themes,
   artworksCount,
   totalVotes,
@@ -70,7 +72,7 @@ export function ExhibitionFooter({
                   className="h-7 w-7 object-contain"
                 />
               </span>
-              <span className="brand-title text-[21px] font-bold leading-tight text-[#0d0c22] sm:text-[23px]">
+              <span className="school-name text-balance text-[18px] text-[#0d0c22] sm:text-[20px]">
                 Trường Cao Đẳng Công Nghệ Thủ Đức
               </span>
             </button>
@@ -189,7 +191,7 @@ export function ExhibitionFooter({
               </li>
               <li>
                 <Link
-                  href="/ranking"
+                  href={rankingUrl}
                   className="inline-flex min-h-8 items-center font-medium text-[#0d0c22] transition-colors duration-150 hover:text-[#ea4c89]"
                 >
                   Xếp hạng 3D

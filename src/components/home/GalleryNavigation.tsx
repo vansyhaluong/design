@@ -29,6 +29,7 @@ type Panel = "explore" | "events" | "search";
 
 interface Props {
   active: SidebarNavId;
+  rankingUrl: string;
   onSelect: (id: SidebarNavId) => void;
   events: ExhibitionEvent[];
   selectedEventId: string;
@@ -38,6 +39,7 @@ interface Props {
 }
 
 export function GalleryNavigation({
+  rankingUrl,
   active, onSelect, events, selectedEventId, onEvent, query, onQuery,
 }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -89,7 +91,7 @@ export function GalleryNavigation({
             {label}<ChevronDown size={16} />
           </button>
         ))}
-        <Link href="/ranking" className={styles.trigger} onClick={close}>Xếp hạng</Link>
+        <Link href={rankingUrl} className={styles.trigger} onClick={close}>Xếp hạng</Link>
         {menuOpen && (
           <div id="gallery-menu" className={styles.panel} data-panel={panel}>
             <div className={styles.tabs}>
@@ -97,7 +99,7 @@ export function GalleryNavigation({
                 <button key={id} type="button" aria-pressed={panel === id}
                   onClick={() => setPanel(id)}>{label}</button>
               ))}
-              <Link href="/ranking" onClick={close}>Xếp hạng</Link>
+              <Link href={rankingUrl} onClick={close}>Xếp hạng</Link>
             </div>
             {panel === "explore" ? (
               <div className={styles.list}>

@@ -6,6 +6,11 @@ export type ArtworkStatus =
   | "REJECTED"
   | "ARCHIVED";
 export type ArtworkExhibitMode = "VIRTUAL" | "EXHIBITED";
+export interface ExhibitLocation {
+  id: string;
+  name: string;
+  active: boolean;
+}
 export type ArtworkMediaType = "IMAGE" | "VIDEO";
 
 export interface ArtworkImage {
@@ -44,6 +49,9 @@ export interface Course {
 }
 
 export interface ExhibitionEvent {
+  prizes?: import("@/lib/awards").Prize[] | null;
+  award_results?: import("@/lib/awards").Results | null;
+  award_revision?: number;
   image_url?: string | null;
   banner_enabled?: boolean;
   id: string;
@@ -63,6 +71,7 @@ export interface ExhibitionEvent {
 export interface ArtworkReview {
   id: string;
   reviewer_name?: string;
+  reviewer_role?: "ADMIN" | "TEACHER" | null;
   reviewed_at: string;
   reason?: string;
 }

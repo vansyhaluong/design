@@ -26,8 +26,8 @@ function drafts(art?: AdminArtworkRecord): Draft[] {
   }));
 }
 
-export function useArtworkDraft(mode: Format, error: (msg: string | null) => void) {
-  const [items, setItems] = useState<Draft[]>([]);
+export function useArtworkDraft(mode: Format, error: (msg: string | null) => void, initial?: AdminArtworkRecord) {
+  const [items, setItems] = useState<Draft[]>(() => drafts(initial));
   const [preview, setPreview] = useState(false);
   const urls = useRef(new Set<string>());
   useEffect(() => {

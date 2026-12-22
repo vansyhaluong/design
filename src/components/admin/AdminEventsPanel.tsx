@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAwards } from "./AdminAwards";
 import Image from "next/image";
 import { useState, useEffect, type FormEvent } from "react";
 import {
@@ -169,8 +170,8 @@ export function AdminEventsPanel({
 
       const body = new FormData();
       for (const [key, value] of Object.entries(form)) body.set(key, value.trim());
-      body.set("starts_at", startDate.toISOString());
-      body.set("ends_at", endDate.toISOString());
+      body.set("starts_at", editing?.award_results ? editing.starts_at : startDate.toISOString());
+      body.set("ends_at", editing?.award_results ? editing.ends_at : endDate.toISOString());
       if (image) body.set("image", image);
       else if (editing?.image_url && !preview) body.set("remove_image", "true");
       const res = await fetch(endpoint, { method, body });
@@ -319,7 +320,7 @@ export function AdminEventsPanel({
                       <button
                         type="button"
                         onClick={() => handleDelete(ev)}
-                        disabled={deletingId === ev.id}
+                        disabled={deletingId === ev.id || Boolean(ev.award_results)}
                         aria-label={`Xóa sự kiện ${ev.name}`}
                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                       >
@@ -390,6 +391,10 @@ export function AdminEventsPanel({
                     </span>
                   </div>
 
+                  <AdminAwards event={ev} onSaved={updated => {
+                    onEventsChange(events.map(item => item.id === updated.id ? updated : item));
+                    onNotify(updated.award_results ? "Đã công bố kết quả trao giải" : "Đã lưu cơ cấu giải");
+                  }}/>
                   <button
                     type="button"
                     onClick={() => onOpenEventQr(ev)}
@@ -432,6 +437,11 @@ export function AdminEventsPanel({
 
             <form onSubmit={handleSubmit}>
               <fieldset disabled={isSaving} className="min-w-0 space-y-4 p-6">
+              <p className="text-[12.5px] text-[#6e6d7a]">
+                {editing?.award_results ? "Đã công bố giải thưởng nên thời gian sự kiện được khóa"
+                  : editing ? "Chọn Giải thưởng trên thẻ sự kiện để tùy chỉnh cơ cấu giải"
+                  : "Sự kiện có sẵn giải Nhất, Nhì, Ba. Bạn có thể tùy chỉnh sau khi tạo sự kiện"}
+              </p>
               {formError && (
                 <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
                   {formError}
@@ -460,7 +470,7 @@ export function AdminEventsPanel({
                     Thời gian bắt đầu *
                   </label>
                   <input
-                    type="datetime-local"
+                    type="datetime-local" disabled={Boolean(editing?.award_results)}
                     required
                     value={form.starts_at}
                     onChange={(e) =>
@@ -474,7 +484,7 @@ export function AdminEventsPanel({
                     Thời gian kết thúc *
                   </label>
                   <input
-                    type="datetime-local"
+                    type="datetime-local" disabled={Boolean(editing?.award_results)}
                     required
                     value={form.ends_at}
                     onChange={(e) =>

@@ -344,26 +344,34 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
       ? createSupabaseAdminClient()
       : await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("artworks")
-      .select(
-        "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
-      )
-      .eq("status", "PUBLISHED")
-      .order("created_at", { ascending: false })
-      .limit(1000);
-
-    if (error || !data || data.length === 0) {
-      return CURATED_ARTWORKS;
+    // A global limit drops older events from their own rankings.
+    const rows: DbArtworkRow[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from("artworks")
+        .select(
+          "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
+        )
+        .eq("status", "PUBLISHED")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error || !data) return CURATED_ARTWORKS;
+      rows.push(...(data as unknown as DbArtworkRow[]));
+      if (data.length < pageSize) break;
     }
+    if (!rows.length) return CURATED_ARTWORKS;
 
-    const rows = data as unknown as DbArtworkRow[];
-    let imagesByArtwork = new Map<string, ArtworkImage[]>();
+    const imagesByArtwork = new Map<string, ArtworkImage[]>();
     try {
-      imagesByArtwork = await fetchImagesForArtworks(rows.map((row) => row.id));
+      // Keep the PostgREST URL and the number of images per request bounded.
+      for (let i = 0; i < rows.length; i += 100) {
+        const batch = await fetchImagesForArtworks(rows.slice(i, i + 100).map(row => row.id));
+        for (const [id, images] of batch) imagesByArtwork.set(id, images);
+      }
     } catch (imageError) {
       console.error("[artwork_images]", imageError);
-      imagesByArtwork = new Map();
     }
     const now = Date.now();
     const oneDayMs = 24 * 60 * 60 * 1000;
@@ -444,8 +452,6 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
   artwork: GalleryArtwork | null;
   related: GalleryArtwork[];
   rankedArtworks: GalleryArtwork[];
-  currentRank: number | null;
-  totalInRanking: number;
 }> {
   const cleanSlug = decodeURIComponent(slug || "").trim();
   if (!cleanSlug) {
@@ -453,8 +459,6 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
       artwork: null,
       related: [],
       rankedArtworks: [],
-      currentRank: null,
-      totalInRanking: 0,
     };
   }
 
@@ -469,8 +473,6 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
       artwork: null,
       related: [],
       rankedArtworks: [],
-      currentRank: null,
-      totalInRanking: 0,
     };
   }
 
@@ -487,20 +489,12 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
   );
   const related = [...sameEvent, ...others].slice(0, 4);
 
-  const rankingPool = matched.eventId
-    ? allArtworks.filter((item) => item.eventId === matched.eventId)
+  // Keep the full event pool in gallery order so a vote can move a work across the Top 10 boundary.
+  const rankedArtworks = matched.eventId
+    ? allArtworks.filter(item => item.eventId === matched.eventId)
     : allArtworks;
-  const sortedPool = [...rankingPool].sort((a, b) => b.votesCount - a.votesCount);
-  const rankIdx = sortedPool.findIndex((item) => item.id === matched.id);
-  const rankedArtworks = sortedPool.slice(0, 10);
 
-  return {
-    artwork: matched,
-    related,
-    rankedArtworks,
-    currentRank: rankIdx >= 0 ? rankIdx + 1 : null,
-    totalInRanking: sortedPool.length,
-  };
+  return { artwork: matched, related, rankedArtworks };
 }
 
 export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
