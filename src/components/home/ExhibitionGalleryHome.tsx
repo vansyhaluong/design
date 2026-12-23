@@ -7,7 +7,7 @@ import { useClientNow } from "@/hooks/useClientNow";
 import { GalleryNavigation } from "./GalleryNavigation";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Calendar, ChevronLeft, ChevronRight, Heart, Images, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Images, Play, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
 import type { ExhibitionEvent } from "@/types/database";
 import { formatVideoDuration } from "@/lib/youtube";
@@ -17,6 +17,7 @@ import {
   matchesExhibitionTheme,
 } from "@/lib/gallery-bento";
 import { collectionSize } from "@/components/shared/ArtworkVote";
+import { DownloadImage } from "@/components/shared/DownloadImage";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
 import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
@@ -24,7 +25,7 @@ import { ExhibitionKineticRibbon } from "@/components/home/ExhibitionKineticRibb
 import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
 import { EventBanners } from "@/components/home/EventBanners";
 import { GriflanScrollStage } from "@/components/home/GriflanScrollStage";
-import { CaretDownSolidIcon } from "@/components/home/GalleryIcons";
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 
 export type SidebarNavId =
   | "photos"
@@ -92,8 +93,6 @@ export function ExhibitionGalleryHome({
   const now = useClientNow(15000);
   const rankingEvent = resolveRankingEvent(events, selectedEventId === "ALL" ? null : selectedEventId, now);
   const rankingUrl = rankingHref(rankingEvent?.id);
-  const [isEventOpen, setIsEventOpen] = useState(false);
-  const [isYearOpen, setIsYearOpen] = useState(false);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
 
@@ -128,8 +127,6 @@ export function ExhibitionGalleryHome({
   const [canScrollThemesLeft, setCanScrollThemesLeft] = useState(false);
   const [canScrollThemesRight, setCanScrollThemesRight] = useState(true);
 
-  const yearRef = useRef<HTMLDivElement>(null);
-  const eventRef = useRef<HTMLDivElement>(null);
   const themesRailRef = useRef<HTMLDivElement>(null);
 
   const updateThemesScrollState = useCallback(() => {
@@ -167,21 +164,6 @@ export function ExhibitionGalleryHome({
     });
   }
 
-  useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      const target = event.target as Node;
-      if (yearRef.current && !yearRef.current.contains(target)) {
-        setIsYearOpen(false);
-      }
-      if (eventRef.current && !eventRef.current.contains(target)) {
-        setIsEventOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
-
   const availableYears = useMemo(() => {
     const years = Array.from(new Set(artworks.map((a) => a.year))).sort((a, b) =>
       b.localeCompare(a)
@@ -215,7 +197,8 @@ export function ExhibitionGalleryHome({
 
       if (activeTheme) {
         if (!matchesExhibitionTheme(item, activeTheme)) return false;
-      } else if (selectedYear !== "Tất cả" && item.year !== selectedYear) {
+      }
+      if (selectedYear !== "Tất cả" && item.year !== selectedYear) {
         return false;
       }
 
@@ -588,118 +571,27 @@ export function ExhibitionGalleryHome({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {events.length > 0 && (
-                  <div ref={eventRef} className="relative">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEventOpen((prev) => !prev);
-                        setIsYearOpen(false);
-                      }}
-                      aria-expanded={isEventOpen}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#f3f3f6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#0d0c22] transition-colors duration-200 hover:bg-[#ecebf0]"
-                    >
-                      <Calendar className="h-3.5 w-3.5 text-[#ea4c89]" />
-                      <span className="max-w-[160px] truncate">
-                        {selectedEventId === "ALL"
-                          ? "Tất cả sự kiện"
-                          : (events.find((ev) => ev.id === selectedEventId)
-                              ?.name ?? "Tất cả sự kiện")}
-                      </span>
-                      <CaretDownSolidIcon
-                        className={`h-2.5 w-2.5 text-[#0d0c22] transition-transform duration-200 ${
-                          isEventOpen ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {isEventOpen && (
-                      <div className="absolute left-0 z-40 mt-2 w-60 origin-top-left rounded-xl bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06] sm:right-0 sm:left-auto sm:origin-top-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedEventId("ALL");
-                            setIsEventOpen(false);
-                          }}
-                          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[12.5px] transition-colors ${
-                            selectedEventId === "ALL"
-                              ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
-                              : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
-                          }`}
-                        >
-                          <span className="truncate">Tất cả sự kiện</span>
-                          {selectedEventId === "ALL" && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
-                          )}
-                        </button>
-                        {events.map((ev) => (
-                          <button
-                            key={ev.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedEventId(ev.id);
-                              setSelectedYear("Tất cả");
-                              setIsEventOpen(false);
-                            }}
-                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-[12.5px] transition-colors ${
-                              selectedEventId === ev.id
-                                ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
-                                : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
-                            }`}
-                          >
-                            <span className="truncate">{ev.name}</span>
-                            {selectedEventId === ev.id && (
-                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Compact Soft-Gray Pill Year Dropdown ("2026 ▾") */}
-                <div ref={yearRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsYearOpen((prev) => !prev)}
-                  aria-expanded={isYearOpen}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#f3f3f6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#0d0c22] transition-colors duration-200 hover:bg-[#ecebf0]"
-                >
-                  <span className="tabular-nums">{selectedYear}</span>
-                  <CaretDownSolidIcon
-                    className={`h-2.5 w-2.5 text-[#0d0c22] transition-transform duration-200 ${
-                      isYearOpen ? "rotate-180" : ""
-                    }`}
+                  <GalleryCombobox
+                    label="Sự kiện" variant="filter" className="flex-1 sm:w-56 sm:flex-none"
+                    value={selectedEventId}
+                    options={[
+                      { value: "ALL", label: "Tất cả sự kiện" },
+                      ...events.map(event => ({ value: event.id, label: event.name })),
+                    ]}
+                    onChange={id => {
+                      setSelectedEventId(id);
+                      if (id !== "ALL") setSelectedYear("Tất cả");
+                    }}
                   />
-                </button>
-
-                {isYearOpen && (
-                  <div className="absolute right-0 z-40 mt-2 w-32 origin-top-right rounded-xl bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.06]">
-                    {availableYears.map((year) => (
-                      <button
-                        key={year}
-                        type="button"
-                        onClick={() => {
-                          setSelectedYear(year);
-                          setIsYearOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[12.5px] transition-colors ${
-                          selectedYear === year
-                            ? "bg-[#f3f3f6] font-medium text-[#0d0c22]"
-                            : "text-[#7b7194] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
-                        }`}
-                      >
-                        <span className="tabular-nums">{year}</span>
-                        {selectedYear === year && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
                 )}
-              </div>
+                <GalleryCombobox
+                  label="Năm" variant="year" className="w-24 shrink-0"
+                  value={selectedYear}
+                  options={availableYears.map(year => ({ value: year, label: year }))}
+                  onChange={setSelectedYear}
+                />
               </div>
             </div>
 
@@ -752,90 +644,90 @@ export function ExhibitionGalleryHome({
                   const useGridLayout = filteredArtworks.length <= 4;
 
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => openArtwork(item.id)}
-                      aria-label={`${item.title} — ${item.studentName} (${displayVotes} bình chọn)`}
-                      className={`group block w-full cursor-pointer break-inside-avoid text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 ${
-                        useGridLayout ? "" : "mb-5 xl:mb-6"
-                      }`}
-                    >
-                      <div
-                        className={`relative w-full overflow-hidden bg-[#f3f3f6] ring-1 ring-black/[0.05] ${
-                          isVideo ? "rounded-[10px]" : "rounded-[6px]"
-                        } ${getMasonryAspectClass(item.aspect, item.mediaType)}`}
+                    <div key={item.id} className={`download-stage group relative w-full break-inside-avoid ${useGridLayout ? "" : "mb-5 xl:mb-6"}`}>
+                      <button
+                        type="button"
+                        onClick={() => openArtwork(item.id)}
+                        aria-label={`${item.title} — ${item.studentName} (${displayVotes} bình chọn)`}
+                        className="block w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2"
                       >
-                        <Image
-                          src={item.imageUrl}
-                          alt={item.title}
-                          fill
-                          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 32vw, 24vw"
-                          className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
-                            isPortraitSubject ? "object-top" : "object-center"
-                          }`}
-                        />
-                        {!isVideo && (item.images?.length ?? 0) > 1 && (
-                          <span className="pointer-events-none absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/80 px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                            <Images aria-hidden className="size-3.5" /> {item.images!.length} ảnh
-                          </span>
-                        )}
-
-                        {isVideo && (
-                          <>
-                            {/* Subtle vignette & centered crisp Play glass disc */}
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10 transition-opacity duration-300 group-hover:from-black/45" />
-                            <span className="pointer-events-none absolute top-1/2 left-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-[#0d0c22] shadow-[0_8px_24px_rgba(13,12,34,0.28)] backdrop-blur-xs transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#ea4c89] group-hover:text-white">
-                              <Play className="ml-0.5 h-4 w-4 fill-current" />
+                        <div
+                          className={`relative w-full overflow-hidden bg-[#f3f3f6] ring-1 ring-black/[0.05] ${
+                            isVideo ? "rounded-[10px]" : "rounded-[6px]"
+                          } ${getMasonryAspectClass(item.aspect, item.mediaType)}`}
+                        >
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.title}
+                            fill
+                            sizes="(max-width: 640px) 92vw, (max-width: 1024px) 32vw, 24vw"
+                            className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
+                              isPortraitSubject ? "object-top" : "object-center"
+                            }`}
+                          />
+                          {!isVideo && (item.images?.length ?? 0) > 1 && (
+                            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/80 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                              <Images aria-hidden className="size-3.5" /> {item.images!.length} ảnh
                             </span>
-                            {durationLabel && (
-                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#0d0c22]/85 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-white tabular-nums backdrop-blur-xs">
-                                {durationLabel}
-                              </span>
-                            )}
-                          </>
-                        )}
+                          )}
 
-                        {!isVideo && activeNav !== "albums" && (
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/62 via-black/22 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                          {isVideo && (
+                            <>
+                              {/* Subtle vignette & centered crisp Play glass disc */}
+                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10 transition-opacity duration-300 group-hover:from-black/45" />
+                              <span className="pointer-events-none absolute top-1/2 left-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-[#0d0c22] shadow-[0_8px_24px_rgba(13,12,34,0.28)] backdrop-blur-xs transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#ea4c89] group-hover:text-white">
+                                <Play className="ml-0.5 h-4 w-4 fill-current" />
+                              </span>
+                              {durationLabel && (
+                                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#0d0c22]/85 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-white tabular-nums backdrop-blur-xs">
+                                  {durationLabel}
+                                </span>
+                              )}
+                            </>
+                          )}
+
+                          {!isVideo && activeNav !== "albums" && (
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/62 via-black/22 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                              <div className="min-w-0">
+                                <p className="truncate text-[12px] font-medium text-white">
+                                  {item.title}
+                                </p>
+                                <p className="truncate text-[10.5px] font-normal text-white/80">
+                                  {item.studentName}
+                                </p>
+                              </div>
+                              <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-white/90 tabular-nums">
+                                <Heart className="h-2.5 w-2.5 fill-white/90 text-white/90" />
+                                {displayVotes}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {(isVideo || activeNav === "albums") && (
+                          <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
                             <div className="min-w-0">
-                              <p className="truncate text-[12px] font-medium text-white">
+                              <p className="truncate text-[13px] font-semibold text-[#0d0c22] transition-colors group-hover:text-[#ea4c89]">
                                 {item.title}
                               </p>
-                              <p className="truncate text-[10.5px] font-normal text-white/80">
-                                {item.studentName}
+                              <p className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-[#6e6d7a]">
+                                <span className="truncate">{item.studentName}</span>
+                                {item.studentClass && (
+                                  <span className="shrink-0 text-[#98959f]">
+                                    {item.studentClass}
+                                  </span>
+                                )}
                               </p>
                             </div>
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-white/90 tabular-nums">
-                              <Heart className="h-2.5 w-2.5 fill-white/90 text-white/90" />
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[#6e6d7a] tabular-nums">
+                              <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
                               {displayVotes}
                             </span>
                           </div>
                         )}
-                      </div>
-
-                      {(isVideo || activeNav === "albums") && (
-                        <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold text-[#0d0c22] transition-colors group-hover:text-[#ea4c89]">
-                              {item.title}
-                            </p>
-                            <p className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-[#6e6d7a]">
-                              <span className="truncate">{item.studentName}</span>
-                              {item.studentClass && (
-                                <span className="shrink-0 text-[#98959f]">
-                                  {item.studentClass}
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[#6e6d7a] tabular-nums">
-                            <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
-                            {displayVotes}
-                          </span>
-                        </div>
-                      )}
-                    </button>
+                      </button>
+                      <DownloadImage artwork={item} index={0} />
+                    </div>
                   );
                 })}
               </div>

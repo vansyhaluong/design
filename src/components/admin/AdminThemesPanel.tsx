@@ -1,5 +1,6 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { useEffect, useRef, useState } from "react";
 import { ThemeEditor, ThemeList } from "./ThemeViews";
 import { coverPreviews, themeKey, type Theme, type ThemeDraft } from "@/lib/themes";
@@ -45,10 +46,9 @@ export function ThemeResolution({art,themes,onResolved}:{
   }
   return <div className="grid gap-3 rounded-xl bg-[#faf9fb] p-4 text-sm">
     <p className="break-words">Đề xuất của {art.author_name} · <strong>{suggestion}</strong></p>
-    <select aria-label="Cách xử lý đề xuất" className={field} value={target} onChange={e=>setTarget(e.target.value)}>
-      <option value="">Tạo chủ đề mới</option>
-      {themes.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>Gán vào {t.name}</option>)}
-    </select>
+    <GalleryCombobox label="Cách xử lý đề xuất" value={target} onChange={setTarget}
+      options={[{ value: "", label: "Tạo chủ đề mới" },
+        ...themes.filter(t => t.active).map(t => ({ value: t.id, label: "Gán vào " + t.name }))]}/>
     {!target && <input className={field} aria-label="Tên chủ đề chính thức" maxLength={80} value={name} onChange={e=>setName(e.target.value)}/>}
     {error && <p role="alert" className="text-rose-700">{error}</p>}
     <button type="button" className={button} disabled={busy || (!target && !name.trim())} onClick={resolve}>
@@ -135,10 +135,9 @@ export function AdminThemesPanel({themes,artworks,onRefresh}:Props) {
     /> : source ? <div className="max-w-lg space-y-4 rounded-2xl border border-[#dddde5] p-5">
       <h3 className="font-bold">Gộp “{source.name}” vào chủ đề khác</h3>
       <p className="text-sm">Tất cả tác phẩm sẽ chuyển sang chủ đề đích. Chủ đề nguồn và ảnh đại diện riêng sẽ bị xóa. Không thể hoàn tác.</p>
-      <select aria-label="Chủ đề đích" className={field} value={target} onChange={e=>setTarget(e.target.value)}>
-        <option value="">Chọn chủ đề đích</option>
-        {themes.filter(t=>t.active && t.id!==source.id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-      </select>
+      <GalleryCombobox label="Chủ đề đích" value={target} onChange={setTarget}
+        options={[{ value: "", label: "Chọn chủ đề đích" },
+          ...themes.filter(t => t.active && t.id !== source.id).map(t => ({ value: t.id, label: t.name }))]}/>
       <button type="button" disabled={busy} onClick={reset} className="mr-4">Hủy</button>
       <button type="button" disabled={busy || !target} className={button} onClick={()=>save({action:"merge",id:source.id,target})}>Xác nhận gộp</button>
     </div> : <ThemeList themes={rows} busy={busy} onEdit={edit} onNew={()=>edit()} onMerge={setSource}

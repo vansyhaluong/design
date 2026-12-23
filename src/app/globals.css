@@ -117,8 +117,8 @@ body {
 .school-name,
 .gallery-surface .school-name,
 .gallery-surface button .school-name {
-  font-family: var(--font-lora), Georgia, serif;
-  font-weight: 600;
+  font-family: var(--font-geist), var(--font-be-vietnam-pro), sans-serif;
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.27;
 }

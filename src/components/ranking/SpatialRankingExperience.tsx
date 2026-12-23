@@ -1,5 +1,6 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { EventAwards } from "@/components/shared/EventAwards";
 import { useSearchParams } from "next/navigation";
 import { rankingStatus, resolveRankingEvent } from "@/lib/events";
@@ -18,7 +19,6 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowLeft,
-  Calendar,
   ChevronDown,
   ChevronUp,
   Expand,
@@ -86,7 +86,6 @@ export function SpatialRankingExperience({
   const selectedEventId = selectedEvent?.id ?? "ALL";
   const status = rankingStatus(selectedEvent, clientNowMs);
   const [isEventMenuOpen, setIsEventMenuOpen] = useState(false);
-  const eventMenuRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0); // 0 = #01 (apex), N-1 = #10 (base)
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [isAutoTouring, setIsAutoTouring] = useState(false);
@@ -103,21 +102,6 @@ export function SpatialRankingExperience({
     getDisplayVotes,
     toggleVote,
   } = useArtworkVoting(artworks);
-
-  // Close event filter menu on outside click
-  useEffect(() => {
-    if (!isEventMenuOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (
-        eventMenuRef.current &&
-        !eventMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsEventMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [isEventMenuOpen]);
 
   const toggleLike = useCallback(
     (id: string) => {
@@ -318,7 +302,7 @@ export function SpatialRankingExperience({
   // Keyboard navigation
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (lightboxArtworkId || document.querySelector("dialog[open]")) return;
+      if (e.target instanceof HTMLInputElement || lightboxArtworkId || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if (isEventMenuOpen) setIsEventMenuOpen(false);
         else if (isDrawerOpen) setIsDrawerOpen(false);
@@ -551,7 +535,7 @@ export function SpatialRankingExperience({
         </div>
 
         {/* Center: Clean Exhibition Ranking Status Pill + Event Filter */}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:flex-initial">
           <div
             className={`hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors xl:flex ${
               isDark
@@ -566,85 +550,14 @@ export function SpatialRankingExperience({
           </div>
 
           {events.length > 0 && (
-            <div ref={eventMenuRef} className="relative min-w-0">
-              <button
-                type="button"
-                aria-expanded={isEventMenuOpen}
-                title={selectedEvent?.name ?? "Tất cả sự kiện"}
-                aria-label={`Lọc bảng xếp hạng theo sự kiện · ${selectedEvent?.name ?? "Tất cả sự kiện"}`}
-                onClick={() => setIsEventMenuOpen((prev) => !prev)}
-                className={`inline-flex w-full max-w-[min(42vw,210px)] cursor-pointer items-center gap-2 rounded-full px-3 text-[12px] font-medium transition-colors h-11 sm:max-w-[250px] ${
-                  isDark
-                    ? "bg-white/[0.08] text-white ring-1 ring-white/[0.12] hover:bg-white/[0.14]"
-                    : "bg-black/[0.05] text-[#0d0c22] ring-1 ring-black/[0.06] hover:bg-black/[0.09]"
-                }`}
-              >
-                <Calendar className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
-                <span className="min-w-0 flex-1 text-left">
-                  <span className="block truncate">{selectedEvent?.name ?? "Tất cả sự kiện"}</span>
-                  <span className="block truncate text-[10px] opacity-75">{status}</span>
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
-                    isEventMenuOpen ? "rotate-180" : ""
-                  } ${isDark ? "text-white/65" : "text-[#6e6d7a]"}`}
-                />
-              </button>
-
-              {isEventMenuOpen && (
-                <div
-                  className={`absolute left-1/2 z-50 mt-2 max-h-[65dvh] w-[min(76vw,300px)] -translate-x-1/2 overflow-y-auto rounded-xl p-1.5 shadow-xl ring-1 backdrop-blur-xl ${
-                    isDark
-                      ? "bg-[#191919]/95 text-white ring-white/12"
-                      : "bg-white text-[#0d0c22] ring-black/[0.08]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => selectEvent("ALL")}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
-                      selectedEventId === "ALL"
-                        ? isDark
-                          ? "bg-white/12 font-semibold text-white"
-                          : "bg-[#f3f3f6] font-semibold text-[#0d0c22]"
-                        : isDark
-                          ? "text-white/75 hover:bg-white/[0.07] hover:text-white"
-                          : "text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
-                    }`}
-                  >
-                    <span className="truncate">Tất cả sự kiện</span>
-                    {selectedEventId === "ALL" && (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
-                    )}
-                  </button>
-                  {events.map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={() => selectEvent(ev.id)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors ${
-                        selectedEventId === ev.id
-                          ? isDark
-                            ? "bg-white/12 font-semibold text-white"
-                            : "bg-[#f3f3f6] font-semibold text-[#0d0c22]"
-                          : isDark
-                            ? "text-white/75 hover:bg-white/[0.07] hover:text-white"
-                            : "text-[#524b63] hover:bg-[#faf9fb] hover:text-[#0d0c22]"
-                      }`}
-                    >
-                      <span className="min-w-0 break-words">
-                        {ev.name}
-                        <span className="block text-[11px] opacity-75">{rankingStatus(ev, clientNowMs)}</span>
-                      </span>
-                      {selectedEventId === ev.id && (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea4c89]" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <GalleryCombobox label="Lọc bảng xếp hạng theo sự kiện" variant="filter"
+              className="w-full max-w-[250px] sm:w-[250px] [&_.combo-trigger]:h-9 [&_input]:h-8"
+              value={selectedEventId} onChange={selectEvent} onOpenChange={setIsEventMenuOpen}
+              options={[
+                { value: "ALL", label: "Tất cả sự kiện", detail: rankingStatus(null, clientNowMs) },
+                ...events.map(ev => ({ value: ev.id, label: ev.name, detail: rankingStatus(ev, clientNowMs) })),
+              ]}
+            />
           )}
 
         </div>

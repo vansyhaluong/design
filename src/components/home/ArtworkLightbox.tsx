@@ -3,6 +3,7 @@
 import { CollectionBadge, CollectionVoteNote, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
+import { DownloadImage } from "@/components/shared/DownloadImage";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -589,7 +590,6 @@ export function ArtworkLightbox({
           </div>
         </div>
 
-        {/* Desktop Close button */}
         <button
           ref={closeButtonRef}
           type="button"
@@ -607,7 +607,7 @@ export function ArtworkLightbox({
             <div className="my-auto flex min-w-0 w-full max-w-[540px] flex-col">
             <CollectionFrame images={collectionImages} index={imageIndex}
                 onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
-                <div className="relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
+                <div className="download-stage relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
               <Image
                 src={activeImage?.imageUrl || artwork.imageUrl}
                 alt={activeImage?.title || artwork.title}
@@ -616,6 +616,7 @@ export function ArtworkLightbox({
                 className="rounded-lg object-contain"
                 priority
               />
+              <DownloadImage artwork={artwork} index={imageIndex} />
             </div>
             </CollectionFrame>
             </div>

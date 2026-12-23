@@ -91,9 +91,6 @@ export function AdminUsersPanel({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#0d0c22]">
-            Phân quyền Giáo viên
-          </h2>
           <p className="mt-0.5 text-[13px] text-[#6e6d7a]">
             Tài khoản được cấp quyền Giáo viên sẽ truy cập được khu vực duyệt
             tác phẩm và gán vị trí trưng bày.
@@ -114,23 +111,23 @@ export function AdminUsersPanel({
 
       <div className="overflow-hidden rounded-[18px] border border-[#e7e7e9] bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left">
-            <thead>
+          <table className="w-full text-left max-md:block">
+            <thead className="max-md:sr-only">
               <tr className="border-b border-[#e7e7e9] bg-[#faf9fb] text-[11.5px] font-semibold text-[#6e6d7a]">
                 <th className="px-5 py-3">Tài khoản</th>
                 <th className="px-5 py-3">Vai trò hiện tại</th>
                 <th className="px-5 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f3f3f6] text-[13.5px]">
+            <tbody className="divide-y divide-[#f3f3f6] text-[13.5px] max-md:block">
               {filtered.map((user) => {
                 const isBusy = Boolean(updatingIds[user.id]);
                 const isAdmin = user.role === "ADMIN";
                 const isTeacher = user.role === "TEACHER";
 
                 return (
-                  <tr key={user.id} className="hover:bg-[#faf9fb]/60">
-                    <td className="px-5 py-3.5">
+                  <tr key={user.id} className="hover:bg-[#faf9fb]/60 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:p-3">
+                    <td className="min-w-0 max-md:basis-full md:px-5 md:py-3.5">
                       <div className="flex items-center gap-3">
                         {user.avatar_url ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
@@ -157,9 +154,9 @@ export function AdminUsersPanel({
                       </div>
                     </td>
 
-                    <td className="px-5 py-3.5">{renderRoleBadge(user.role)}</td>
+                    <td className="md:px-5 md:py-3.5">{renderRoleBadge(user.role)}</td>
 
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="ml-auto text-right md:px-5 md:py-3.5">
                       {isAdmin ? (
                         <span className="text-[12px] text-[#98959f]">
                           Quản trị hệ thống

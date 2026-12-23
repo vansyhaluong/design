@@ -1,9 +1,10 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
 import { ReviewBell } from "@/components/shared/ReviewBell";
 
-import { FormatPicker, type Format, FormatFilter } from "@/components/shared/ArtworkFormatViews";
+import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft, ReviewMedia } from "@/components/shared/ArtworkDraft";
 import { ThemePicker } from "@/components/submissions/ThemePicker";
 import { readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
@@ -17,14 +18,12 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import Link from "next/link";
-import Image from "next/image";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AdminSidebar, sections, type AdminTab } from "./AdminSidebar";
+import styles from "./AdminWorkspace.module.css";
 import {
-  ArrowLeft,
-  Calendar,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Database,
   Eye,
@@ -32,7 +31,6 @@ import {
   GraduationCap,
   Heart,
   History,
-  ImagePlus,
   Loader2,
   MapPin,
   Pencil,
@@ -43,8 +41,6 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  Trophy,
-  Users,
   X,
   XCircle,
 } from "lucide-react";
@@ -158,7 +154,6 @@ interface AdminArtworkManagerProps {
   initialLocations: ExhibitLocation[];
 }
 
-type AdminTab = "ARTWORKS" | "THEMES" | "EVENTS" | "LOCATIONS" | "USERS";
 type StatusFilter = "ALL" | "PENDING" | "PUBLISHED" | "REJECTED" | "HIDDEN";
 
 interface FormState {
@@ -745,278 +740,131 @@ export function AdminArtworkManager({
 
   return (
     <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-[#e7e7e9] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[66px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/"
-              aria-label="Về trang triển lãm"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#f3f3f6] px-2.5 text-[13px] sm:px-3.5 font-semibold text-[#0d0c22] transition-colors hover:bg-[#ecebf0]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Triển lãm</span>
-            </Link>
-            <div className="hidden h-4 w-px bg-[#e7e7e9] sm:block" />
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Image
-                src="/images/logo-fit-tdc.png"
-                alt="Logo Khoa Công nghệ Thông tin - Trường Cao Đẳng Công Nghệ Thủ Đức"
-                width={28}
-                height={28}
-                className="hidden h-7 w-7 shrink-0 object-contain sm:block"
-              />
-              <span className="truncate text-[14px] sm:text-[15px] font-bold text-[#0d0c22]">
-                {isAdmin ? "Quản trị Triển lãm" : "Khu vực Duyệt bài"}
-              </span>
-              <span
-                className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  isAdmin
-                    ? "bg-[#0d0c22] text-white"
-                    : "bg-[#fdedf3] text-[#ea4c89]"
-                }`}
-              >
-                {!isAdmin && <GraduationCap className="h-3 w-3" />}
-                {isAdmin ? "Admin" : "Giáo viên"}
-              </span>
+      <SidebarProvider>
+        <AdminSidebar user={admin} selected={activeTab} onSelect={setActiveTab}
+          counts={{ ARTWORKS: counts.pending || undefined, THEMES: themes.length, EVENTS: events.length }} />
+        <SidebarInset>
+          <header className={styles.bar}>
+            <div className="flex min-w-0 items-center gap-2">
+              <SidebarTrigger />
+              <span className="h-5 w-px shrink-0 bg-[#e7e7e9]" />
+              <h1 className="truncate pl-1 text-base font-semibold sm:text-lg">
+                {isAdmin ? sections[activeTab].label : "Duyệt bài"}
+              </h1>
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <ReviewBell artworks={artworks} onNavigate={navigateFromBell} onError={showToast} />
-            <GalleryThemeToggle />
-            <Link
-              href="/ranking"
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#faf9fb] md:inline-flex"
-            >
-              <Trophy className="h-3.5 w-3.5 text-[#ea4c89]" />
-              <span>Bảng Xếp hạng</span>
-            </Link>
-            <span className="hidden max-w-[180px] truncate text-[12.5px] text-[#6e6d7a] lg:inline">
-              {admin.email}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1320px] px-5 pt-7 pb-20 sm:px-8">
-        {/* Role Navigation Tabs */}
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-[#e7e7e9] pb-4">
-          <div className={isAdmin
-            ? "grid w-full grid-cols-2 gap-2 max-sm:[&>button]:justify-center max-sm:[&>button]:gap-1 max-sm:[&>button]:px-1 max-sm:[&>button]:text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center"
-            : "flex flex-wrap items-center gap-2"}>
-            <button
-              type="button"
-              onClick={() => setActiveTab("ARTWORKS")}
-              className={`col-span-2 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
-                activeTab === "ARTWORKS"
-                  ? "bg-[#0d0c22] text-white"
-                  : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
-              }`}
-            >
-              <ImagePlus className="h-4 w-4" />
-              <span>Tác phẩm & Duyệt bài</span>
-              {counts.pending > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ea4c89] px-1.5 text-[11px] font-bold text-white tabular-nums">
-                  {counts.pending}
-                </span>
-              )}
-            </button>
-
-            {isAdmin && (
-              <>
-                <button type="button" onClick={()=>setActiveTab("THEMES")} aria-pressed={activeTab==="THEMES"}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] aria-pressed:bg-[#0d0c22] aria-pressed:text-white"><span className="sm:hidden">Chủ đề</span><span className="hidden sm:inline">Quản lý chủ đề</span> ({themes.length})</button>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <ReviewBell artworks={artworks} onNavigate={navigateFromBell} onError={showToast} />
+              <GalleryThemeToggle />
+            </div>
+            {activeTab === "ARTWORKS" && (
+              <div className={styles.actions}>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("EVENTS")}
-                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
-                    activeTab === "EVENTS"
-                      ? "bg-[#0d0c22] text-white"
-                      : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
-                  }`}
+                  onClick={refreshAll}
+                  title="Làm mới"
+                  disabled={isRefreshing}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#524b63] hover:bg-[#faf9fb] disabled:opacity-50"
                 >
-                  <Calendar className="h-4 w-4" />
-                  <span>Sự kiện</span>
-                  <span className="text-[11.5px] opacity-70 tabular-nums">
-                    ({events.length})
-                  </span>
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                  />
+                  <span className="sr-only">Làm mới</span>
                 </button>
 
-                <button type="button" onClick={() => setActiveTab("LOCATIONS")} aria-pressed={activeTab === "LOCATIONS"}
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#f3f3f6] px-4 text-[13.5px] font-semibold text-[#524b63] hover:bg-[#ecebf0] aria-pressed:bg-[#0d0c22] aria-pressed:text-white">
-                  <MapPin size={16} /> Nơi trưng bày
-                </button>
+                {isAdmin && artworks.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSeedCurated}
+                    disabled={isSeeding}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-[#faf9fb] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#f3f3f6] disabled:opacity-50"
+                  >
+                    {isSeeding ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Database className="h-3.5 w-3.5 text-[#ea4c89]" />
+                    )}
+                    <span>Nạp 10 bài mẫu</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setActiveTab("USERS")}
-                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition-colors ${
-                    activeTab === "USERS"
-                      ? "bg-[#0d0c22] text-white"
-                      : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
-                  }`}
+                  onClick={openCreateDrawer}
+                  title="Thêm tác phẩm"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
                 >
-                  <Users className="h-4 w-4" />
-                  <span>Phân quyền<span className="hidden sm:inline"> Giáo viên</span></span>
+                  <Plus className="h-4 w-4" />
+                  <span className="max-sm:sr-only">Thêm tác phẩm</span>
                 </button>
-              </>
+              </div>
             )}
-          </div>
-
-          {activeTab === "ARTWORKS" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={refreshAll}
-                disabled={isRefreshing}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] px-3.5 text-[12.5px] font-semibold text-[#524b63] hover:bg-[#faf9fb] disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-                />
-                <span>Làm mới</span>
-              </button>
-
-              {isAdmin && artworks.length === 0 && (
-                <button
-                  type="button"
-                  onClick={handleSeedCurated}
-                  disabled={isSeeding}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-[#faf9fb] px-3.5 text-[12.5px] font-semibold text-[#0d0c22] hover:bg-[#f3f3f6] disabled:opacity-50"
-                >
-                  {isSeeding ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Database className="h-3.5 w-3.5 text-[#ea4c89]" />
-                  )}
-                  <span>Nạp 10 bài mẫu</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={openCreateDrawer}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Thêm tác phẩm</span>
-              </button>
-            </div>
-          )}
-        </div>
+          </header>
+          <div className={styles.workspace}>
 
         {/* =============================================================== */}
         {/* TAB 1: ARTWORKS & MODERATION                                    */}
         {/* =============================================================== */}
         {activeTab === "ARTWORKS" && (
-          <div className="space-y-6">
-            {/* Compact Stats Strip */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
-                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
-                  Chờ duyệt
+          <div className="space-y-4">
+            <dl className={styles.stats}>
+              {[
+                { label: "Chờ duyệt", count: counts.pending, icon: Clock, color: "#e99024" },
+                { label: "Đã duyệt", count: counts.published, icon: CheckCircle2, color: "#169d78" },
+                { label: "Bị từ chối", count: counts.rejected, icon: XCircle, color: "#e15b68" },
+                { label: "Lượt bình chọn", count: counts.totalVotes, icon: Heart, color: "#ea4c89" },
+              ].map(({ label, count, icon: Icon, color }) => (
+                <div key={label}>
+                  <dt><Icon size={16} color={color} />{label}</dt>
+                  <dd>{count.toLocaleString("vi-VN")}</dd>
                 </div>
-                <div className="mt-1 text-[24px] font-bold text-[#ea4c89] tabular-nums">
-                  {counts.pending}
-                </div>
-              </div>
-              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
-                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
-                  Đã duyệt công khai
-                </div>
-                <div className="mt-1 text-[24px] font-bold text-[#0d0c22] tabular-nums">
-                  {counts.published}
-                </div>
-              </div>
-              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
-                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
-                  Bị từ chối
-                </div>
-                <div className="mt-1 text-[24px] font-bold text-[#524b63] tabular-nums">
-                  {counts.rejected}
-                </div>
-              </div>
-              <div className="rounded-[16px] border border-[#e7e7e9] bg-[#faf9fb] px-4 py-3.5">
-                <div className="text-[11.5px] font-medium text-[#6e6d7a]">
-                  Tổng lượt bình chọn
-                </div>
-                <div className="mt-1 text-[24px] font-bold text-[#0d0c22] tabular-nums">
-                  {counts.totalVotes}
-                </div>
-              </div>
-            </div>
+              ))}
+            </dl>
 
             {/* Filter Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { key: "ALL", label: `Tất cả (${counts.total})` },
-                    { key: "PENDING", label: `Chờ duyệt (${counts.pending})` },
-                    { key: "PUBLISHED", label: `Đã duyệt (${counts.published})` },
-                    { key: "REJECTED", label: `Từ chối (${counts.rejected})` },
-                    { key: "HIDDEN", label: `Đang ẩn (${counts.hidden})` },
-                  ] as Array<{ key: StatusFilter; label: string }>
-                ).map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    onClick={() => setStatusFilter(pill.key)}
-                    className={`h-8 cursor-pointer rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
-                      statusFilter === pill.key
-                        ? "bg-[#0d0c22] text-white"
-                        : "bg-[#f3f3f6] text-[#524b63] hover:bg-[#ecebf0]"
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+            <div className={styles.filters}>
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#6e6d7a]" />
+                <input type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                  aria-label="Tìm tác phẩm, sinh viên, vị trí" placeholder="Tìm kiếm…" title="Tìm theo tác phẩm, sinh viên hoặc vị trí"
+                  className="h-10 w-full rounded-full border border-[#e7e7e9] bg-[#faf9fb] pr-3 pl-9 text-[13px] text-[#0d0c22] outline-none focus:border-[#ea4c89] sm:h-9" />
               </div>
+              <GalleryCombobox label="Lọc theo sự kiện" variant="filter"
+                value={eventFilter} onChange={setEventFilter}
+                options={[
+                  { value: "ALL", label: "Tất cả sự kiện" },
+                  { value: "NONE", label: "Chưa gắn sự kiện" },
+                  ...events.map(ev => ({ value: ev.id, label: ev.name })),
+                ]}
+              />
+              <GalleryCombobox label="Lọc theo trạng thái" variant="filter"
+                value={statusFilter} onChange={value => setStatusFilter(value as StatusFilter)}
+                options={[
+                  { value: "ALL", label: `Trạng thái (${counts.total})` },
+                  { value: "PENDING", label: `Chờ duyệt (${counts.pending})` },
+                  { value: "PUBLISHED", label: `Đã duyệt (${counts.published})` },
+                  { value: "REJECTED", label: `Từ chối (${counts.rejected})` },
+                  { value: "HIDDEN", label: `Đang ẩn (${counts.hidden})` },
+                ]} />
+              <GalleryCombobox label="Lọc theo định dạng" variant="filter"
+                value={formatFilter} onChange={value => setFormatFilter(value as Format | "ALL")}
+                options={[
+                  { value: "ALL", label: `Định dạng (${formatCounts.ALL})` },
+                  { value: "IMAGE", label: `Ảnh đơn (${formatCounts.IMAGE})` },
+                  { value: "COLLECTION", label: `Bộ sưu tập (${formatCounts.COLLECTION})` },
+                  { value: "VIDEO", label: `Video (${formatCounts.VIDEO})` },
+                ]} />
+              {teacherQrEvent && (
+                <button
+                  type="button"
+                  onClick={() => setQrBatchEvent(teacherQrEvent)}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-white px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
+                  <span>Tạo QR sự kiện này</span>
+                </button>
+              )}
 
-              <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:max-w-full">
-                <div className="relative w-full min-w-0 sm:w-56">
-                  <select
-                    aria-label="Lọc theo sự kiện"
-                    value={eventFilter}
-                    onChange={(e) => setEventFilter(e.target.value)}
-                    className="block h-9 w-full min-w-0 appearance-none truncate rounded-full border border-[#e7e7e9] bg-[#faf9fb] pr-10 pl-3.5 text-[12.5px] font-medium text-[#0d0c22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ea4c89]"
-                  >
-                    <option value="ALL">Tất cả sự kiện</option>
-                    <option value="NONE">Chưa gắn sự kiện</option>
-                    {events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#6e6d7a]" />
-                </div>
-
-                {teacherQrEvent && (
-                  <button
-                    type="button"
-                    onClick={() => setQrBatchEvent(teacherQrEvent)}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#e7e7e9] bg-white px-3.5 text-[12.5px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#f3f3f6]"
-                  >
-                    <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
-                    <span>Tạo QR sự kiện này</span>
-                  </button>
-                )}
-
-                <div className="relative w-full min-w-0 sm:w-56">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#98959f]" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm tên bài, sinh viên, vị trí..."
-                    className="h-9 w-full rounded-full border border-[#e7e7e9] bg-[#faf9fb] pr-3 pl-9 text-[12.5px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-              </div>
             </div>
-
-            <FormatFilter value={formatFilter} onChange={setFormatFilter} counts={formatCounts} />
             {filteredArtworks.length === 0 ? (
               <div className="rounded-[20px] border border-dashed border-[#e7e7e9] bg-[#faf9fb] px-6 py-14 text-center">
                 <p className="text-[14px] font-semibold text-[#0d0c22]">
@@ -1026,7 +874,7 @@ export function AdminArtworkManager({
             ) : (
               <div className="overflow-hidden rounded-[18px] border border-[#e7e7e9] bg-white">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] text-left">
+                  <table className={styles.artworks}>
                     <thead>
                       <tr className="border-b border-[#e7e7e9] bg-[#faf9fb] text-[11.5px] font-semibold text-[#6e6d7a]">
                         <th className="px-4 py-3">Tác phẩm</th>
@@ -1073,7 +921,7 @@ export function AdminArtworkManager({
                                     </span>
                                   )}
                                 </div>
-                                <div className="min-w-0 max-w-[260px]">
+                                <div className="min-w-0 max-w-[clamp(158px,18cqw,260px)]">
                                   <div className="truncate font-bold text-[#0d0c22]">
                                     {art.title}
                                   </div>
@@ -1091,7 +939,7 @@ export function AdminArtworkManager({
                                       {art.vote_count}
                                     </span>
                                   </div>
-                                  <div className="mt-1 md:hidden">{status}</div>
+                                  <div className={styles.mobileStatus}>{status}</div>
                                   {art.status === "REJECTED" && !art.reviews?.length &&
                                     art.rejection_reason && (
                                       <p className="mt-1 line-clamp-1 text-[11px] text-rose-600">
@@ -1135,10 +983,10 @@ export function AdminArtworkManager({
                               </div>
                             </td>
 
-                            <td className="hidden px-4 py-3.5 md:table-cell">{status}</td>
+                            <td className="px-4 py-3.5">{status}</td>
 
                             <td className="px-4 py-3.5 text-right">
-                              <div className="inline-flex items-center justify-end gap-1.5">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                 {art.status === "PENDING" && (
                                   <>
                                     <button
@@ -1263,7 +1111,9 @@ export function AdminArtworkManager({
             onNotify={showToast}
           />
         )}
-      </main>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
 
       {/* ================================================================= */}
       {/* APPROVE + ASSIGN LOCATION MODAL                                   */}
@@ -1609,20 +1459,13 @@ export function AdminArtworkManager({
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Sự kiện
                 </label>
-                <select
-                  value={form.event_id}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, event_id: e.target.value }))
-                  }
-                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                >
-                  <option value="">Triển lãm chung (không gắn sự kiện)</option>
-                  {events.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.name}
-                    </option>
-                  ))}
-                </select>
+                <GalleryCombobox label="Sự kiện" value={form.event_id}
+                  onChange={event_id => setForm(f => ({ ...f, event_id }))}
+                  options={[
+                    { value: "", label: "Triển lãm chung (không gắn sự kiện)" },
+                    ...events.map(ev => ({ value: ev.id, label: ev.name })),
+                  ]}
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1657,25 +1500,15 @@ export function AdminArtworkManager({
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Trạng thái
                 </label>
-                <select
-                  value={form.status}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      status: e.target.value as ArtworkStatus,
-                    }))
-                  }
-                  className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] outline-none focus:border-[#0d0c22] focus:bg-white"
-                >
-                  {editingArtwork?.status !== "REJECTED" && (
-                    <option value="PUBLISHED">Đã duyệt (Hiển thị công khai)</option>
-                  )}
-                  <option value="PENDING">Chờ duyệt</option>
-                  <option value="REJECTED">Bị từ chối</option>
-                  {editingArtwork?.status !== "REJECTED" && (
-                    <option value="DRAFT">Đang ẩn (Nháp)</option>
-                  )}
-                </select>
+                <GalleryCombobox label="Trạng thái" value={form.status}
+                  onChange={status => setForm(f => ({ ...f, status: status as ArtworkStatus }))}
+                  options={[
+                    { value: "PUBLISHED", label: "Đã duyệt (Hiển thị công khai)" },
+                    { value: "PENDING", label: "Chờ duyệt" },
+                    { value: "REJECTED", label: "Bị từ chối" },
+                    { value: "DRAFT", label: "Đang ẩn (Nháp)" },
+                  ].filter(({ value }) => editingArtwork?.status !== "REJECTED" || ["PENDING", "REJECTED"].includes(value))}
+                />
                 {form.status === "REJECTED" && editingArtwork?.status !== "REJECTED" && (
                   <label className="mt-3 block text-[12.5px] font-semibold text-[#0d0c22]">
                     Lý do từ chối

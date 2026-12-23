@@ -1,5 +1,6 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { AwardBadges } from "@/components/shared/EventAwards";
 
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
@@ -856,27 +857,11 @@ export function MyArtworksStudio({
                           </span>
                         )}
                       </label>
-                      <select
-                        id="submission-event"
-                        required
-                        value={form.event_id}
-                        onChange={(e) =>
-                          setForm((f) => ({ ...f, event_id: e.target.value }))
-                        }
-                        className="h-9.5 w-full max-w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors focus:border-[#0d0c22] focus:bg-white"
-                      >
-                        {activeEvents.length === 0 ? (
-                          <option value="">
-                            Hiện không có sự kiện đang mở
-                          </option>
-                        ) : (
-                          activeEvents.map((ev) => (
-                            <option key={ev.id} value={ev.id}>
-                              {ev.name}
-                            </option>
-                          ))
-                        )}
-                      </select>
+                      <GalleryCombobox id="submission-event" label="Sự kiện" required
+                        value={form.event_id} onChange={event_id => setForm(f => ({ ...f, event_id }))}
+                        options={activeEvents.length
+                          ? activeEvents.map(ev => ({ value: ev.id, label: ev.name }))
+                          : [{ value: "", label: "Hiện không có sự kiện đang mở", disabled: true }]}/>
                     </div>
 
                     {/* Title */}

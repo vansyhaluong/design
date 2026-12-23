@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent tools ship their own scripts and bundled libraries.
+    ".agents/skills/**",
   ]),
 ]);
 

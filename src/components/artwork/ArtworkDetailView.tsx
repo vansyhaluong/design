@@ -7,6 +7,7 @@ import { rankedEntries, rankingHref } from "@/lib/ranking";
 import { CollectionBadge, CollectionVoteNote, collectionSize, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
+import { DownloadImage } from "@/components/shared/DownloadImage";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -258,7 +259,7 @@ export function ArtworkDetailView({
               <div className="overflow-hidden rounded-[20px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.05] sm:p-7">
                 <CollectionFrame images={collectionImages} index={imageIndex}
                 onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
-                <div className="group relative">
+                <div className="download-stage group relative">
                 <button
                   type="button"
                   onClick={() => setIsFullImageOpen(true)}
@@ -274,6 +275,7 @@ export function ArtworkDetailView({
                     className="object-contain p-1 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:transform-none"
                   />
                 </button>
+                <DownloadImage artwork={artwork} index={imageIndex} />
 
                 <button
                   type="button"
@@ -770,7 +772,7 @@ export function ArtworkDetailView({
           >
             <X className="h-5 w-5" />
           </button>
-          <div className="relative h-[86dvh] w-full max-w-[1120px]">
+          <div className="download-stage relative h-[86dvh] w-full max-w-[1120px]">
             <Image
               src={activeImage.imageUrl}
               alt={artwork.title}
@@ -778,6 +780,7 @@ export function ArtworkDetailView({
               sizes="100vw"
               className="object-contain"
             />
+            <DownloadImage artwork={artwork} index={imageIndex} className="right-12 min-[1250px]:right-2.5" />
           </div>
         </div>
       )}

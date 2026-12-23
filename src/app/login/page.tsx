@@ -49,7 +49,7 @@ export default function LoginPage() {
 
       <footer className="fixed right-4 bottom-6 left-4 z-20 text-center text-xs text-zinc-500">
         Bằng việc tiếp tục, bạn đồng ý tuân thủ quy định bình chọn của{" "}
-        <Link href="/" className="text-zinc-200 hover:underline">
+        <Link href="/" className="school-name text-zinc-200 hover:underline">
           Trường Cao Đẳng Công Nghệ Thủ Đức
         </Link>
         .

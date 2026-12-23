@@ -1,5 +1,6 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import type { AdminArtworkRecord, ExhibitLocation } from "@/types/database";
@@ -18,12 +19,13 @@ export function LocationSelect({ locations, value, onChange, required }: {
   return (
     <label className="block min-w-0 text-[12.5px] font-semibold text-[#0d0c22]">
       Nơi trưng bày{required && " *"}
-      <select required={required} value={required && archived ? "" : value}
-        onChange={event => onChange(event.target.value)} className={`${field} mt-1.5 cursor-pointer font-normal`}>
-        <option value="">{required ? "Chọn nơi trưng bày" : "Chưa gán vị trí"}</option>
-        {archived && !required && <option value={value} disabled>{value} (đã ẩn)</option>}
-        {active.map(place => <option key={place.id} value={place.name}>{place.name}</option>)}
-      </select>
+      <GalleryCombobox label="Nơi trưng bày" className="mt-1.5" required={required}
+        value={required && archived ? "" : value} onChange={onChange}
+        options={[
+          { value: "", label: required ? "Chọn nơi trưng bày" : "Chưa gán vị trí" },
+          ...(archived && !required ? [{ value, disabled: true, label: value + " (đã ẩn)" }] : []),
+          ...active.map(place => ({ value: place.name, label: place.name })),
+        ]}/>
       {!active.length && <span className="mt-2 block font-normal text-amber-800">Quản trị viên cần thêm hoặc bật một nơi trưng bày trước khi duyệt.</span>}
     </label>
   );
@@ -88,9 +90,8 @@ export function AdminLocationsPanel({ locations, artworks, onSaved }: {
   }
 
   return (
-    <section aria-labelledby="places-heading" className="mx-auto max-w-4xl text-[#0d0c22]">
-      <h2 id="places-heading" className="text-xl font-bold">Nơi trưng bày</h2>
-      <p className="mt-1 text-[13px] leading-5 text-[#6e6d7a]">Tạm ẩn để ngừng gán bài mới. Tác phẩm đã gán vẫn giữ nguyên nơi trưng bày.</p>
+    <section aria-label="Nơi trưng bày" className="text-[#0d0c22]">
+      <p className="text-[13px] leading-5 text-[#6e6d7a]">Khi tạm ẩn một địa điểm, bạn vẫn giữ được các tác phẩm đã gán ở đó.</p>
       <form noValidate onSubmit={submit} className="mt-5 flex flex-wrap items-center gap-2">
         <label htmlFor="location-name" className="basis-full text-[13px] font-semibold">Tên nơi trưng bày *</label>
         <input id="location-name" ref={input} required maxLength={120} disabled={busy} value={name}

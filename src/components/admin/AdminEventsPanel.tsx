@@ -231,9 +231,6 @@ export function AdminEventsPanel({
       <fieldset disabled={Boolean(switching || deletingId)} className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#0d0c22]">
-            Quản lý Sự kiện Triển lãm
-          </h2>
           <p className="mt-0.5 text-[13px] text-[#6e6d7a]">
             Sinh viên chỉ được nộp tác phẩm và khách chỉ được bình chọn trong
             khung thời gian của sự kiện.

@@ -142,9 +142,6 @@ export function ThemeList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#0d0c22]">
-              Quản lý Chủ đề
-            </h2>
             {themes.length > 0 && (
               <span className="inline-flex items-center rounded-full bg-[#f3f3f6] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#524b63] tabular-nums">
                 {activeCount}/{themes.length} đang hoạt động

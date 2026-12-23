@@ -1,5 +1,6 @@
 "use client";
 
+import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { useState } from "react";
 import { ArrowUp, Plus, Trash2, Trophy } from "lucide-react";
 import { defaultPrizes, parsePrizes, prizeSlots, finalize, type Prize, type Candidate } from "@/lib/awards";
@@ -103,9 +104,9 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
               <div className={s.fields}>
                 <label>Tên giải<input maxLength={80} value={row.name} onChange={e => patch(i, {name: e.target.value})}/></label>
                 <label>Phần thưởng<input maxLength={160} placeholder="Không bắt buộc" value={row.value} onChange={e => patch(i, {value: e.target.value})}/></label>
-                <label>Cách xét<select value={row.method} onChange={e => patch(i, {method: e.target.value === "JURY" ? "JURY" : "VOTES"})}>
-                  <option value="VOTES">Bình chọn</option><option value="JURY">Ban giám khảo</option>
-                </select></label>
+                <label>Cách xét<GalleryCombobox label="Cách xét" value={row.method}
+                  onChange={method => patch(i, { method: method === "JURY" ? "JURY" : "VOTES" })}
+                  options={[{ value: "VOTES", label: "Bình chọn" }, { value: "JURY", label: "Ban giám khảo" }]}/></label>
                 <label>Số lượng<input type="number" min={1} max={50} value={row.count || ""} onChange={e => patch(i, {count: Number(e.target.value)})}/></label>
               </div>
             </section>
@@ -126,10 +127,10 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
               return <p key={id}>{work ? work.title + " · " + work.author : "Tác phẩm không còn công khai"}</p>;
             }) : <p>Không trao giải</p>) : slots[i].map(({options}, j) => options.length ?
               <label key={j}>Suất {j + 1}{row.method === "VOTES" && options.length > 1 && " · Đồng phiếu"}
-                <select value={picks[i][j]} onChange={e => setPicks(picks.map((group, idx) => idx === i ? group.map((v, k) => k === j ? e.target.value : v) : group))}>
-                  <option value="">Chọn tác phẩm</option>
-                  {options.map(c => <option key={c.id} value={c.id}>{c.title} · {c.author} · {c.votes} phiếu</option>)}
-                </select>
+                <GalleryCombobox label={row.name + " · Suất " + (j + 1)} value={picks[i][j]}
+                  onChange={id => setPicks(picks.map((group, idx) => idx === i ? group.map((v, k) => k === j ? id : v) : group))}
+                  options={[{ value: "", label: "Chọn tác phẩm" },
+                    ...options.map(c => ({ value: c.id, label: c.title + " · " + c.author + " · " + c.votes + " phiếu" }))]}/>
               </label> : <p key={j}>Không đủ tác phẩm để trao suất {j + 1}</p>)}
           </section>)}
         </>}

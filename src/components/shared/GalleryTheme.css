@@ -17,12 +17,12 @@
 
 /* Submission forms, review tables and status messages. */
 [data-gallery-theme="dark"] .gallery-management {
-  & :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  & :is(input, textarea, select):not([role="combobox"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     background-color: var(--control);
     color: var(--ink);
     border-color: #505050;
   }
-  & :is(input, textarea, select):focus-visible {
+  & :is(input:not([role="combobox"]), textarea, select):focus-visible {
     outline: 2px solid var(--rose);
     outline-offset: 1px;
   }
@@ -60,6 +60,65 @@
   & .hover\:text-white:hover { color: white; }
   & dialog::backdrop { background-color: rgb(0 0 0 / 65%); }
   & img.bg-white { background: white; }
+}
+
+/* beUI menus can be mounted outside the page, including inside a native dialog. */
+:is(.gallery-combo, .gallery-combo-panel) {
+  --combo-paper: #fff;
+  --combo-ink: #201d32;
+  --combo-muted: #736e82;
+  --combo-field: #faf9fb;
+  --combo-line: #e6e4eb;
+  --combo-accent: #ba285f;
+  --combo-hover: #fceef4;
+}
+[data-gallery-theme="dark"] :is(.gallery-combo, .gallery-combo-panel) {
+  --combo-paper: #1c1c1c;
+  --combo-ink: #fafafa;
+  --combo-muted: #bfbfbf;
+  --combo-field: #262626;
+  --combo-line: #414141;
+  --combo-accent: #ff88b6;
+  --combo-hover: #3d2530;
+}
+.gallery-combo .combo-trigger {
+  background: var(--combo-field);
+  border-color: var(--combo-line);
+  color: var(--combo-ink);
+  & svg, & input::placeholder { color: var(--combo-muted); }
+  & input { background: transparent; color: inherit; text-overflow: ellipsis; }
+  &:hover { border-color: var(--combo-muted); }
+  &:focus-within, &[data-state="open"] {
+    border-color: #ea4c89;
+    box-shadow: 0 0 0 3px #ea4c891a;
+    & svg { color: var(--combo-accent); }
+  }
+}
+.gallery-combo-panel {
+  max-width: calc(100vw - 16px);
+  color: var(--combo-ink);
+  background: var(--combo-paper);
+  border-color: var(--combo-line);
+  box-shadow: 0 10px 32px #10091c24;
+  & [role="option"] { color: inherit; cursor: pointer; }
+  & [data-selected] { color: var(--combo-accent); font-weight: 600; }
+  & [role="option"] > [aria-hidden] { color: inherit; }
+  & .bg-muted { background: var(--combo-hover); }
+}
+.gallery-combo,
+.gallery-combo input[role="combobox"],
+.gallery-combo-panel,
+.gallery-combo-panel [role="option"] {
+  font-family: var(--font-geist), var(--font-be-vietnam-pro), sans-serif;
+  font-size: 13.5px;
+  line-height: 20px;
+  letter-spacing: normal;
+}
+.gallery-combo input[role="combobox"] { font-weight: 500; }
+.gallery-combo-panel [role="option"]:not([data-selected]) { font-weight: 400; }
+/* Keep iOS from zooming the page when the search field opens. */
+@supports (-webkit-touch-callout: none) {
+  .gallery-combo input[role="combobox"][aria-expanded="true"] { font-size: 16px; }
 }
 
 [data-gallery-theme="dark"] :is(.gallery-page, .ranking-stage) {
@@ -117,5 +176,12 @@
     & .text-white { color: inherit; }
     & [class~="bg-white/25"] { background-color: rgb(0 0 0 / 25%); }
     &:hover { background-color: #ffdaea; }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .download-stage:not(:hover):not(:focus-within) > .download-action {
+    opacity: 0;
+    pointer-events: none;
   }
 }

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import {
   Be_Vietnam_Pro,
   Dancing_Script,
+  Geist,
   JetBrains_Mono,
-  Lora,
   Mona_Sans,
   Pacifico,
 } from "next/font/google";
@@ -19,10 +19,9 @@ const beVietnamPro = Be_Vietnam_Pro({
   display: "swap",
 });
 
-const schoolName = Lora({
-  variable: "--font-lora",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin", "vietnamese"],
-  weight: "600",
   display: "swap",
 });
 
@@ -69,7 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${monaSans.variable} ${beVietnamPro.variable} ${schoolName.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${beVietnamPro.variable} ${geist.variable} ${brandCalligraphy.variable} ${jetbrainsMono.variable} ${brandScript.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: `

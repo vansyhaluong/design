@@ -14,9 +14,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { createStoreZipBlob } from "@/lib/store-zip";
 import {
   buildArtworkQrUrl,
-  createStoreZipBlob,
   dataUrlToBytes,
 } from "@/lib/qr-url";
 import {
