@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, GalleryHorizontalEnd, Images, MapPin, Shapes, Trophy, Users } from "lucide-react";
+import { FileDown } from "lucide-react";
+import { ChartNoAxesCombined, CalendarDays, GalleryHorizontalEnd, Images, LayoutDashboard, MapPin, Shapes, Trophy, Users } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarHeader, SidebarMenu, SidebarMenuItem, useSidebar,
@@ -11,6 +12,9 @@ import type { AuthUser } from "@/types/database";
 import styles from "./AdminWorkspace.module.css";
 
 export const sections = {
+  OVERVIEW: { label: "Tổng quan", icon: LayoutDashboard },
+  COMPARISON: { label: "So sánh triển lãm", icon: ChartNoAxesCombined },
+  REPORTS: { label: "Báo cáo", icon: FileDown },
   ARTWORKS: { label: "Tác phẩm", icon: Images },
   THEMES: { label: "Chủ đề", icon: Shapes },
   EVENTS: { label: "Sự kiện", icon: CalendarDays },

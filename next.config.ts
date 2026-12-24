@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  serverExternalPackages: ["pdfkit", "exceljs"],
+  outputFileTracingIncludes: {
+    "/api/admin/reports": [
+      "./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf",
+      "./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf",
+      "./public/images/logo-fit-tdc.png",
+    ],
+  },
   experimental: {
     // Bộ sưu tập gửi nhiều ảnh trong một request. Proxy mặc định chỉ giữ 10MB.
     proxyClientMaxBodySize: "80mb",

@@ -11,6 +11,13 @@ type Props = {
   className?: string;
 };
 
+function trackDownload(id: string, kind: "IMAGE" | "ZIP") {
+  void fetch("/api/downloads", {
+    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, kind }),
+  }).catch(() => undefined);
+}
+
 function imageFile(src: string, name: string) {
   const local = src.startsWith("/images/");
   const storage = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
@@ -35,20 +42,21 @@ export function DownloadImage({ artwork, index, className = "right-2.5" }: Props
   if (images.length < 2) {
     const file = imageFile(images[0]?.imageUrl || artwork.imageUrl, name);
     return file && (
-      <a href={file.href} download={file.filename} aria-label="Tải ảnh" title="Tải ảnh" className={style}>
+      <a href={file.href} download={file.filename} onClick={() => trackDownload(artwork.id, "IMAGE")} aria-label="Tải ảnh" title="Tải ảnh" className={style}>
         {icon}
       </a>
     );
   }
 
   return (
-    <CollectionDownload key={artwork.id} name={name} images={images} index={index} className={style}>
+    <CollectionDownload key={artwork.id} id={artwork.id} name={name} images={images} index={index} className={style}>
       {icon}
     </CollectionDownload>
   );
 }
 
-function CollectionDownload({ name, images, index, className, children }: {
+function CollectionDownload({ id, name, images, index, className, children }: {
+  id: string;
   name: string;
   images: NonNullable<GalleryArtwork["images"]>;
   index: number;
@@ -97,6 +105,7 @@ function CollectionDownload({ name, images, index, className, children }: {
       link.download = `${name}.zip`;
       document.body.appendChild(link);
       link.click();
+      trackDownload(id, "ZIP");
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       close();
@@ -128,7 +137,7 @@ function CollectionDownload({ name, images, index, className, children }: {
             </button>
           </div>
           {current && (
-            <a className={option} href={current.href} download={current.filename} onClick={close}>
+            <a className={option} href={current.href} download={current.filename} onClick={() => { trackDownload(id, "IMAGE"); close(); }}>
               <ImageIcon size={18} className="shrink-0 text-[#ea4c89]" />
               Tải ảnh đang xem
               <span className="ml-auto text-xs text-[#6e6d7a]">{position + 1}/{images.length}</span>

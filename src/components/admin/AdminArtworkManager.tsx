@@ -20,6 +20,9 @@ import {
 } from "react";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar, sections, type AdminTab } from "./AdminSidebar";
+import { AdminDashboard } from "./AdminDashboard";
+import { AdminComparison } from "./AdminComparison";
+import { AdminReports } from "./AdminReports";
 import styles from "./AdminWorkspace.module.css";
 import {
   Check,
@@ -232,7 +235,7 @@ export function AdminArtworkManager({
 }: AdminArtworkManagerProps) {
   const isAdmin = admin.role === "ADMIN";
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("ARTWORKS");
+  const [activeTab, setActiveTab] = useState<AdminTab>(isAdmin ? "OVERVIEW" : "ARTWORKS");
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
   const [themes, setThemes] = useState<Theme[]>(initialThemes);
@@ -800,6 +803,9 @@ export function AdminArtworkManager({
             )}
           </header>
           <div className={styles.workspace}>
+        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={events} />}
+        {isAdmin && activeTab === "COMPARISON" && <AdminComparison events={events} />}
+        {isAdmin && activeTab === "REPORTS" && <AdminReports events={events} />}
 
         {/* =============================================================== */}
         {/* TAB 1: ARTWORKS & MODERATION                                    */}
