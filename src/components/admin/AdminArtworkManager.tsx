@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientNow } from "@/hooks/useClientNow";
+
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
 import { ReviewBell } from "@/components/shared/ReviewBell";
@@ -240,12 +242,18 @@ export function AdminArtworkManager({
     useState<AdminArtworkRecord[]>(initialArtworks);
   const [themes, setThemes] = useState<Theme[]>(initialThemes);
   const [events, setEvents] = useState<ExhibitionEvent[]>(initialEvents);
+  const publicEvents = useMemo(() => events.filter(e => e.is_published), [events]);
   const [locations, setLocations] = useState(initialLocations);
   const [users, setUsers] = useState<Profile[]>(initialUsers);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [eventFilter, setEventFilter] = useState<string>("ALL");
+  const reviewTime = useClientNow(15000);
+  function reviewClosed(art: AdminArtworkRecord) {
+    const event = publicEvents.find(e => e.id === art.event_id);
+    return event && (reviewTime === null ? event.votingPhase === "ENDED" : reviewTime >= Date.parse(event.voting_ends_at));
+  }
   const selectedEvent = events.find((event) => event.id === eventFilter);
   const teacherQrEvent = admin.role === "TEACHER" ? selectedEvent : undefined;
 
@@ -404,6 +412,31 @@ export function AdminArtworkManager({
     }
   }
 
+  const [eventTarget, setEventTarget] = useState<{id:string} | null>(null);
+  useEffect(() => {
+    if (!eventTarget || activeTab !== "EVENTS") return;
+    const card = document.getElementById("event-" + eventTarget.id);
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "center" });
+    }
+  }, [eventTarget, activeTab]);
+
+  async function navigateToEvent(id: string, kind: string) {
+    if (!await loadQueue(false)) return;
+    if (isAdmin && kind !== "REVIEW") {
+      setEventTarget({id});
+      setActiveTab("EVENTS");
+      return;
+    }
+    setEventFilter(id);
+    setStatusFilter(kind === "REVIEW" ? "PENDING" : "ALL");
+    setSearchQuery("");
+    setFormatFilter("ALL");
+    setActiveTab("ARTWORKS");
+    window.scrollTo({ top: 0 });
+  }
+
   async function navigateFromBell(id?: string, resolved?: boolean) {
     const queue = await loadQueue(false);
     if (!queue) return;
@@ -418,6 +451,7 @@ export function AdminArtworkManager({
     }
     const art = queue.find(item => item.id === id);
     if (!art) showToast("Tác phẩm này không còn trong danh sách.", "error");
+    else if (!resolved && art.status === "PENDING" && reviewClosed(art)) showToast("Đã hết hạn duyệt tác phẩm.", "error");
     else if (!resolved && art.status === "PENDING") openApproveModal(art);
     else if (art.reviews?.length) setHistoryTarget(art);
     else showToast("Tác phẩm này đã được xử lý.");
@@ -596,7 +630,7 @@ export function AdminArtworkManager({
     setEditingArtwork(null);
     setForm({
       ...EMPTY_FORM,
-      event_id: events[0]?.id ?? "",
+      event_id: publicEvents[0]?.id ?? "",
     });
     draft.reset();
     setPreviewUrl(null);
@@ -744,7 +778,7 @@ export function AdminArtworkManager({
   return (
     <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
       <SidebarProvider>
-        <AdminSidebar user={admin} selected={activeTab} onSelect={setActiveTab}
+        <AdminSidebar user={admin} selected={activeTab} onSelect={tab => { setEventTarget(null); setActiveTab(tab); }}
           counts={{ ARTWORKS: counts.pending || undefined, THEMES: themes.length, EVENTS: events.length }} />
         <SidebarInset>
           <header className={styles.bar}>
@@ -756,7 +790,7 @@ export function AdminArtworkManager({
               </h1>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <ReviewBell artworks={artworks} onNavigate={navigateFromBell} onError={showToast} />
+              <ReviewBell artworks={artworks} onEvent={navigateToEvent} onNavigate={navigateFromBell} onError={showToast} />
               <GalleryThemeToggle />
             </div>
             {activeTab === "ARTWORKS" && (
@@ -803,9 +837,9 @@ export function AdminArtworkManager({
             )}
           </header>
           <div className={styles.workspace}>
-        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={events} />}
-        {isAdmin && activeTab === "COMPARISON" && <AdminComparison events={events} />}
-        {isAdmin && activeTab === "REPORTS" && <AdminReports events={events} />}
+        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={publicEvents} />}
+        {isAdmin && activeTab === "COMPARISON" && <AdminComparison events={publicEvents} />}
+        {isAdmin && activeTab === "REPORTS" && <AdminReports events={publicEvents} />}
 
         {/* =============================================================== */}
         {/* TAB 1: ARTWORKS & MODERATION                                    */}
@@ -839,7 +873,7 @@ export function AdminArtworkManager({
                 options={[
                   { value: "ALL", label: "Tất cả sự kiện" },
                   { value: "NONE", label: "Chưa gắn sự kiện" },
-                  ...events.map(ev => ({ value: ev.id, label: ev.name })),
+                  ...publicEvents.map(ev => ({ value: ev.id, label: ev.name })),
                 ]}
               />
               <GalleryCombobox label="Lọc theo trạng thái" variant="filter"
@@ -997,11 +1031,12 @@ export function AdminArtworkManager({
                                   <>
                                     <button
                                       type="button"
+                                      disabled={reviewClosed(art)}
                                       onClick={() => openApproveModal(art)}
-                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full disabled:opacity-60 disabled:cursor-not-allowed bg-emerald-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
                                     >
                                       <Check className="h-3.5 w-3.5" />
-                                      <span>Duyệt</span>
+                                      <span>{reviewClosed(art) ? "Hết hạn duyệt" : "Duyệt"}</span>
                                     </button>
                                     <button
                                       type="button"
@@ -1469,7 +1504,7 @@ export function AdminArtworkManager({
                   onChange={event_id => setForm(f => ({ ...f, event_id }))}
                   options={[
                     { value: "", label: "Triển lãm chung (không gắn sự kiện)" },
-                    ...events.map(ev => ({ value: ev.id, label: ev.name })),
+                    ...publicEvents.map(ev => ({ value: ev.id, label: ev.name })),
                   ]}
                 />
               </div>

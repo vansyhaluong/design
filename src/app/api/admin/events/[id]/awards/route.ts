@@ -20,7 +20,7 @@ async function awards(request: Request, context: Context) {
 
   const body = request.method === "POST" ? await request.json().catch(() => null) : null;
   const publish = body?.action === "publish";
-  const ended = Date.now() > Date.parse(event.ends_at);
+  const ended = event.is_published && Date.now() >= Date.parse(event.voting_ends_at);
   const conflict = () => fail("Dữ liệu đã thay đổi, hãy đóng và mở lại bảng giải thưởng", 409);
   if (request.method === "POST") {
     if (!publish && body?.action !== "save") return fail("Thao tác không hợp lệ");

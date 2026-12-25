@@ -10,7 +10,7 @@ import {
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
-import { enrichEventWithPhase } from "@/lib/events";
+import { EVENT_SELECT, isOnDisplay, enrichEventWithPhase } from "@/lib/events";
 import { MyArtworksStudio } from "@/components/submissions/MyArtworksStudio";
 import {
   attachArtworkImages,
@@ -48,9 +48,7 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
       .order("created_at", { ascending: false }),
     admin
       .from("events")
-      .select(
-        "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at, prizes, award_results"
-      )
+      .select(EVENT_SELECT).eq("is_published", true)
       .order("starts_at", { ascending: false }),
     listThemes(false),
   ]);
@@ -59,8 +57,9 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
     (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
   ).map(mapJoinedArtworkRow);
   // Resolve only against this user's current submissions, including old notifications.
-  const target = decisionId && mappedArtworks.find(art => art.reviews?.some(r => r.id === decisionId));
-  if (target && target.status === "PUBLISHED" && target.reviews?.[0]?.id === decisionId) {
+  const target = decisionId ? mappedArtworks.find(art => art.reviews?.some(r => r.id === decisionId)) : undefined;
+  const targetEvent = eventsRes.data?.find(e => e.id === target?.event_id);
+  if (target && (!target.event_id || isOnDisplay(targetEvent)) && target.status === "PUBLISHED" && target.reviews?.[0]?.id === decisionId) {
     redirect(`/artwork/${encodeURIComponent(target.slug)}`);
   }
   const initialArtworks = attachArtworkImages(

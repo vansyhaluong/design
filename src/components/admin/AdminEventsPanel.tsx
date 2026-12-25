@@ -1,12 +1,14 @@
 "use client";
 
+import { eventProgress } from "@/lib/event-progress";
+import { EventProgress } from "./EventProgress";
+import { EventScheduleFields, type ScheduleKey } from "./EventScheduleFields";
 import { AdminAwards } from "./AdminAwards";
 import Image from "next/image";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   ImagePlus,
   Calendar,
-  Clock,
   Loader2,
   Pencil,
   Plus,
@@ -15,9 +17,8 @@ import {
   X,
 } from "lucide-react";
 import {
-  formatEventTimeRange,
   getEventPhase,
-  getEventPhaseLabel,
+  lifecycleLabel, scheduleKeys, validateSchedule,
 } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type { AdminArtworkRecord, ExhibitionEvent } from "@/types/database";
@@ -30,7 +31,7 @@ interface AdminEventsPanelProps {
   onNotify: (msg: string, tone?: "ok" | "error") => void;
 }
 
-interface EventFormState {
+interface EventFormState extends Record<ScheduleKey,string> {
   name: string;
   description: string;
   starts_at: string;
@@ -53,7 +54,11 @@ function buildDefaultEventForm(): EventFormState {
   return {
     name: "",
     description: "",
-    starts_at: toDatetimeLocalValue(now.toISOString()),
+    submission_starts_at: toDatetimeLocalValue(now.toISOString()),
+    submission_ends_at: toDatetimeLocalValue(new Date(now.getTime()+6*86400000).toISOString()),
+    starts_at: toDatetimeLocalValue(new Date(now.getTime()+7*86400000).toISOString()),
+    voting_starts_at: toDatetimeLocalValue(new Date(now.getTime()+7*86400000).toISOString()),
+    voting_ends_at: toDatetimeLocalValue(nextWeek.toISOString()),
     ends_at: toDatetimeLocalValue(nextWeek.toISOString()),
   };
 }
@@ -74,12 +79,8 @@ export function AdminEventsPanel({
   }, [preview]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<ExhibitionEvent | null>(null);
-  const [form, setForm] = useState<EventFormState>({
-    name: "",
-    description: "",
-    starts_at: "",
-    ends_at: "",
-  });
+  const [form, setForm] = useState<EventFormState>(buildDefaultEventForm);
+  const [synced, setSynced] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -127,6 +128,7 @@ export function AdminEventsPanel({
     setImage(null);
     setPreview(null);
     setEditing(null);
+    setSynced(true);
     setForm(buildDefaultEventForm());
     setFormError(null);
     setIsModalOpen(true);
@@ -134,11 +136,16 @@ export function AdminEventsPanel({
 
   function openEdit(ev: ExhibitionEvent) {
     setEditing(ev);
+    setSynced(ev.starts_at === ev.voting_starts_at && ev.ends_at === ev.voting_ends_at);
     setImage(null);
     setPreview(ev.image_url ?? null);
     setForm({
       name: ev.name,
       description: ev.description ?? "",
+      submission_starts_at: toDatetimeLocalValue(ev.submission_starts_at),
+      submission_ends_at: toDatetimeLocalValue(ev.submission_ends_at),
+      voting_starts_at: toDatetimeLocalValue(ev.voting_starts_at),
+      voting_ends_at: toDatetimeLocalValue(ev.voting_ends_at),
       starts_at: toDatetimeLocalValue(ev.starts_at),
       ends_at: toDatetimeLocalValue(ev.ends_at),
     });
@@ -150,16 +157,14 @@ export function AdminEventsPanel({
     e.preventDefault();
     setFormError(null);
 
-    const startDate = new Date(form.starts_at);
-    const endDate = new Date(form.ends_at);
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-      setFormError("Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc.");
-      return;
+    const publish = editing?.is_published || ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "publish";
+    const schedule = { ...form };
+    if (synced) {
+      schedule.voting_starts_at = form.starts_at;
+      schedule.voting_ends_at = form.ends_at;
     }
-    if (endDate.getTime() <= startDate.getTime()) {
-      setFormError("Thời gian kết thúc phải lớn hơn thời gian bắt đầu.");
-      return;
-    }
+    const invalid = validateSchedule(schedule);
+    if (invalid) return setFormError(invalid);
 
     setIsSaving(true);
     try {
@@ -170,8 +175,11 @@ export function AdminEventsPanel({
 
       const body = new FormData();
       for (const [key, value] of Object.entries(form)) body.set(key, value.trim());
-      body.set("starts_at", editing?.award_results ? editing.starts_at : startDate.toISOString());
-      body.set("ends_at", editing?.award_results ? editing.ends_at : endDate.toISOString());
+      body.set("is_published", String(publish));
+      for (const key of scheduleKeys) {
+        const unchanged = editing && toDatetimeLocalValue(editing[key]) === schedule[key];
+        body.set(key, editing && (editing.award_results || unchanged) ? editing[key] : new Date(schedule[key]).toISOString());
+      }
       if (image) body.set("image", image);
       else if (editing?.image_url && !preview) body.set("remove_image", "true");
       const res = await fetch(endpoint, { method, body });
@@ -186,10 +194,10 @@ export function AdminEventsPanel({
       const saved = json.event;
       if (editing) {
         onEventsChange(events.map((item) => (item.id === saved.id ? saved : item)));
-        onNotify(`Đã cập nhật sự kiện "${saved.name}".`);
+        onNotify(!saved.is_published ? "Đã lưu bản nháp." : !editing.is_published ? "Đã công khai sự kiện." : "Đã cập nhật sự kiện.");
       } else {
         onEventsChange([saved, ...events]);
-        onNotify(`Đã tạo sự kiện "${saved.name}".`);
+        onNotify(saved.is_published ? "Đã công khai sự kiện." : "Đã lưu bản nháp.");
       }
       setIsModalOpen(false);
     } catch (err) {
@@ -201,7 +209,7 @@ export function AdminEventsPanel({
 
   async function handleDelete(ev: ExhibitionEvent) {
     const confirmed = window.confirm(
-      `Xóa sự kiện "${ev.name}"? Các tác phẩm thuộc sự kiện này sẽ không bị xóa mà chỉ gỡ liên kết sự kiện.`
+      `Xóa sự kiện "${ev.name}"? Chỉ có thể xóa sự kiện chưa có tác phẩm.`
     );
     if (!confirmed) return;
 
@@ -232,8 +240,7 @@ export function AdminEventsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mt-0.5 text-[13px] text-[#6e6d7a]">
-            Sinh viên chỉ được nộp tác phẩm và khách chỉ được bình chọn trong
-            khung thời gian của sự kiện.
+            Chỉ sự kiện đã công khai mới nhận bài và mở bình chọn theo lịch.
           </p>
         </div>
 
@@ -254,7 +261,7 @@ export function AdminEventsPanel({
             Chưa có sự kiện nào
           </h3>
           <p className="mx-auto mt-1 max-w-md text-[13px] text-[#6e6d7a]">
-            Hãy tạo ít nhất một sự kiện đang diễn ra để sinh viên có thể bắt đầu
+            Hãy công khai sự kiện và mở nhận bài để sinh viên có thể bắt đầu
             nộp tác phẩm ảnh hoặc video YouTube.
           </p>
           <button
@@ -293,7 +300,8 @@ export function AdminEventsPanel({
             return (
               <div
                 key={ev.id}
-                className="flex flex-col justify-between rounded-[18px] border border-[#e7e7e9] bg-white p-5 transition-shadow hover:shadow-xs"
+                id={`event-${ev.id}`} tabIndex={-1} aria-label={ev.name}
+                className="flex min-w-0 scroll-mt-24 flex-col justify-between focus:outline-2 focus:outline-[#ea4c89] rounded-[18px] border border-[#e7e7e9] bg-white p-5 transition-shadow hover:shadow-xs"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -301,7 +309,7 @@ export function AdminEventsPanel({
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ring-1 ${badgeClass}`}
                       >
-                        {getEventPhaseLabel(phase)}
+                        {lifecycleLabel(ev, clientNowMs)}
                       </span>
                     </div>
 
@@ -317,7 +325,8 @@ export function AdminEventsPanel({
                       <button
                         type="button"
                         onClick={() => handleDelete(ev)}
-                        disabled={deletingId === ev.id || Boolean(ev.award_results)}
+                        disabled={deletingId === ev.id || Boolean(ev.award_results) || evArtworks.length > 0}
+                        title={evArtworks.length ? "Không thể xóa sự kiện đã có tác phẩm" : "Xóa sự kiện"}
                         aria-label={`Xóa sự kiện ${ev.name}`}
                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#524b63] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                       >
@@ -339,9 +348,8 @@ export function AdminEventsPanel({
                     </p>
                   )}
 
-                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#faf9fb] px-3 py-1.5 text-[12px] font-medium text-[#524b63] tabular-nums">
-                    <Clock className="h-3.5 w-3.5 text-[#ea4c89]" />
-                    <span>{formatEventTimeRange(ev.starts_at, ev.ends_at)}</span>
+                  <div className="mt-3">
+                    <EventProgress {...eventProgress(ev, clientNowMs, pendingCount)} />
                   </div>
                 </div>
 
@@ -358,12 +366,12 @@ export function AdminEventsPanel({
                   <div className="flex-1 text-[13px] font-semibold text-[#0d0c22]">
                     Banner trang chủ
                     <p className="text-xs font-normal text-[#6e6d7a]">
-                      {expired ? "Sự kiện đã kết thúc" : !ev.image_url ? "Thêm ảnh để bật" : enabled ? "Đang hiển thị" : "Đã tắt"}
+                      {!ev.is_published ? "Công khai sự kiện để bật" : expired ? "Sự kiện đã kết thúc" : !ev.image_url ? "Thêm ảnh để bật" : enabled ? "Đang hiển thị" : "Đã tắt"}
                     </p>
                   </div>
                   <button type="button" role="switch" aria-checked={enabled}
                     aria-label={"Banner trang chủ cho " + ev.name}
-                    disabled={!ev.image_url || expired || !!switching}
+                    disabled={!ev.is_published || !ev.image_url || expired || !!switching}
                     onClick={() => toggleBanner(ev)}
                     className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full bg-zinc-400 transition-colors aria-checked:bg-[#d93577] disabled:cursor-not-allowed disabled:opacity-50">
                     <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-[#fff] shadow transition-transform ${enabled ? "translate-x-5" : ""}`} />
@@ -371,7 +379,7 @@ export function AdminEventsPanel({
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#f3f3f6] pt-3">
-                  <div className="flex items-center gap-4 text-[12px] text-[#6e6d7a] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#6e6d7a] tabular-nums">
                     <span>
                       <strong className="text-[#0d0c22]">{publishedCount}</strong>{" "}
                       đã duyệt
@@ -392,14 +400,16 @@ export function AdminEventsPanel({
                     onEventsChange(events.map(item => item.id === updated.id ? updated : item));
                     onNotify(updated.award_results ? "Đã công bố kết quả trao giải" : "Đã lưu cơ cấu giải");
                   }}/>
-                  <button
+                  {!ev.is_published ? (
+                    <button type="button" className="cursor-pointer rounded-full bg-[#0d0c22] px-4 py-2 text-xs font-semibold text-white" onClick={() => openEdit(ev)}>Xem và công khai</button>
+                  ) : <button
                     type="button"
                     onClick={() => onOpenEventQr(ev)}
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
                   >
                     <QrCode className="h-3.5 w-3.5 text-[#ea4c89]" />
                     <span>Tạo mã QR ({evArtworks.length})</span>
-                  </button>
+                  </button>}
                 </div>
               </div>
             );
@@ -433,18 +443,12 @@ export function AdminEventsPanel({
             </div>
 
             <form onSubmit={handleSubmit}>
-              <fieldset disabled={isSaving} className="min-w-0 space-y-4 p-6">
+              <fieldset disabled={isSaving} className="min-w-0 space-y-4 p-4 sm:p-6">
               <p className="text-[12.5px] text-[#6e6d7a]">
                 {editing?.award_results ? "Đã công bố giải thưởng nên thời gian sự kiện được khóa"
                   : editing ? "Chọn Giải thưởng trên thẻ sự kiện để tùy chỉnh cơ cấu giải"
                   : "Sự kiện có sẵn giải Nhất, Nhì, Ba. Bạn có thể tùy chỉnh sau khi tạo sự kiện"}
               </p>
-              {formError && (
-                <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
-                  {formError}
-                </div>
-              )}
-
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Tên sự kiện *
@@ -461,37 +465,12 @@ export function AdminEventsPanel({
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Thời gian bắt đầu *
-                  </label>
-                  <input
-                    type="datetime-local" disabled={Boolean(editing?.award_results)}
-                    required
-                    value={form.starts_at}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, starts_at: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Thời gian kết thúc *
-                  </label>
-                  <input
-                    type="datetime-local" disabled={Boolean(editing?.award_results)}
-                    required
-                    value={form.ends_at}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, ends_at: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none focus:border-[#0d0c22] focus:bg-white"
-                  />
-                </div>
-              </div>
-
+              <EventScheduleFields value={form} locked={Boolean(editing?.award_results)}
+                synced={synced} onSync={value => {
+                  if (!value) setForm(f => ({...f, voting_starts_at:f.starts_at, voting_ends_at:f.ends_at}));
+                  setSynced(value);
+                }}
+                onChange={patch => setForm(f => ({...f, ...patch}))} />
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
                   Mô tả ngắn (tuỳ chọn)
@@ -526,11 +505,17 @@ export function AdminEventsPanel({
                     className="cursor-pointer rounded-full p-2 text-[#ea4c89]"><Trash2 size={17} /></button>}
                 </div>
                 <p className="mt-1.5 text-xs text-[#6e6d7a]">
-                  {editing?.banner_enabled && !preview ? "Gỡ ảnh sẽ tắt banner khi lưu" : "Sau khi lưu, bạn có thể bật banner trang chủ đến khi sự kiện kết thúc"}
+                  {editing?.banner_enabled && !preview ? "Gỡ ảnh sẽ tắt banner khi lưu" : "Sau khi công khai, bạn có thể bật banner trang chủ đến khi sự kiện kết thúc"}
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2">
+              {formError && (
+                <div role="alert" className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700 ring-1 ring-rose-200">
+                  {formError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={isSaving} onClick={() => setIsModalOpen(false)}
@@ -538,13 +523,15 @@ export function AdminEventsPanel({
                 >
                   Hủy
                 </button>
+                {!editing?.is_published && <button type="submit" value="draft" disabled={isSaving}
+                  className="h-10 cursor-pointer rounded-full border border-[#e7e7e9] px-4 text-[13px] font-semibold text-[#524b63] hover:bg-[#faf9fb]">Lưu nháp</button>}
                 <button
-                  type="submit"
+                  type="submit" value="publish"
                   disabled={isSaving}
                   className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:opacity-50"
                 >
                   {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>{editing ? "Lưu thay đổi" : "Tạo sự kiện"}</span>
+                  <span>{editing?.is_published ? "Lưu thay đổi" : "Công khai sự kiện"}</span>
                 </button>
               </div>
               </fieldset>

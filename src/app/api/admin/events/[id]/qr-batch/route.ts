@@ -44,7 +44,7 @@ export async function POST(_request: Request, context: RouteContext) {
 
   const { data: event, error: eventErr } = await admin
     .from("events")
-    .select("id, code, name, description, starts_at, ends_at")
+    .select("id, code, name, description, starts_at, ends_at").eq("is_published", true)
     .eq("id", id)
     .maybeSingle();
 

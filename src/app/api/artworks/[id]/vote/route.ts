@@ -1,3 +1,4 @@
+import { eventWriteError } from "@/lib/events";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
@@ -32,7 +33,7 @@ export async function POST(
     // Validate artwork exists, is PUBLISHED, and its event (if any) is currently ACTIVE
     const { data: artworkRow, error: artErr } = await admin
       .from("artworks")
-      .select("id, status, vote_count, event_id, events(id, name, starts_at, ends_at)")
+      .select("id, status, vote_count, event_id, events(id, name, is_published, voting_starts_at, voting_ends_at)")
       .eq("id", artworkId)
       .maybeSingle();
 
@@ -57,8 +58,11 @@ export async function POST(
       ? artworkRow.events[0]
       : artworkRow.events;
 
-    if (eventObj?.starts_at && eventObj?.ends_at) {
-      const phase = getEventPhase(eventObj.starts_at, eventObj.ends_at);
+    if (artworkRow.event_id && !eventObj?.is_published) {
+      return NextResponse.json({error: "Sự kiện chưa công khai."},{status:409});
+    }
+    if (eventObj) {
+      const phase = getEventPhase(eventObj.voting_starts_at, eventObj.voting_ends_at);
       if (phase === "UPCOMING") {
         return NextResponse.json(
           {
@@ -106,7 +110,7 @@ export async function POST(
         .delete()
         .eq("id", existingVote.id);
       if (delErr) {
-        return NextResponse.json({ error: delErr.message }, { status: 500 });
+        return NextResponse.json({ error: eventWriteError(delErr.message) }, { status: 500 });
       }
       isLiked = false;
     } else {
@@ -116,7 +120,7 @@ export async function POST(
         vote_source: "ONLINE",
       });
       if (insErr) {
-        return NextResponse.json({ error: insErr.message }, { status: 500 });
+        return NextResponse.json({ error: eventWriteError(insErr.message) }, { status: 500 });
       }
       isLiked = true;
     }

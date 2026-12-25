@@ -1,7 +1,11 @@
 "use client";
 
+import { useExhibitionOpening } from "@/hooks/useExhibitionOpening";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { resolveRankingEvent } from "@/lib/events";
+import Link from "next/link";
+import { submissionLink } from "@/lib/submission-link";
+import { lifecycleLabel, formatEventTimeRange, receiving, resolveRankingEvent } from "@/lib/events";
 import { rankingHref } from "@/lib/ranking";
 import { useClientNow } from "@/hooks/useClientNow";
 import { GalleryNavigation } from "./GalleryNavigation";
@@ -91,6 +95,7 @@ export function ExhibitionGalleryHome({
   const [selectedYear, setSelectedYear] = useState<string>("2026");
   const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
   const now = useClientNow(15000);
+  useExhibitionOpening(events, now);
   const rankingEvent = resolveRankingEvent(events, selectedEventId === "ALL" ? null : selectedEventId, now);
   const rankingUrl = rankingHref(rankingEvent?.id);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
@@ -123,7 +128,7 @@ export function ExhibitionGalleryHome({
         window.history.replaceState({}, "", nextUrl);
       }
     }
-  }, [clearVoteError]);
+  }, [clearVoteError, setActiveArtworkId, setInitialImageIndex]);
   const [canScrollThemesLeft, setCanScrollThemesLeft] = useState(false);
   const [canScrollThemesRight, setCanScrollThemesRight] = useState(true);
 
@@ -360,6 +365,9 @@ export function ExhibitionGalleryHome({
     setSelectedEventId("ALL");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  const upcoming = selectedEventId !== "ALL" && rankingEvent && (now === null
+    ? rankingEvent.phase === "UPCOMING" : now < Date.parse(rankingEvent.starts_at)) ? rankingEvent : null;
 
   return (
     <div className="gallery-page gallery-surface min-h-screen w-full bg-white text-[#0d0c22] selection:bg-[#fdedf3] selection:text-[#0d0c22]">
@@ -734,11 +742,18 @@ export function ExhibitionGalleryHome({
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl bg-[#faf9fb] px-6 py-16 text-center">
                 <p className="text-[14.5px] font-medium text-[#0d0c22]">
-                  {activeNav === "albums" ? "Không tìm thấy bộ sưu tập phù hợp" : "Không tìm thấy tác phẩm phù hợp"}
+                  {upcoming ? upcoming.name + " · " + lifecycleLabel(upcoming, now)
+                    : activeNav === "albums" ? "Không tìm thấy bộ sưu tập phù hợp" : "Không tìm thấy tác phẩm phù hợp"}
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#98959f]">
-                  Thử thay đổi từ khóa tìm kiếm hoặc chọn năm hiển thị khác.
+                  {upcoming ? "Thời gian trưng bày · " + formatEventTimeRange(upcoming.starts_at, upcoming.ends_at)
+                    : "Thử thay đổi từ khóa tìm kiếm hoặc chọn năm hiển thị khác."}
                 </p>
+                {upcoming && receiving(upcoming, now) && (
+                  <Link href={submissionLink(upcoming.id)} prefetch={false} className="mt-4 rounded-full bg-[#ba225d] px-4 py-2 text-sm font-medium text-white">
+                    Nộp tác phẩm
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {

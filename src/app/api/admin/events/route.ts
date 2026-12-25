@@ -6,8 +6,9 @@ import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
 import type { ExhibitionEvent } from "@/types/database";
 
 export async function GET() {
+  let actor;
   try {
-    await requireReviewer({ throwError: true });
+    actor = await requireReviewer({ throwError: true });
   } catch {
     return NextResponse.json(
       { error: "Không có quyền truy cập." },
@@ -26,7 +27,7 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const events = ((data ?? []) as ExhibitionEvent[]).map(enrichEventWithPhase);
+    const events = ((data ?? []) as ExhibitionEvent[]).filter(event => actor.role === "ADMIN" || event.is_published).map(enrichEventWithPhase);
     return NextResponse.json({ events });
   } catch (err) {
     return NextResponse.json(

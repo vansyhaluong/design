@@ -77,7 +77,7 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
   }
 
   const slots = review && !results ? prizeSlots(prizes, candidates) : [];
-  const canReview = current.phase === "ENDED" && candidates.length > 0 && prizes.length > 0 && !dirty;
+  const canReview = current.is_published && current.votingPhase === "ENDED" && candidates.length > 0 && prizes.length > 0 && !dirty;
   return <>
     <button type="button" className={s.trigger} onClick={load}>
       <Trophy size={15}/>{event.award_results ? "Đã trao giải" : "Giải thưởng"}
@@ -116,7 +116,7 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
             <button className={s.secondary} type="button" onClick={() => setPrizes(defaultPrizes)}>Về mặc định</button>
             {!!prizes.length && <button className={s.secondary} type="button" onClick={() => setPrizes([])}>Không trao giải</button>}
           </div>
-          <p className={s.muted}>{current.phase !== "ENDED" ? "Có thể xét giải khi sự kiện kết thúc" : dirty ? "Lưu thay đổi trước khi xét giải" : !candidates.length ? "Chưa có tác phẩm hợp lệ" : ""}</p>
+          <p className={s.muted}>{!current.is_published || current.votingPhase !== "ENDED" ? "Có thể xét giải khi đóng bình chọn" : dirty ? "Lưu thay đổi trước khi xét giải" : !candidates.length ? "Chưa có tác phẩm hợp lệ" : ""}</p>
         </> : <>
           <p className={s.muted}>{results ? "Đã chốt bảng xếp hạng và gửi thông báo cho tác giả" : "Kiểm tra tác phẩm được đề xuất và chọn người nhận cho các vị trí bằng phiếu hoặc do ban giám khảo quyết định"}</p>
           {prizes.map((row, i) => <section className={s.row} key={i}>

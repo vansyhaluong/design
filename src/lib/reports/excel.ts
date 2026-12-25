@@ -58,6 +58,8 @@ export async function excelReport({event,period,works,ranking,awards,formats}:Re
   sheet("Tổng quan","Thống kê trong thời gian tổ chức. Dấu — biểu thị chỉ số chưa được ghi nhận đầy đủ.",
     ["Nội dung","Giá trị","Diễn giải"],[26,32,62],[
       ["Trạng thái",reportPhase(period),event.description],
+      ["Nhận tác phẩm",dateVN(event.submission_starts_at),"Đến "+dateVN(event.submission_ends_at)],
+      ["Bình chọn",dateVN(event.voting_starts_at),"Đến "+dateVN(event.voting_ends_at)],
       ...metrics(period).map(([label,n],i)=>[label,n??"—",["Bài đang công khai đã duyệt trong hoặc trước kỳ","Gộp theo tên tác giả","Phiếu còn hiệu lực, loại trừ điểm mẫu","Mỗi ảnh hoặc tệp ZIP tính một lượt"][i]]),
       ...formats.map(f=>[f.name,period.days?f.count:"—","Hình thức tác phẩm"]),
       ["Kết quả",official?"Đã công bố":"Chưa công bố",official?dateVN(official.publishedAt):""],

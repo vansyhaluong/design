@@ -6,7 +6,7 @@ import { submissionLink } from "@/lib/submission-link";
 import { useState } from "react";
 import styles from "./ExhibitionBanner.module.css";
 
-export function ExhibitionBanner() {
+export function ExhibitionBanner({canSubmit}: {canSubmit:boolean}) {
   const [paused, setPaused] = useState(false);
 
   return (
@@ -16,8 +16,8 @@ export function ExhibitionBanner() {
         <h1 id="tdc-intro-heading">Triển lãm đồ họa sinh viên 2026</h1>
       </div>
       <div className={styles.poster} aria-hidden="true" />
-      <Link href={submissionLink()} prefetch={false} className={styles.submit}>
-        Nộp tác phẩm <ArrowUpRight size={17} aria-hidden="true" />
+      <Link href={canSubmit ? submissionLink() : "/ranking"} prefetch={false} className={styles.submit}>
+        {canSubmit ? "Nộp tác phẩm" : "Xem xếp hạng"} <ArrowUpRight size={17} aria-hidden="true" />
       </Link>
       <div className={styles.gallery} aria-hidden="true">
         <div className={styles.geometry} />

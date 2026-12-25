@@ -47,7 +47,7 @@ import {
 } from "lucide-react";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 
-import { getEventPhase } from "@/lib/events";
+import { receiving } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type {
   AdminArtworkRecord,
@@ -134,21 +134,17 @@ export function MyArtworksStudio({
     useState<AdminArtworkRecord[]>(initialArtworks);
   const initialEdit = decisionId ? initialArtworks.find(art =>
     art.status === "REJECTED" && art.reviews?.[0]?.id === decisionId &&
-    initialEvents.some(event => event.id === art.event_id && event.phase === "ACTIVE")
+    initialEvents.some(event => event.id === art.event_id && receiving(event, null))
   ) : undefined;
   const [editingArtwork, setEditingArtwork] =
     useState<AdminArtworkRecord | null>(initialEdit ?? null);
   const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const clientNowMs = useClientNow();
+  const clientNowMs = useClientNow(5000);
   const activeEvents = useMemo(
     () =>
-      initialEvents.filter((ev) =>
-        clientNowMs !== null
-          ? getEventPhase(ev.starts_at, ev.ends_at, clientNowMs) === "ACTIVE"
-          : ev.phase === "ACTIVE"
-      ),
+      initialEvents.filter(ev => receiving(ev, clientNowMs)),
     [initialEvents, clientNowMs]
   );
 
@@ -323,7 +319,7 @@ export function MyArtworksStudio({
     setFormError(null);
 
     if (!form.event_id) {
-      setFormError("Vui lòng chọn sự kiện đang diễn ra.");
+      setFormError("Vui lòng chọn sự kiện đang nhận bài.");
       return;
     }
     if (!form.title.trim() || !form.author_name.trim()) {
@@ -537,7 +533,9 @@ export function MyArtworksStudio({
               const isPublished = art.status === "PUBLISHED";
               const isPending = art.status === "PENDING";
               const isRejected = art.status === "REJECTED";
-              const canEdit = isPending || isRejected;
+              const canEdit = (isPending || isRejected) && (!art.event_id || activeEvents.some(e => e.id === art.event_id));
+              const exhibition = initialEvents.find(e => e.id === art.event_id);
+              const waiting = exhibition && (clientNowMs === null ? exhibition.phase === "UPCOMING" : clientNowMs < Date.parse(exhibition.starts_at));
 
               return (
                 <article
@@ -644,7 +642,9 @@ export function MyArtworksStudio({
 
                     {/* Footer actions */}
                     <div className="mt-4 flex items-center gap-2 border-t border-[#f3f3f6] pt-3">
-                      {isPublished && art.qr_token && (
+                      {isPublished && waiting && <span className="text-xs text-[#6e6d7a]">Trưng bày từ {new Date(exhibition.starts_at).toLocaleString("vi-VN")}</span>}
+                      {!canEdit && (isPending || isRejected) && <span className="text-xs text-[#6e6d7a]">Ngoài thời gian nhận bài</span>}
+                      {isPublished && !waiting && art.qr_token && (
                         <>
                           <button
                             type="button"
@@ -850,7 +850,7 @@ export function MyArtworksStudio({
                         Sự kiện *
                         {selectedEvent && (
                           <span className="text-[11.5px] font-medium text-[#6e6d7a]">
-                            Hạn nộp {new Date(selectedEvent.ends_at).toLocaleString("vi-VN", {
+                            Hạn nộp {new Date(selectedEvent.submission_ends_at).toLocaleString("vi-VN", {
                               day: "2-digit", month: "2-digit", year: "numeric",
                               hour: "2-digit", minute: "2-digit",
                             })}
@@ -1001,7 +1001,7 @@ export function MyArtworksStudio({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || activeEvents.length === 0}
+                    disabled={isSubmitting || !selectedEvent}
                     className="inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isSubmitting && (

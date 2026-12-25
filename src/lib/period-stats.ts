@@ -4,10 +4,10 @@ import type { PeriodStats } from "@/lib/comparison-types";
 // counts once. Both periods share the same elapsed time in matched mode.
 export const comparisonSql = `
 with selected as (
-  select id,name,starts_at,ends_at,
-    case when now()<starts_at then 'UPCOMING' when now()>ends_at then 'ENDED' else 'ACTIVE' end phase,
+  select id,name,starts_at,ends_at,voting_starts_at,voting_ends_at,
+    case when now()<starts_at then 'UPCOMING' when now()>=ends_at then 'ENDED' else 'ACTIVE' end phase,
     greatest(interval '0',least(ends_at,now())-starts_at) elapsed
-  from public.events where id in ($1::uuid,$2::uuid)
+  from public.events where is_published and id in ($1::uuid,$2::uuid)
 ), periods as (
   select *, starts_at + case when $3::boolean and min(elapsed) over () > interval '0'
     then min(elapsed) over () else elapsed end cutoff
@@ -30,7 +30,8 @@ with selected as (
     greatest(1,ceil(extract(epoch from (p.cutoff-p.starts_at))/86400))) as day,
     count(*) filter(where is_vote) votes,count(*) filter(where not is_vote) downloads
   from actions a join works w on w.id=a.artwork_id join periods p on p.id=w.event_id
-  where a.created_at between p.starts_at and p.cutoff group by 1,2
+  where a.created_at between p.starts_at and p.cutoff
+    and (not a.is_vote or (a.created_at>=p.voting_starts_at and a.created_at<p.voting_ends_at)) group by 1,2
 )
 select p.id,p.name,p.phase,p.starts_at "startsAt",p.ends_at "endsAt",
   case when phase='UPCOMING' then 0 else greatest(1,ceil(extract(epoch from (cutoff-starts_at))/86400))::int end days,

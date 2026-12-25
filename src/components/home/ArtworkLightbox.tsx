@@ -61,7 +61,7 @@ export function ArtworkLightbox({
   hasPrev,
   hasNext,
 }: ArtworkLightboxProps) {
-  const clientNowMs = useClientNow();
+  const clientNowMs = useClientNow(15000);
   const [playback, setPlayback] = useState({
     artworkId: artwork?.id ?? null,
     playing: false,

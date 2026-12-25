@@ -1,3 +1,4 @@
+import { eventWriteError } from "@/lib/events";
 import { validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -76,6 +77,13 @@ export async function PATCH(
     const formData = await request.formData();
     const eventId =
       String(formData.get("event_id") ?? existing.event_id ?? "").trim();
+    if (existing.event_id && eventId !== existing.event_id) {
+      const {data: original} = await admin.from("events")
+        .select("submission_starts_at,submission_ends_at").eq("id", existing.event_id).eq("is_published",true).maybeSingle();
+      if (!original || getEventPhase(original.submission_starts_at, original.submission_ends_at) !== "ACTIVE") {
+        return NextResponse.json({ error: "Sự kiện cũ đã đóng nhận bài. Vui lòng tạo bài nộp mới." }, { status: 409 });
+      }
+    }
     const title = String(formData.get("title") ?? "").trim();
     const authorName = String(formData.get("author_name") ?? "").trim();
     const studentId = String(formData.get("student_id") ?? "").trim() || null;
@@ -98,7 +106,7 @@ export async function PATCH(
 
     const { data: eventRow } = await admin
       .from("events")
-      .select("id, name, starts_at, ends_at")
+      .select("id, name, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -109,7 +117,7 @@ export async function PATCH(
       );
     }
 
-    if (getEventPhase(eventRow.starts_at, eventRow.ends_at) !== "ACTIVE") {
+    if (getEventPhase(eventRow.submission_starts_at, eventRow.submission_ends_at) !== "ACTIVE") {
       return NextResponse.json(
         {
           error: `Sự kiện "${eventRow.name}" hiện không còn trong thời gian nhận tác phẩm.`,
@@ -206,7 +214,7 @@ export async function PATCH(
 
     if (error || !data) {
       return NextResponse.json(
-        { error: error?.message || "Cập nhật bài nộp thất bại." },
+        { error: eventWriteError(error?.message) || "Cập nhật bài nộp thất bại." },
         { status: 500 }
       );
     }

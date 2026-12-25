@@ -64,7 +64,7 @@ async function AdminArtworkStream() {
 
   const initialEvents: ExhibitionEvent[] = (
     (eventsRes.data ?? []) as ExhibitionEvent[]
-  ).map(enrichEventWithPhase);
+  ).filter(event => isAdmin || event.is_published).map(enrichEventWithPhase);
   const initialUsers: Profile[] = ((usersRes.data ?? []) as Profile[]).map(
     (p) => ({
       ...p,

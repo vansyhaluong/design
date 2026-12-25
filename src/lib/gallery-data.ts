@@ -3,7 +3,7 @@ import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { fetchImagesForArtworks } from "@/lib/artwork-images";
-import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
+import { enrichEventWithPhase, isOnDisplay, EVENT_SELECT } from "@/lib/events";
 import type {
   ArtworkImage,
   ArtworkMediaType,
@@ -294,6 +294,9 @@ interface DbArtworkRow {
         id: string;
         code: string;
         name: string;
+        is_published: boolean;
+        voting_starts_at: string;
+        voting_ends_at: string;
         starts_at: string;
         ends_at: string;
       }
@@ -301,6 +304,9 @@ interface DbArtworkRow {
         id: string;
         code: string;
         name: string;
+        is_published: boolean;
+        voting_starts_at: string;
+        voting_ends_at: string;
         starts_at: string;
         ends_at: string;
       }>
@@ -345,23 +351,28 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
       ? createSupabaseAdminClient()
       : await createSupabaseServerClient();
     // A global limit drops older events from their own rankings.
-    const rows: DbArtworkRow[] = [];
+    const fetched: DbArtworkRow[] = [];
     const pageSize = 500;
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabase
         .from("artworks")
         .select(
-          "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at)"
+          "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at, is_published, voting_starts_at, voting_ends_at)"
         )
         .eq("status", "PUBLISHED")
         .order("created_at", { ascending: false })
         .order("id", { ascending: true })
         .range(offset, offset + pageSize - 1);
       if (error || !data) return CURATED_ARTWORKS;
-      rows.push(...(data as unknown as DbArtworkRow[]));
+      fetched.push(...(data as unknown as DbArtworkRow[]));
       if (data.length < pageSize) break;
     }
-    if (!rows.length) return CURATED_ARTWORKS;
+    if (!fetched.length) return CURATED_ARTWORKS;
+    const now = Date.now();
+    const rows = fetched.filter(row => {
+      const event = Array.isArray(row.events) ? row.events[0] : row.events;
+      return !row.event_id || isOnDisplay(event, now);
+    });
 
     const imagesByArtwork = new Map<string, ArtworkImage[]>();
     try {
@@ -373,7 +384,6 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     } catch (imageError) {
       console.error("[artwork_images]", imageError);
     }
-    const now = Date.now();
     const oneDayMs = 24 * 60 * 60 * 1000;
 
     return rows.map((row, index) => {
@@ -430,8 +440,8 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         eventId: row.event_id,
         eventCode: eventObj?.code ?? null,
         eventName: eventObj?.name ?? null,
-        eventStartsAt: eventObj?.starts_at ?? null,
-        eventEndsAt: eventObj?.ends_at ?? null,
+        eventStartsAt: eventObj?.voting_starts_at ?? null,
+        eventEndsAt: eventObj?.voting_ends_at ?? null,
         qrToken: row.qr_token,
         exhibitCode: row.exhibit_code,
         isRealDbRecord: true,
@@ -512,7 +522,7 @@ export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
 
     const { data, error } = await supabase
       .from("events")
-      .select(EVENT_SELECT)
+      .select(EVENT_SELECT).eq("is_published", true)
       .order("starts_at", { ascending: false });
 
     if (error || !data) return [];

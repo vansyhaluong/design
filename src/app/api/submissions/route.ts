@@ -1,3 +1,4 @@
+import { eventWriteError } from "@/lib/events";
 import { listThemes, validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -12,7 +13,7 @@ import {
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
-import { enrichEventWithPhase, getEventPhase } from "@/lib/events";
+import { EVENT_SELECT, enrichEventWithPhase, getEventPhase } from "@/lib/events";
 import { fetchYouTubeVideoInfo } from "@/lib/youtube";
 import {
   attachArtworkImages,
@@ -46,9 +47,7 @@ export async function GET() {
         .order("created_at", { ascending: false }),
       admin
         .from("events")
-        .select(
-          "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
-        )
+        .select(EVENT_SELECT).eq("is_published", true)
         .order("starts_at", { ascending: false }),
       listThemes(false),
     ]);
@@ -141,7 +140,7 @@ export async function POST(request: Request) {
     // Verify event exists and is currently ACTIVE
     const { data: eventRow, error: eventErr } = await admin
       .from("events")
-      .select("id, name, starts_at, ends_at")
+      .select("id, name, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -152,7 +151,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const phase = getEventPhase(eventRow.starts_at, eventRow.ends_at);
+    const phase = getEventPhase(eventRow.submission_starts_at, eventRow.submission_ends_at);
     if (phase === "UPCOMING") {
       return NextResponse.json(
         { error: `Sự kiện "${eventRow.name}" chưa bắt đầu nhận tác phẩm.` },
@@ -258,7 +257,7 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json(
-        { error: error?.message || "Không thể gửi tác phẩm. Vui lòng thử lại." },
+        { error: eventWriteError(error?.message) || "Không thể gửi tác phẩm. Vui lòng thử lại." },
         { status: 500 }
       );
     }

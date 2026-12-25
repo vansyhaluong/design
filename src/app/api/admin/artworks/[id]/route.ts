@@ -1,3 +1,4 @@
+import { eventWriteError } from "@/lib/events";
 import { validateThemes } from "@/lib/theme-server";
 import { validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
@@ -270,7 +271,7 @@ export async function PATCH(
 
     if (error || !data) {
       return NextResponse.json(
-        { error: error?.message || "Cập nhật tác phẩm thất bại." },
+        { error: eventWriteError(error?.message) || "Cập nhật tác phẩm thất bại." },
         { status: 500 }
       );
     }

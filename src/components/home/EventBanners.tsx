@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { receiving, lifecycleLabel } from "@/lib/events";
 import { submissionLink } from "@/lib/submission-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +27,7 @@ export function EventBanners({ events, onSelect }: Props) {
     return () => channel.close();
   }, [router]);
 
-  const now = useClientNow(events.some(e => e.banner_enabled) ? 1000 : undefined);
+  const now = useClientNow(1000);
   const [failed, setFailed] = useState<string[]>([]);
   const [selected, setSelected] = useState("");
   const [paused, setPaused] = useState(false);
@@ -51,7 +52,7 @@ export function EventBanners({ events, onSelect }: Props) {
     if (details) dialog.current?.showModal();
   }, [details]);
 
-  if (!current && !details) return <ExhibitionBanner />;
+  if (!current && !details) return <ExhibitionBanner canSubmit={events.some(event => receiving(event, now))} />;
 
   return (
     <>
@@ -85,7 +86,7 @@ export function EventBanners({ events, onSelect }: Props) {
             </div>
           )}
         </section>
-      ) : <ExhibitionBanner />}
+      ) : <ExhibitionBanner canSubmit={events.some(event => receiving(event, now))} />}
       {details && (
         <dialog ref={dialog} aria-labelledby="event-title" className={styles.dialog}
           onClose={() => setDetails(null)}
@@ -98,13 +99,16 @@ export function EventBanners({ events, onSelect }: Props) {
             <div className={styles.content}>
               <h2 id="event-title">{details.name}</h2>
               <p className={styles.time}><CalendarDays size={16} />{formatEventTimeRange(details.starts_at, details.ends_at)}</p>
+              <p>{lifecycleLabel(details, now)}</p>
+              <p>Nhận bài · {formatEventTimeRange(details.submission_starts_at,details.submission_ends_at)}</p>
+              <p>Bình chọn · {formatEventTimeRange(details.voting_starts_at,details.voting_ends_at)}</p>
               {details.description && <p className="whitespace-pre-line">{details.description}</p>}
               <div className={styles.actions}>
-                <button type="button" className={styles.action} onClick={() => {
+                {now !== null && now >= Date.parse(details.starts_at) && <button type="button" className={styles.action} onClick={() => {
                   dialog.current?.close();
                   onSelect(details.id);
-                }}>Xem tác phẩm <ArrowRight size={17} /></button>
-                {now !== null && Date.parse(details.starts_at) <= now && now < Date.parse(details.ends_at) && (
+                }}>Xem tác phẩm <ArrowRight size={17} /></button>}
+                {receiving(details, now) && (
                   <Link className={styles.submit} href={submissionLink(details.id)} prefetch={false}>
                     Nộp tác phẩm
                   </Link>

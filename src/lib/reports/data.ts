@@ -25,7 +25,7 @@ select a.id,a.title,a.author_name,a.student_id,a.created_at,a.reviewed_at,
     union all select reviewer_name,rejected_at from artwork_rejections where artwork_id=a.id
   ) reviews order by at desc limit 1) reviewer,
   (a.status='PUBLISHED' and now()>=e.starts_at and coalesce(a.reviewed_at,a.created_at)<=least(e.ends_at,now())) included,
-  (select count(*)::int from votes v where v.artwork_id=a.id and v.created_at between e.starts_at and least(e.ends_at,now())) votes
+  (select count(*)::int from votes v where v.artwork_id=a.id and v.created_at>=e.voting_starts_at and v.created_at<least(e.voting_ends_at,now())) votes
 from artworks a join events e on e.id=a.event_id
 where e.id=$1 and a.status<>'DRAFT' order by a.created_at desc,a.id`;
 
@@ -34,10 +34,10 @@ export async function loadReport(id: string, compare: boolean) {
   try {
     await client.query("begin isolation level repeatable read read only");
     const {rows:[event]} = await client.query<ExhibitionEvent & {previous:string|null; generated:Date}>(`
-      select e.id,e.name,e.description,e.prizes,e.award_results,now() generated,
-        (select id from events where ends_at<=least(now(),e.starts_at) and id<>e.id
+      select e.id,e.name,e.description,e.submission_starts_at,e.submission_ends_at,e.voting_starts_at,e.voting_ends_at,e.prizes,e.award_results,now() generated,
+        (select id from events where is_published and ends_at<=least(now(),e.starts_at) and id<>e.id
           order by ends_at desc,id limit 1) previous
-      from events e where e.id=$1`,[id]);
+      from events e where e.is_published and e.id=$1`,[id]);
     if (!event) return null;
     const {rows} = await client.query<Result>(comparisonSql,[id,compare ? event.previous : null,false]);
     const [period,previous] = rows.map(buildPeriod);

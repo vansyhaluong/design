@@ -82,6 +82,8 @@ export async function pdfReport({event,period:p,previous,awards,formats}:Report)
   text(event.name,40,y,515,titleSize,true,navy,titleH+4);
   y+=titleH+8;
   paragraph(dateVN(p.startsAt)+"  –  "+dateVN(p.endsAt)+"    ·    "+reportPhase(p));
+  paragraph("Nhận bài  "+dateVN(event.submission_starts_at)+" – "+dateVN(event.submission_ends_at)
+    +"    ·    Bình chọn  "+dateVN(event.voting_starts_at)+" – "+dateVN(event.voting_ends_at));
   if(event.description?.trim()) paragraph(event.description.trim().replace(/\s+/g," "));
   room(90);
   metrics(p).forEach(([label,n],i)=>{

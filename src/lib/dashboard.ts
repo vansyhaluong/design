@@ -61,8 +61,10 @@ with bounds as (
   from public.artwork_rejections r join works w on w.id=r.artwork_id
   union all
   select x.action||e.id,e.name,'Sự kiện',x.action,x.at
-  from public.events e cross join lateral (values ('Bắt đầu',e.starts_at),('Kết thúc',e.ends_at)) x(action,at)
-  where ($1 is null or e.id=$1) and x.at<=now()
+  from public.events e cross join lateral (values ('Mở nhận bài',e.submission_starts_at),('Đóng nhận bài',e.submission_ends_at),
+    ('Khai mạc',e.starts_at),('Kết thúc',e.ends_at),
+    ('Mở bình chọn',e.voting_starts_at),('Đóng bình chọn',e.voting_ends_at)) x(action,at)
+  where e.is_published and ($1 is null or e.id=$1) and x.at<=now()
 ), recent as (
   select id,title,actor,action,at from history,bounds where (start_at is null or at>=start_at)
     and at<end_at order by at desc,id limit 7

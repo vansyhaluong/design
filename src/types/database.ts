@@ -58,6 +58,13 @@ export interface ExhibitionEvent {
   code: string;
   name: string;
   description: string | null;
+  is_published: boolean;
+  submission_starts_at: string;
+  submission_ends_at: string;
+  voting_starts_at: string;
+  voting_ends_at: string;
+  submissionPhase?: EventPhase;
+  votingPhase?: EventPhase;
   starts_at: string;
   ends_at: string;
   created_by: string | null;

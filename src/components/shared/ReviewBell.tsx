@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronRight, ImageIcon, Loader2 } from "lucide-react";
+import { Bell, CalendarClock, CheckCheck, ChevronRight, ImageIcon, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AdminArtworkRecord, ArtworkStatus } from "@/types/database";
 
-type Notice = {
+type ArtworkNotice = {
   id: string;
   artwork_id: string;
   created_at: string;
@@ -20,8 +20,38 @@ type Notice = {
   | { kind: "APPROVED" | "REJECTED" | "AWARDED"; reason: string | null; can_resubmit: boolean }
 );
 
-type Inbox = { items: Notice[]; unread: number };
+type Reminder = {
+  id: string;
+  event_id: string;
+  event_name: string;
+  created_at: string;
+  milestone: string;
+  unread: boolean;
+  kind: "OPENING" | "VOTE_END" | "REVIEW" | "AWARDS" | "RESUBMIT";
+  decision_id: string | null;
+  title: string | null;
+  pending: number | null;
+};
+type Notice = ArtworkNotice | Reminder;
+type Inbox = { items: Notice[]; unread: number; through: string };
+
+const milestoneDate = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit",
+});
+
+function reminderText(item: Reminder) {
+  const time = milestoneDate.format(new Date(item.milestone));
+  switch (item.kind) {
+    case "RESUBMIT": return `Sửa và nộp lại “${item.title}” trước ${time}`;
+    case "REVIEW": return `Đã đóng nhận bài · Còn ${item.pending} tác phẩm chờ duyệt`;
+    case "OPENING": return `Sắp khai mạc lúc ${time}`;
+    case "VOTE_END": return `Sắp đóng bình chọn lúc ${time}`;
+    case "AWARDS": return "Đã đóng bình chọn · Có thể xét giải";
+  }
+}
+
 type Props = { authorId: string } | {
+  onEvent: (id: string, kind: Reminder["kind"]) => Promise<void>;
   onNavigate: (id?: string, resolved?: boolean) => Promise<void>;
   onError: (message: string, tone: "error") => void;
   artworks: AdminArtworkRecord[];
@@ -105,10 +135,13 @@ export function ReviewBell(props: Props) {
       })
       .subscribe((state) => { if (state === "SUBSCRIBED") refresh(); });
     const fallback = window.setInterval(refresh, 60000);
+    const changes = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("tdc-events");
+    if (changes) changes.onmessage = refresh;
     document.addEventListener("visibilitychange", refresh);
     return () => {
       window.clearTimeout(timer);
       window.clearInterval(fallback);
+      changes?.close();
       document.removeEventListener("visibilitychange", refresh);
       void client.removeChannel(channel);
     };
@@ -138,6 +171,16 @@ export function ReviewBell(props: Props) {
   async function navigate(item?: Notice) {
     setBusy(true);
     try {
+      if (item && "event_id" in item) {
+        if (item.unread && !await sync({ id: item.id })) return;
+        setOpen(false);
+        if ("authorId" in props) {
+          router.push(item.decision_id ? `/my-artworks?decision=${encodeURIComponent(item.decision_id)}` : "/my-artworks");
+        } else {
+          await props.onEvent(item.event_id, item.kind);
+        }
+        return;
+      }
       if ("authorId" in props) {
         if (item?.unread && !await sync({ id: item.id })) return;
         setOpen(false);
@@ -170,12 +213,12 @@ export function ReviewBell(props: Props) {
         {count > 0 && <span className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#cb286b] px-1 text-[10px] font-bold text-white">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <section id="review-inbox" aria-label="Thông báo xét duyệt"
+        <section id="review-inbox" aria-label="Thông báo tác phẩm và sự kiện"
           className="gallery-management fixed inset-x-3 top-[58px] z-50 flex max-h-[min(560px,calc(100dvh-78px))] flex-col overflow-hidden rounded-[18px] border border-[#e7e7e9] bg-white text-[#0d0c22] shadow-xl sm:absolute sm:inset-x-auto sm:top-[48px] sm:right-0 sm:w-[380px]">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#e7e7e9] px-4 py-3">
             <h2 className="text-base font-bold">Thông báo</h2>
             {count > 0 && <button type="button" disabled={busy} onClick={async () => {
-              const through = inbox?.items[0]?.created_at;
+              const through = inbox?.through;
               if (!through) return;
               setBusy(true);
               await sync({ through });
@@ -191,12 +234,17 @@ export function ReviewBell(props: Props) {
               : !inbox.items.length ? <p className="py-8 text-center text-sm text-[#6e6d7a]">Chưa có thông báo</p>
               : inbox.items.map(item => (
                 <button key={item.id} type="button" disabled={busy} onClick={() => void navigate(item)}
-                  className={`flex w-full cursor-pointer items-start gap-3 rounded-xl px-2.5 py-3 text-left transition-colors focus-visible:outline-offset-[-2px] ${item.unread ? "bg-[#fdedf3]/45 hover:bg-[#fdedf3]" : "hover:bg-[#f3f3f6]"}`}>
+                  className={`flex w-full cursor-pointer items-start gap-3 rounded-xl px-2.5 py-3 text-left transition-colors focus-visible:outline-offset-[-2px] ${item.unread ? "bg-[#fdedf3]/75 hover:bg-[#fdedf3]" : "hover:bg-[#f3f3f6]"}`}>
                   <span className="relative mt-0.5 grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#f3f3f6]">
-                    {item.thumbnail ? <Image src={item.thumbnail} alt="" fill unoptimized className="object-cover" /> : <ImageIcon size={18} />}
+                    {"event_id" in item ? <CalendarClock size={21} className="text-[#ea4c89]" /> : item.thumbnail ? <Image src={item.thumbnail} alt="" fill unoptimized className="object-cover" /> : <ImageIcon size={18} />}
                   </span>
                   <span className="min-w-0 flex-1 text-[13px] leading-5 wrap-anywhere">
-                    {"reason" in item ? (
+                    {"event_id" in item ? (
+                      <>
+                        <strong className="block">{item.event_name}</strong>
+                        <span className="block text-[#524b63]">{reminderText(item)}</span>
+                      </>
+                    ) : "reason" in item ? (
                       <>
                         <strong className={item.kind !== "REJECTED" ? "text-emerald-700" : "text-rose-700"}>
                           {item.kind === "AWARDED" ? "Tác phẩm của bạn đã đạt giải" : item.kind === "APPROVED" ? "Tác phẩm đã được duyệt" : "Tác phẩm bị từ chối"}
@@ -213,7 +261,7 @@ export function ReviewBell(props: Props) {
                     <span className="mt-1 block text-xs text-[#6e6d7a]">
                       <time dateTime={item.created_at}>{relativeTime(item.created_at, now)}</time>
                       {"can_resubmit" in item && item.can_resubmit && " · Sửa và nộp lại"}
-                      {!authorId && statuses[item.status] && ` · ${statuses[item.status]}`}
+                      {!authorId && "status" in item && statuses[item.status] && ` · ${statuses[item.status]}`}
                     </span>
                   </span>
                   {item.unread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#ea4c89]"><span className="sr-only">Chưa đọc</span></span>}

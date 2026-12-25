@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
-import { enrichEventWithPhase, EVENT_SELECT } from "@/lib/events";
+import { enrichEventWithPhase, EVENT_SELECT, validateSchedule } from "@/lib/events";
 import { removeArtworkStorageFiles, uploadArtworkImageToStorage } from "@/lib/admin-artworks";
 
 export async function removeEventImage(url?: string | null) {
@@ -33,7 +33,7 @@ export async function saveEvent(request: Request, id?: string) {
     let changes;
     if ("banner_enabled" in body) {
       if (!current || typeof body.banner_enabled !== "boolean") return fail("Trạng thái không hợp lệ.");
-      if (body.banner_enabled && (!current.image_url || Date.parse(current.ends_at) <= Date.now())) {
+      if (body.banner_enabled && (!current.is_published || !current.image_url || Date.parse(current.ends_at) <= Date.now())) {
         return fail("Chỉ có thể bật banner cho sự kiện có ảnh và chưa kết thúc.");
       }
       changes = { banner_enabled: body.banner_enabled };
@@ -44,6 +44,16 @@ export async function saveEvent(request: Request, id?: string) {
       if (!name) return fail("Vui lòng nhập tên sự kiện.");
       if (!(end > start)) return fail("Thời gian kết thúc phải sau thời gian bắt đầu.");
 
+      const schedule = {
+        starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
+        submission_starts_at: String(body.submission_starts_at ?? current?.submission_starts_at ?? body.starts_at),
+        submission_ends_at: String(body.submission_ends_at ?? current?.submission_ends_at ?? body.ends_at),
+        voting_starts_at: String(body.voting_starts_at ?? current?.voting_starts_at ?? body.starts_at),
+        voting_ends_at: String(body.voting_ends_at ?? current?.voting_ends_at ?? body.ends_at),
+      };
+      const invalid = validateSchedule(schedule);
+      if (invalid) return fail(invalid);
+      const is_published = current?.is_published || body.is_published === "true" || body.is_published === true;
       let image = body.remove_image === "true" ? null : current?.image_url ?? null;
       if (body.image instanceof File) {
         try {
@@ -56,7 +66,7 @@ export async function saveEvent(request: Request, id?: string) {
       }
       changes = {
         name, description: String(body.description ?? "").trim() || null,
-        starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
+        ...schedule, is_published,
         image_url: image,
         banner_enabled: Boolean(image && current?.banner_enabled &&
           Date.parse(current.ends_at) > Date.now() && end > Date.now()),
@@ -68,6 +78,7 @@ export async function saveEvent(request: Request, id?: string) {
           .eq("id", current.id).eq("updated_at", current.updated_at)
       : admin.from("events").insert({ ...changes, code: crypto.randomUUID(), created_by: actor.id });
     const { data, error } = await query.select(EVENT_SELECT).maybeSingle();
+    if (error?.message === "VOTES_OUTSIDE_WINDOW") return fail("Lịch mới bỏ sót phiếu đã ghi nhận. Hãy giữ khoảng thời gian chứa các phiếu đó.", 409);
     if (error?.message === "AWARD_LOCKED") return fail("Không thể thay đổi thời gian sau khi công bố giải", 409);
     if (error) return fail("Không thể lưu sự kiện.", 500);
     if (!data) return fail("Sự kiện vừa thay đổi. Hãy tải lại trang rồi thử lại.", 409);

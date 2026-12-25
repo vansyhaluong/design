@@ -1,3 +1,4 @@
+import { eventWriteError } from "@/lib/events";
 import { listThemes, validateThemes } from "@/lib/theme-server";
 import { listExhibitLocations, validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
@@ -29,8 +30,9 @@ import type {
 } from "@/types/database";
 
 export async function GET() {
+  let actor;
   try {
-    await requireReviewer({ throwError: true });
+    actor = await requireReviewer({ throwError: true });
   } catch {
     return NextResponse.json(
       { error: "Không có quyền truy cập khu vực quản trị." },
@@ -64,7 +66,7 @@ export async function GET() {
       (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
     ).map(mapJoinedArtworkRow);
 
-    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).map(
+    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).filter(event => actor.role === "ADMIN" || event.is_published).map(
       enrichEventWithPhase
     );
 
@@ -220,7 +222,7 @@ export async function POST(request: Request) {
     if (error || !data) {
       await Promise.all((collection ?? []).map(img => removeArtworkStorageFiles(img.storage_path)));
       return NextResponse.json(
-        { error: error?.message || "Không thể lưu tác phẩm vào cơ sở dữ liệu." },
+        { error: eventWriteError(error?.message) || "Không thể lưu tác phẩm vào cơ sở dữ liệu." },
         { status: 500 }
       );
     }

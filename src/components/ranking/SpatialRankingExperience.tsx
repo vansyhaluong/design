@@ -1,5 +1,7 @@
 "use client";
 
+import { useExhibitionOpening } from "@/hooks/useExhibitionOpening";
+
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { EventAwards } from "@/components/shared/EventAwards";
 import { useSearchParams } from "next/navigation";
@@ -81,6 +83,7 @@ export function SpatialRankingExperience({
 }: SpatialRankingExperienceProps) {
   const isDark = useGalleryDarkMode();
   const clientNowMs = useClientNow(15000);
+  useExhibitionOpening(events, clientNowMs);
   const requestedEvent = useSearchParams().get("event");
   const selectedEvent = resolveRankingEvent(events, requestedEvent, clientNowMs);
   const selectedEventId = selectedEvent?.id ?? "ALL";
