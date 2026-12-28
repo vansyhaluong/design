@@ -3,6 +3,7 @@ import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { fetchImagesForArtworks } from "@/lib/artwork-images";
+import { publicAuthorGroups } from "@/lib/author-identity";
 import { enrichEventWithPhase, isOnDisplay, EVENT_SELECT } from "@/lib/events";
 import type {
   ArtworkImage,
@@ -27,6 +28,7 @@ export interface GalleryArtwork {
   slug: string;
   description: string;
   studentName: string;
+  authorGroup?: string;
   studentClass: string;
   category: string;
   album: string;
@@ -72,7 +74,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 194,
+    votesCount: 0,
     viewsCount: 1420,
     featuredLabel: "Hôm nay",
     glowColor: "rgba(251, 146, 60, 0.42)",
@@ -93,7 +95,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm qua",
     dateLabel: "11 Thg 4, 2026",
-    votesCount: 165,
+    votesCount: 0,
     viewsCount: 1290,
     featuredLabel: "11 Thg 4, 2026",
     glowColor: "rgba(56, 189, 248, 0.36)",
@@ -115,7 +117,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 205,
+    votesCount: 0,
     viewsCount: 1890,
     glowColor: "rgba(37, 99, 235, 0.36)",
     aspect: "portrait",
@@ -135,7 +137,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 188,
+    votesCount: 0,
     viewsCount: 1580,
     featuredLabel: "08 Thg 4, 2026",
     glowColor: "rgba(168, 85, 247, 0.36)",
@@ -157,7 +159,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 238,
+    votesCount: 0,
     viewsCount: 2040,
     glowColor: "rgba(225, 29, 72, 0.36)",
     aspect: "tall",
@@ -177,7 +179,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm qua",
     dateLabel: "09 Thg 4, 2026",
-    votesCount: 178,
+    votesCount: 0,
     viewsCount: 1510,
     featuredLabel: "09 Thg 4, 2026",
     glowColor: "rgba(45, 212, 191, 0.36)",
@@ -199,7 +201,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 141,
+    votesCount: 0,
     viewsCount: 1090,
     glowColor: "rgba(113, 113, 122, 0.28)",
     aspect: "landscape",
@@ -219,7 +221,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 216,
+    votesCount: 0,
     viewsCount: 1760,
     glowColor: "rgba(120, 113, 108, 0.34)",
     aspect: "tall",
@@ -240,7 +242,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm qua",
     dateLabel: "10 Thg 4, 2026",
-    votesCount: 149,
+    votesCount: 0,
     viewsCount: 1150,
     featuredLabel: "10 Thg 4, 2026",
     glowColor: "rgba(234, 179, 8, 0.40)",
@@ -261,7 +263,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
     year: "2026",
     dateGroup: "Hôm nay",
     dateLabel: "Hôm nay",
-    votesCount: 192,
+    votesCount: 0,
     viewsCount: 1630,
     glowColor: "rgba(59, 130, 246, 0.40)",
     aspect: "tall",
@@ -275,6 +277,7 @@ interface DbArtworkRow {
   slug: string;
   concept_description: string | null;
   author_name: string;
+  student_id: string | null;
   class_name: string | null;
   cover_image_url: string;
   cover_thumb_url: string;
@@ -357,7 +360,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
       const { data, error } = await supabase
         .from("artworks")
         .select(
-          "id, theme_ids, title, slug, concept_description, author_name, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at, is_published, voting_starts_at, voting_ends_at)"
+          "id, theme_ids, title, slug, concept_description, author_name, student_id, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at, is_published, voting_starts_at, voting_ends_at)"
         )
         .eq("status", "PUBLISHED")
         .order("created_at", { ascending: false })
@@ -386,6 +389,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     }
     const oneDayMs = 24 * 60 * 60 * 1000;
 
+    const authorGroups = publicAuthorGroups(rows);
     return rows.map((row, index) => {
       const createdDate = new Date(row.created_at);
       const diffMs = Math.max(0, now - createdDate.getTime());
@@ -418,6 +422,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
           row.concept_description ||
           "Tác phẩm trưng bày tại Triển lãm Đồ họa Sinh viên.",
         studentName: row.author_name,
+        authorGroup: authorGroups.get(row.id),
         studentClass: row.class_name?.trim() ?? "",
         category: courseName || "Thiết kế Đồ họa",
         album: eventObj?.name || courseName || "Bộ sưu tập 2026",

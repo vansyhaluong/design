@@ -1,6 +1,8 @@
 "use client";
 
 import { useClientNow } from "@/hooks/useClientNow";
+import { conflictingAuthorNames, normalizeStudentId, studentIdError } from "@/lib/author-identity";
+import { AuthorIdentityWarning } from "./AuthorIdentityWarning";
 
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
@@ -714,6 +716,12 @@ export function AdminArtworkManager({
       setFormError("Vui lòng nhập Tên tác phẩm và Tên sinh viên.");
       return;
     }
+    const studentId = normalizeStudentId(form.student_id);
+    const idError = studentIdError(studentId, !editingArtwork || Boolean(normalizeStudentId(editingArtwork.student_id)));
+    if (idError) {
+      setFormError(idError);
+      return;
+    }
 
     if (form.media_type === "VIDEO" && !form.youtube_url.trim()) {
       setFormError("Vui lòng dán đường dẫn video YouTube.");
@@ -726,7 +734,7 @@ export function AdminArtworkManager({
       const fd = new FormData();
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
-      fd.set("student_id", form.student_id.trim());
+      fd.set("student_id", studentId);
       const selection = readSelection(form.selection, false);
       for (const id of selection.theme_ids) fd.append("theme_ids",id);
       if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
@@ -1198,6 +1206,9 @@ export function AdminArtworkManager({
                     : ""}
                 </div>
               </div>
+              <AuthorIdentityWarning studentId={normalizeStudentId(approvingTarget.student_id)}
+                currentName={approvingTarget.author_name}
+                otherNames={conflictingAuthorNames(artworks,approvingTarget)} />
               <ReviewMedia art={approvingTarget} />
               <p className="text-sm">{themes.filter(t=>approvingTarget.theme_ids.includes(t.id)).map(t=>t.name).join(" · ")}</p>
               {approvingTarget.theme_suggestion && (isAdmin && approvingTarget.status==="PENDING" ?
@@ -1478,11 +1489,13 @@ export function AdminArtworkManager({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    MSSV
+                    MSSV{!editingArtwork || normalizeStudentId(editingArtwork.student_id) ? " *" : " (bài cũ)"}
                   </label>
                   <input
                     type="text"
                     value={form.student_id}
+                    required={!editingArtwork || Boolean(normalizeStudentId(editingArtwork.student_id))}
+                    onBlur={()=>setForm(f=>({...f,student_id:normalizeStudentId(f.student_id)}))}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, student_id: e.target.value }))
                     }
@@ -1490,6 +1503,9 @@ export function AdminArtworkManager({
                   />
                 </div>
                 <div className="col-span-full">
+                  <AuthorIdentityWarning studentId={normalizeStudentId(form.student_id)}
+                    currentName={form.author_name}
+                    otherNames={conflictingAuthorNames(artworks,{...form,id:editingArtwork?.id})} />
                   {editingArtwork?.theme_suggestion && <p className="mb-2 text-sm text-amber-800">Đề xuất “{editingArtwork.theme_suggestion}”. Chọn chủ đề có sẵn để thay thế hoặc tạo mới trong mục Quản lý chủ đề.</p>}
                   <ThemePicker themes={themes} allowOther={false} value={form.selection}
                     onChange={selection=>setForm(f=>({...f,selection}))} />

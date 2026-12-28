@@ -81,8 +81,8 @@ export function ArtworkDetailView({
     useArtworkVoting(votingPool);
 
   const ranking = useMemo(
-    () => rankedEntries(rankedArtworks, artwork.eventId ?? "ALL", getDisplayVotes, event?.award_results),
-    [artwork.eventId, rankedArtworks, getDisplayVotes, event?.award_results],
+    () => rankedEntries(rankedArtworks, artwork.eventId ?? "ALL", getDisplayVotes, event?.award_results?.standings ?? event?.report_standings),
+    [artwork.eventId, rankedArtworks, getDisplayVotes, event?.award_results, event?.report_standings],
   );
   const currentRank = ranking.find(entry => entry.artwork.id === artwork.id)?.rank;
   const totalInRanking = event?.award_results?.standings.length ?? ranking.length;

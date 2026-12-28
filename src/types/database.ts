@@ -49,6 +49,7 @@ export interface Course {
 }
 
 export interface ExhibitionEvent {
+  report_standings?: import("@/lib/awards").Results["standings"] | null;
   prizes?: import("@/lib/awards").Prize[] | null;
   award_results?: import("@/lib/awards").Results | null;
   award_revision?: number;

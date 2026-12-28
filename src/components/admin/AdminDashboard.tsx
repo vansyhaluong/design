@@ -65,7 +65,8 @@ export function AdminDashboard({ events }: { events: ExhibitionEvent[] }) {
         <Report key={params.toString()+":"+refresh} query={params.toString()} metric={metric} onMetric={setMetric} />}
       <details className="text-xs leading-5 text-[var(--subtle)]">
         <summary className="cursor-pointer">Cách tính số liệu</summary>
-        <p>Tác phẩm và tác giả tính theo ngày duyệt gần nhất của bài đang công khai, dùng ngày nộp nếu thiếu ngày duyệt. Các bài cùng tên tác giả được tính cho một người. Mỗi bộ sưu tập tính một bài. Một bài có thể thuộc nhiều chủ đề.</p>
+        <p>Phần xét duyệt lọc bài theo ngày nộp và lượt xử lý theo ngày thực hiện. Tỷ lệ duyệt bằng số bài đã duyệt chia cho tổng số bài đã duyệt và bị từ chối. Bài chờ duyệt và đã ẩn không tính vào tỷ lệ này.</p>
+        <p>Tác phẩm và tác giả tính theo ngày duyệt gần nhất của bài đang công khai, dùng ngày nộp nếu thiếu ngày duyệt. Tác giả được tính theo MSSV, bài cũ thiếu MSSV được nhóm theo họ tên. Báo cáo đã chốt giữ cách tính tại thời điểm chốt. Mỗi bộ sưu tập tính một bài. Một bài có thể thuộc nhiều chủ đề.</p>
         <p>Tương tác tính theo ngày phát sinh trên các bài đang công khai, theo giờ Việt Nam. Chỉ tính phiếu còn hiệu lực trong lịch sử bình chọn, không cộng điểm mẫu.</p>
         <p>Mỗi lần bắt đầu tải ảnh hoặc tệp ZIP tính một lượt kể từ khi triển khai thống kê.</p>
       </details>
@@ -89,5 +90,8 @@ function Report({query,metric,onMetric}: {query:string; metric:Metric; onMetric:
   },[query]);
   if (error) return <p role="alert">Không thể tải thống kê. Vui lòng bấm Làm mới để thử lại.</p>;
   if (!report) return <p role="status" className="py-10 text-center text-sm text-[var(--subtle)]">Đang tải thống kê…</p>;
-  return <DashboardView data={{...report, top:report.leaders[metric]}} metric={metric} onMetric={onMetric}/>;
+  return <>
+    {report.finalized && <p className="text-sm text-[var(--subtle)]">Đang xem dữ liệu đã chốt theo khoảng thời gian đã chọn</p>}
+    <DashboardView data={{...report, top:report.leaders[metric]}} metric={metric} onMetric={onMetric}/>
+  </>;
 }

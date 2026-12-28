@@ -8,13 +8,14 @@ import { getStudentBioMeta, type StudentBioMeta } from "@/lib/student-profiles";
 
 interface StudentSpotlightSectionProps {
   artworks: GalleryArtwork[];
-  likedIds: Record<string, boolean>;
-  onSelectStudent: (studentName: string) => void;
+  getDisplayVotes: (artwork: GalleryArtwork) => number;
+  onSelectStudent: (authorGroup: string) => void;
   onSelectArtwork: (artworkId: string) => void;
   onViewAllStudents: () => void;
 }
 
 interface RankedStudent {
+  id: string;
   name: string;
   studentClass: string;
   primaryCategory: string;
@@ -26,38 +27,37 @@ interface RankedStudent {
 
 export function StudentSpotlightSection({
   artworks,
-  likedIds,
+  getDisplayVotes,
   onSelectStudent,
   onSelectArtwork,
   onViewAllStudents,
 }: StudentSpotlightSectionProps) {
-  const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const rankedStudents = useMemo<RankedStudent[]>(() => {
     const grouped = new Map<string, GalleryArtwork[]>();
 
     for (const item of artworks) {
-      const existing = grouped.get(item.studentName) ?? [];
+      const key = item.authorGroup ?? item.id;
+      const existing = grouped.get(key) ?? [];
       existing.push(item);
-      grouped.set(item.studentName, existing);
+      grouped.set(key, existing);
     }
 
     return Array.from(grouped.entries())
-      .map(([name, items]) => {
+      .map(([id, items]) => {
+        const name = items[0].studentName;
         const sortedItems = [...items].sort(
-          (a, b) =>
-            b.votesCount +
-            (likedIds[b.id] ? 1 : 0) -
-            (a.votesCount + (likedIds[a.id] ? 1 : 0))
+          (a, b) => getDisplayVotes(b) - getDisplayVotes(a)
         );
         const topWork = sortedItems[0];
         const totalVotes = sortedItems.reduce(
-          (sum, art) => sum + art.votesCount + (likedIds[art.id] ? 1 : 0),
+          (sum, art) => sum + getDisplayVotes(art),
           0
         );
 
         return {
-          name,
+          id, name,
           studentClass: topWork?.studentClass ?? "",
           primaryCategory: topWork?.category || "Thiết kế Đồ họa",
           location: topWork?.location || "Sảnh trưng bày A",
@@ -71,15 +71,15 @@ export function StudentSpotlightSection({
         };
       })
       .sort((a, b) => b.totalVotes - a.totalVotes);
-  }, [artworks, likedIds]);
+  }, [artworks, getDisplayVotes]);
 
   if (rankedStudents.length === 0) return null;
 
   const topFour = rankedStudents.slice(0, 4);
-  const activeIndex = selectedName
+  const activeIndex = selectedId
     ? Math.max(
         0,
-        topFour.findIndex((s) => s.name === selectedName)
+        topFour.findIndex((s) => s.id === selectedId)
       )
     : 0;
   const activeStudent = topFour[activeIndex] ?? rankedStudents[0];
@@ -241,7 +241,7 @@ export function StudentSpotlightSection({
 
               <button
                 type="button"
-                onClick={() => onSelectStudent(activeStudent.name)}
+                onClick={() => onSelectStudent(activeStudent.id)}
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[12.5px] font-medium text-white transition-all duration-200 hover:bg-[#3a3546] active:scale-[0.98]"
               >
                 <span>Xem tác phẩm của tác giả</span>
@@ -256,12 +256,12 @@ export function StudentSpotlightSection({
       {topFour.length > 1 && (
         <div className="mt-3.5 flex flex-wrap items-center gap-2">
           {topFour.map((student, idx) => {
-            const isCurrent = student.name === activeStudent.name;
+            const isCurrent = student.id === activeStudent.id;
             return (
               <button
-                key={student.name}
+                key={student.id}
                 type="button"
-                onClick={() => setSelectedName(student.name)}
+                onClick={() => setSelectedId(student.id)}
                 aria-pressed={isCurrent}
                 className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] transition-all duration-200 ${
                   isCurrent

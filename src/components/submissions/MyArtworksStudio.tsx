@@ -1,6 +1,7 @@
 "use client";
 
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { AwardBadges } from "@/components/shared/EventAwards";
 
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
@@ -326,6 +327,12 @@ export function MyArtworksStudio({
       setFormError("Vui lòng nhập Tên tác phẩm và Họ tên sinh viên.");
       return;
     }
+    const studentId = normalizeStudentId(form.student_id);
+    const idError = studentIdError(studentId);
+    if (idError) {
+      setFormError(idError);
+      return;
+    }
     if (form.media_type === "VIDEO" && !form.youtube_url.trim()) {
       setFormError("Vui lòng dán đường dẫn video YouTube.");
       return;
@@ -337,7 +344,7 @@ export function MyArtworksStudio({
       fd.set("event_id", form.event_id);
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
-      fd.set("student_id", form.student_id.trim());
+      fd.set("student_id", studentId);
       const selection = readSelection(form.selection, true);
       for (const id of selection.theme_ids) fd.append("theme_ids",id);
       if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
@@ -435,7 +442,7 @@ export function MyArtworksStudio({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <ReviewBell key={user.id} authorId={user.id} />
+            {user.role !== "ADMIN" && <ReviewBell key={user.id} authorId={user.id} />}
             <GalleryThemeToggle />
             <Link
               href="/ranking"
@@ -960,6 +967,7 @@ export function MyArtworksStudio({
                           type="text"
                           required
                           value={form.student_id}
+                          onBlur={()=>setForm(f=>({...f,student_id:normalizeStudentId(f.student_id)}))}
                           onChange={(e) =>
                             setForm((f) => ({
                               ...f,

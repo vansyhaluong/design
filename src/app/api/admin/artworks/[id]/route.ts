@@ -1,4 +1,5 @@
 import { eventWriteError } from "@/lib/events";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { validateThemes } from "@/lib/theme-server";
 import { validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
@@ -57,7 +58,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: findErr } = await admin
       .from("artworks")
-      .select("id, status, exhibit_location_note, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
+      .select("id, status, student_id, exhibit_location_note, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
       .eq("id", id)
       .single();
 
@@ -153,8 +154,12 @@ export async function PATCH(
       if (formData.has("class_name")) {
         updatePayload.class_name = String(formData.get("class_name")).trim() || null;
       }
-      updatePayload.student_id =
-        String(formData.get("student_id") ?? "").trim() || null;
+      if (formData.has("student_id")) {
+        const studentId = normalizeStudentId(formData.get("student_id"));
+        const idError = studentIdError(studentId, Boolean(normalizeStudentId(existing.student_id)));
+        if (idError) return NextResponse.json({error:idError},{status:400});
+        updatePayload.student_id = studentId || null;
+      }
       updatePayload.concept_description =
         String(formData.get("concept_description") ?? "").trim() || null;
       updatePayload.exhibit_code =

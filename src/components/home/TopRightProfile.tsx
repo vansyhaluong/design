@@ -249,7 +249,9 @@ export function TopRightProfile({
   return (
     <>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        {currentUser && <ReviewBell key={currentUser.id} authorId={currentUser.id} />}
+        {currentUser && currentUser.role !== "ADMIN" && (
+          <ReviewBell key={currentUser.id} authorId={currentUser.id} />
+        )}
         {(pathname === "/" || pathname.startsWith("/artwork/")) && <GalleryThemeToggle />}
 
         {/* Profile Section at Top-Right Corner */}

@@ -79,6 +79,7 @@ export async function saveEvent(request: Request, id?: string) {
       : admin.from("events").insert({ ...changes, code: crypto.randomUUID(), created_by: actor.id });
     const { data, error } = await query.select(EVENT_SELECT).maybeSingle();
     if (error?.message === "VOTES_OUTSIDE_WINDOW") return fail("Lịch mới bỏ sót phiếu đã ghi nhận. Hãy giữ khoảng thời gian chứa các phiếu đó.", 409);
+    if (error?.message === "REPORT_FINALIZED") return fail("Hãy mở chốt số liệu trong tab Báo cáo trước khi sửa thông tin sự kiện", 409);
     if (error?.message === "AWARD_LOCKED") return fail("Không thể thay đổi thời gian sau khi công bố giải", 409);
     if (error) return fail("Không thể lưu sự kiện.", 500);
     if (!data) return fail("Sự kiện vừa thay đổi. Hãy tải lại trang rồi thử lại.", 409);

@@ -104,9 +104,9 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
               <div className={s.fields}>
                 <label>Tên giải<input maxLength={80} value={row.name} onChange={e => patch(i, {name: e.target.value})}/></label>
                 <label>Phần thưởng<input maxLength={160} placeholder="Không bắt buộc" value={row.value} onChange={e => patch(i, {value: e.target.value})}/></label>
-                <label>Cách xét<GalleryCombobox label="Cách xét" value={row.method}
+                <div className={s.comboField}>Cách xét<GalleryCombobox label="Cách xét" value={row.method}
                   onChange={method => patch(i, { method: method === "JURY" ? "JURY" : "VOTES" })}
-                  options={[{ value: "VOTES", label: "Bình chọn" }, { value: "JURY", label: "Ban giám khảo" }]}/></label>
+                  options={[{ value: "VOTES", label: "Bình chọn" }, { value: "JURY", label: "Ban giám khảo" }]}/></div>
                 <label>Số lượng<input type="number" min={1} max={50} value={row.count || ""} onChange={e => patch(i, {count: Number(e.target.value)})}/></label>
               </div>
             </section>
@@ -125,13 +125,18 @@ export function AdminAwards({ event, onSaved }: { event: ExhibitionEvent; onSave
             {results ? (results.winners[i].length ? results.winners[i].map(id => {
               const work = candidates.find(item => item.id === id);
               return <p key={id}>{work ? work.title + " · " + work.author : "Tác phẩm không còn công khai"}</p>;
-            }) : <p>Không trao giải</p>) : slots[i].map(({options}, j) => options.length ?
-              <label key={j}>Suất {j + 1}{row.method === "VOTES" && options.length > 1 && " · Đồng phiếu"}
+            }) : <p>Không trao giải</p>) : slots[i].map(({options}, j) => {
+              if (!options.length) return <p key={j}>Không đủ tác phẩm để trao suất {j + 1}</p>;
+              const selected = options.find(c => c.id === picks[i][j]);
+              return <div key={j} className={s.comboField}>
+                <span>Suất {j + 1}{row.method === "VOTES" && options.length > 1 && " · Đồng phiếu"}</span>
                 <GalleryCombobox label={row.name + " · Suất " + (j + 1)} value={picks[i][j]}
                   onChange={id => setPicks(picks.map((group, idx) => idx === i ? group.map((v, k) => k === j ? id : v) : group))}
                   options={[{ value: "", label: "Chọn tác phẩm" },
-                    ...options.map(c => ({ value: c.id, label: c.title + " · " + c.author + " · " + c.votes + " phiếu" }))]}/>
-              </label> : <p key={j}>Không đủ tác phẩm để trao suất {j + 1}</p>)}
+                    ...options.map(c => ({ value: c.id, label: c.title, detail: c.author + " · " + c.votes + " phiếu" }))]}/>
+                {selected && <span className={s.selection}>{selected.author} · {selected.votes} phiếu</span>}
+              </div>;
+            })}
           </section>)}
         </>}
       </div>

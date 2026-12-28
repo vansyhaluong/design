@@ -1,4 +1,5 @@
 import { eventWriteError } from "@/lib/events";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
 import { listExhibitLocations, validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
@@ -104,7 +105,9 @@ export async function POST(request: Request) {
     const title = String(formData.get("title") ?? "").trim();
     const authorName = String(formData.get("author_name") ?? "").trim();
     const className = String(formData.get("class_name") ?? "").trim() || null;
-    const studentId = String(formData.get("student_id") ?? "").trim() || null;
+    const studentId = normalizeStudentId(formData.get("student_id"));
+    const idError = studentIdError(studentId);
+    if (idError) return NextResponse.json({error:idError},{status:400});
     const selection = await validateThemes(formData, false);
     const eventId = String(formData.get("event_id") ?? "").trim() || null;
     const conceptDescription =

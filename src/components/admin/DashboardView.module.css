@@ -1,4 +1,5 @@
 .root {
+  container-type: inline-size;
   --card: #ffffff;
   --card-subtle: #fafafc;
   --edge: #e8e7ed;

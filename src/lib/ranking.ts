@@ -9,12 +9,13 @@ export function rankedEntries(
   artworks: GalleryArtwork[],
   eventId: string,
   getVotes: (item: GalleryArtwork) => number = item => item.votesCount,
-  results?: Results | null,
+  results?: Results | Results["standings"] | null,
 ) {
-  if (eventId !== "ALL" && results) {
+  const standings = Array.isArray(results) ? results : results?.standings;
+  if (eventId !== "ALL" && standings) {
     const visible = new Map(artworks.filter(item => item.isRealDbRecord && item.eventId === eventId)
       .map(item => [item.id, item]));
-    return results.standings.flatMap(({ id, votes }, index) => {
+    return standings.flatMap(({ id, votes }, index) => {
       const artwork = visible.get(id);
       return artwork ? [{ artwork, votes, rank: index + 1 }] : [];
     });

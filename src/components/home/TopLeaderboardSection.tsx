@@ -33,9 +33,9 @@ export function TopLeaderboardSection({
 }: TopLeaderboardSectionProps) {
   const eventId = event?.id ?? "ALL";
   const topRanked = useMemo(() =>
-    rankedEntries(artworks, eventId, getDisplayVotes, event?.award_results).slice(0, 5)
+    rankedEntries(artworks, eventId, getDisplayVotes, event?.award_results?.standings ?? event?.report_standings).slice(0, 5)
       .map(entry => ({ ...entry, isLiked: Boolean(likedIds[entry.artwork.id]) })),
-    [artworks, eventId, likedIds, getDisplayVotes, event?.award_results]);
+    [artworks, eventId, likedIds, getDisplayVotes, event?.award_results, event?.report_standings]);
   if (!event && !topRanked.length) return null;
 
   const leader = topRanked[0];

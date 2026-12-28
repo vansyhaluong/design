@@ -24,6 +24,7 @@ async function awards(request: Request, context: Context) {
   const conflict = () => fail("Dữ liệu đã thay đổi, hãy đóng và mở lại bảng giải thưởng", 409);
   if (request.method === "POST") {
     if (!publish && body?.action !== "save") return fail("Thao tác không hợp lệ");
+    if (event.report_standings) return fail("Hãy mở chốt trong tab Báo cáo trước khi thay đổi cơ cấu giải",409);
     if (event.award_results || body.revision !== event.award_revision) return conflict();
     if (publish && !ended) return fail("Chưa kết thúc bình chọn", 409);
   }

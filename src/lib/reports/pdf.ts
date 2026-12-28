@@ -31,7 +31,7 @@ async function thumbnail(src?:string|null) {
   } catch { return; }
 }
 
-export async function pdfReport({event,period:p,previous,awards,formats}:Report) {
+export async function pdfReport({event,period:p,previous,awards,formats,version,reviews}:Report) {
   const fontDir=path.join(process.cwd(),"node_modules/dejavu-fonts-ttf/ttf");
   const doc=new PDFDocument({size:"A4",margin:0,autoFirstPage:false,
     font:path.join(fontDir,"DejaVuSans.ttf"),info:{Title:"Báo cáo triển lãm · "+event.name,Author:"TDC"}});
@@ -75,7 +75,7 @@ export async function pdfReport({event,period:p,previous,awards,formats}:Report)
     y+=h+9;
   }
   startPage();
-  text(p.phase==="ENDED"?"BÁO CÁO TỔNG KẾT TRIỂN LÃM":"BÁO CÁO TRIỂN LÃM TẠM THỜI",40,y,515,10,true,pink);
+  text(version?"BÁO CÁO TỔNG KẾT TRIỂN LÃM  ·  ĐÃ CHỐT V"+version:"BÁO CÁO TRIỂN LÃM TẠM THỜI",40,y,515,10,true,pink);
   y+=20;
   const titleSize=event.name.length>44?16:22;
   const titleH=doc.font("bold").fontSize(titleSize).heightOfString(event.name,{width:515,lineGap:1});
@@ -93,7 +93,12 @@ export async function pdfReport({event,period:p,previous,awards,formats}:Report)
     text(fmt(n),x+11,y+25,104,18,true,i===2?pink:navy);
   });
   y+=73;
-  if(!p.days) paragraph("Sự kiện chưa khai mạc. Chưa có số liệu tổng kết.");
+  const stats=reviews.stats;
+  heading("Xét duyệt tác phẩm",82);
+  paragraph(`Đã nộp ${fmt(stats.total)}    ·    Đã duyệt ${fmt(stats.approved)}    ·    Chờ duyệt ${fmt(stats.pending)}    ·    Từ chối ${fmt(stats.rejected)}    ·    Đã ẩn ${fmt(stats.hidden)}`);
+  paragraph(stats.rate===null ? "Chưa có bài được duyệt hoặc bị từ chối để tính tỷ lệ duyệt."
+    : `Tỷ lệ duyệt ${fmt(stats.rate)}% trên ${fmt(stats.approved+stats.rejected)} bài đang ở trạng thái đã duyệt hoặc từ chối.`);
+  if(!p.days) paragraph("Sự kiện chưa khai mạc. Chưa có số liệu trưng bày.");
   else {
     paragraph(formats.map(f=>f.name+"  "+fmt(f.count)).join("     /     "));
     if(p.downloads===null) paragraph("Dấu — biểu thị dữ liệu chưa đầy đủ. Kỳ này chưa ghi nhận lượt tải từ đầu.");
@@ -149,7 +154,7 @@ export async function pdfReport({event,period:p,previous,awards,formats}:Report)
     y+=15;
   }
   heading("Kết quả giải thưởng",awards.length ? 174 : 100);
-  if(!event.award_results) paragraph("Ban tổ chức chưa công bố kết quả trao giải.");
+  if(!event.award_results) paragraph(event.prizes?.length===0?"Sự kiện không trao giải.":"Ban tổ chức chưa công bố kết quả trao giải.");
   else {
     paragraph("Công bố lúc "+dateVN(event.award_results.publishedAt)+". Số phiếu chốt giải có thể khác số phiếu ghi nhận trong kỳ.");
     if(!awards.length) paragraph("Không có tác phẩm nhận giải.");

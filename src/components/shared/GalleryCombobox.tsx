@@ -66,6 +66,7 @@ export function GalleryCombobox({
           <ComboboxEmpty>Không tìm thấy kết quả</ComboboxEmpty>
           {options.map(option => (
             <ComboboxItem key={option.value} value={`:${option.value}`} textValue={option.label}
+              keywords={option.detail ? [option.detail] : undefined}
               disabled={option.disabled} className="min-h-10 rounded-xl text-[13px] leading-5 wrap-anywhere">
               {option.label}
               {option.detail && <span className="block text-[11px] opacity-75">{option.detail}</span>}

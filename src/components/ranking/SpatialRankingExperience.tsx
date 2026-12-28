@@ -114,13 +114,13 @@ export function SpatialRankingExperience({
   );
 
   const rankedList = useMemo<RankedEntry[]>(() =>
-    rankedEntries(artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results).slice(0, 10)
+    rankedEntries(artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results?.standings ?? selectedEvent?.report_standings).slice(0, 10)
       .map(entry => ({
         ...entry,
         isLiked: Boolean(likedIds[entry.artwork.id]),
         rgb: parseRgbFromGlow(entry.artwork.glowColor),
       })),
-    [artworks, selectedEventId, likedIds, getDisplayVotes, selectedEvent?.award_results]);
+    [artworks, selectedEventId, likedIds, getDisplayVotes, selectedEvent?.award_results, selectedEvent?.report_standings]);
 
   const count = rankedList.length;
   const maxProgress = Math.max(0, count - 1);
@@ -806,7 +806,7 @@ export function SpatialRankingExperience({
               {displayEntry.rank === 1 && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
               )}
-              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? count}</span>
+              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? selectedEvent?.report_standings?.length ?? count}</span>
             </span>
             <CollectionBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>

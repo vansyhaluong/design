@@ -1,7 +1,7 @@
 import type { EventPhase, ExhibitionEvent } from "@/types/database";
 
 export const EVENT_SELECT =
-  "id, code, name, description, is_published, submission_starts_at, submission_ends_at, voting_starts_at, voting_ends_at, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, prizes, award_results, award_revision";
+  "id, code, name, description, is_published, submission_starts_at, submission_ends_at, voting_starts_at, voting_ends_at, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, prizes, award_results, award_revision, report_standings";
 
 export function visibleBanners(events: ExhibitionEvent[], now: number, failed: string[]) {
   return events.filter((event): event is ExhibitionEvent & { image_url: string } =>
@@ -57,6 +57,7 @@ export function receiving(event: ExhibitionEvent, now: number | null) {
 export function lifecycleLabel(event: ExhibitionEvent, now: number | null) {
   if (!event.is_published) return "Bản nháp";
   if (event.award_results) return "Đã công bố giải";
+  if (event.report_standings) return "Đã chốt số liệu";
   const phase = now === null ? event.phase : getEventPhase(event.starts_at, event.ends_at, now);
   if (phase === "ENDED") return "Đã kết thúc";
   const vote = now === null ? event.votingPhase : getEventPhase(event.voting_starts_at,event.voting_ends_at,now);
@@ -118,6 +119,7 @@ export function resolveRankingEvent(events: ExhibitionEvent[], requested: string
 export function rankingStatus(event: ExhibitionEvent | null, now: number | null) {
   if (!event) return "Tổng hợp";
   if (event.award_results) return "Đã công bố giải";
+  if (event.report_standings) return "Đã chốt số liệu";
   const start = event.voting_starts_at ?? event.starts_at;
   const end = event.voting_ends_at ?? event.ends_at;
   if (now !== null && now >= Date.parse(event.ends_at)) return "Đã kết thúc";

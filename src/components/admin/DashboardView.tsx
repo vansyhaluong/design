@@ -1,4 +1,5 @@
 "use client";
+import { ReviewStatsCard } from "./ReviewStatsCard";
 
 import Link from "next/link";
 import {
@@ -827,11 +828,13 @@ export function DashboardView({ data, metric, onMetric }: DashboardProps) {
                   <Icon size={15} strokeWidth={1.9} />
                 </span>
               </div>
-              <p className={styles.kpiValue}>{formatNumber(item.value)}</p>
+              <p className={styles.kpiValue}>{item.value===null ? "—" : formatNumber(item.value)}</p>
             </div>
           );
         })}
       </section>
+
+      <ReviewStatsCard stats={data.reviews} />
 
       <div className={styles.mainGrid}>
         <TrendChartCard series={data.series} />

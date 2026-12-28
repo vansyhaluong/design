@@ -1,6 +1,8 @@
+import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { buildPeriod, comparisonSql, type Result } from "../period-stats";
 import { defaultPrizes } from "../awards";
+import { legacyReviewRows, reviewRowsSql, summarizeReviews, type ReviewRow } from "../review-stats";
 import type { ExhibitionEvent } from "../../types/database";
 
 export type Work = {
@@ -29,24 +31,22 @@ select a.id,a.title,a.author_name,a.student_id,a.created_at,a.reviewed_at,
 from artworks a join events e on e.id=a.event_id
 where e.id=$1 and a.status<>'DRAFT' order by a.created_at desc,a.id`;
 
-export async function loadReport(id: string, compare: boolean) {
-  const client = await pool.connect();
-  try {
-    await client.query("begin isolation level repeatable read read only");
+export async function liveReport(client: PoolClient, id: string, compare: boolean) {
     const {rows:[event]} = await client.query<ExhibitionEvent & {previous:string|null; generated:Date}>(`
-      select e.id,e.name,e.description,e.submission_starts_at,e.submission_ends_at,e.voting_starts_at,e.voting_ends_at,e.prizes,e.award_results,now() generated,
+      select e.id,e.name,e.description,e.starts_at,e.ends_at,e.submission_starts_at,e.submission_ends_at,e.voting_starts_at,e.voting_ends_at,e.prizes,e.award_results,now() generated,
         (select id from events where is_published and ends_at<=least(now(),e.starts_at) and id<>e.id
           order by ends_at desc,id limit 1) previous
       from events e where e.is_published and e.id=$1`,[id]);
     if (!event) return null;
     const {rows} = await client.query<Result>(comparisonSql,[id,compare ? event.previous : null,false]);
-    const [period,previous] = rows.map(buildPeriod);
+    const period=buildPeriod(rows[0]);
+    const previous=rows[1] ? buildPeriod(rows[1]) : undefined;
     const {rows:works} = await client.query<Work>(worksSql,[id]);
     const published = works.filter(w=>w.included);
     const byId = new Map(works.map(w=>[w.id,w]));
     const results = event.award_results;
     const standings = results?.standings ?? [...published].sort((a,b)=>b.votes-a.votes);
-    const ranking = standings.map(({id,votes},i)=>({rank:i+1,work:byId.get(id),votes}));
+    const ranking = standings.map(({id,votes},i)=>({id,rank:i+1,work:byId.get(id),votes}));
     const prizes = event.prizes ?? defaultPrizes;
     const awards = prizes.flatMap((prize,i)=>(results?.winners[i] ?? []).map(winner=>({
       prize,work:byId.get(winner),votes:standings.find(s=>s.id===winner)?.votes ?? null,
@@ -54,13 +54,45 @@ export async function loadReport(id: string, compare: boolean) {
     const formats = ["Ảnh đơn","Bộ sưu tập","Video"].map(name=>({
       name,count:published.filter(w=>w.format===name).length,
     }));
-    return {event,period,previous,works,ranking,awards,formats};
+    const reviewCounts = works.reduce<Record<string,number>>((counts,w)=>{
+      counts[w.status]=(counts[w.status]??0)+1;
+      return counts;
+    },{});
+    const {rows:[{items}]}=await client.query<{items:ReviewRow[]}>(reviewRowsSql,[id]);
+    const reviews=summarizeReviews(items);
+    return {event,period,previous,works,ranking,awards,formats,reviewCounts,byStudentId:true,reviews};
+}
+
+export type Report = NonNullable<Awaited<ReturnType<typeof liveReport>>> & { version?: number };
+
+export async function archivedReport(client:PoolClient,id:string,version?:number):Promise<Report | null> {
+  const {rows:[row]} = await client.query<{report:Report;version:number}>(`
+    select snapshot_data->'report' report,version from public.event_report_snapshots
+    where event_id=$1 and case when $2::int is null then reopened_at is null else version=$2 end`,[id,version]);
+  if(!row) return null;
+  const report=row.report;
+  report.reviews ??= summarizeReviews(legacyReviewRows(report.works),null,undefined,true);
+  report.version=row.version;
+  report.event.generated=new Date(report.event.generated);
+  for (const w of report.works) {
+    w.created_at=new Date(w.created_at);
+    if(w.reviewed_at) w.reviewed_at=new Date(w.reviewed_at);
+  }
+  return report;
+}
+
+export async function loadReport(id:string,compare:boolean,version?:number):Promise<Report|null> {
+  const client=await pool.connect();
+  try {
+    await client.query("begin isolation level repeatable read read only");
+    const saved=await archivedReport(client,id,version);
+    if(saved && !compare) saved.previous=undefined;
+    if(saved || version) return saved;
+    return await liveReport(client,id,compare);
   } finally {
     try { await client.query("rollback"); } finally { client.release(); }
   }
 }
-
-export type Report = NonNullable<Awaited<ReturnType<typeof loadReport>>>;
 export const dateVN = (value:Date|string) => new Intl.DateTimeFormat("vi-VN",{
   timeZone:"Asia/Ho_Chi_Minh",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",
 }).format(new Date(value));

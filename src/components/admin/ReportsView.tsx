@@ -13,16 +13,8 @@ import {
   Loader2,
 } from "lucide-react";
 import type { ExhibitionEvent } from "@/types/database";
+import { excelSheets, type ExcelSheet } from "@/lib/reports/sheets";
 import styles from "./ReportsView.module.css";
-
-const EXCEL_SHEETS = [
-  "Tổng quan",
-  "Tác phẩm",
-  "Bình chọn",
-  "Giải thưởng",
-  "Tương tác",
-  "Chủ đề",
-] as const;
 
 const vnDateFmt = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -40,15 +32,21 @@ function formatVietnamDate(value: string | null | undefined): string | null {
 
 export function ReportsView({
   event,
+  snapshot,
   busy,
   onDownload,
+  sheet,
+  onSheetChange,
   previous,
   compare,
   onCompare,
 }: {
   event: ExhibitionEvent;
+  snapshot: React.ReactNode;
   busy: "xlsx" | "pdf" | null;
   onDownload: (format: "xlsx" | "pdf") => void;
+  sheet: ExcelSheet;
+  onSheetChange: (sheet: ExcelSheet) => void;
   previous: string | null;
   compare: boolean;
   onCompare: (value: boolean) => void;
@@ -125,11 +123,12 @@ export function ReportsView({
               ? publishedDate
                 ? `Đã công bố · ${publishedDate}`
                 : "Đã công bố kết quả"
-              : "Chưa công bố kết quả"}
+              : event.prizes?.length===0 ? "Không trao giải" : "Chưa công bố kết quả"}
           </span>
         </span>
       </section>
 
+      {snapshot}
       <div className={styles.grid}>
         <section
           className={styles.card}
@@ -148,23 +147,23 @@ export function ReportsView({
                 <span className={styles.formatBadge}>.xlsx</span>
               </div>
               <p id={xlsxDescId} className={styles.cardDesc}>
-                Tài liệu nội bộ có mã sinh viên và thông tin xét duyệt.
+                Mỗi tệp Excel chỉ chứa một trang dữ liệu
               </p>
             </div>
           </div>
 
           <div className={styles.cardBody}>
-            <p className={styles.sectionLabel}>6 trang dữ liệu</p>
-            <ol className={styles.sheetGrid} aria-label="Danh sách 6 trang trong tệp Excel">
-              {EXCEL_SHEETS.map((sheet, index) => (
-                <li key={sheet} className={styles.sheetItem}>
-                  <span className={styles.sheetIndex} aria-hidden="true">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className={styles.sheetName}>{sheet}</span>
-                </li>
+            <div className={styles.sheetGrid} role="radiogroup" aria-label="Chọn trang dữ liệu cần xuất">
+              {excelSheets.map(option => (
+                <label key={option.id} className={styles.sheetItem}>
+                  <input type="radio" className={styles.checkbox} name={xlsxTitleId}
+                    value={option.id} checked={sheet.id === option.id}
+                    disabled={isBusy} onChange={() => onSheetChange(option)} />
+                  <span className={styles.sheetName}>{option.name}</span>
+                </label>
               ))}
-            </ol>
+            </div>
+            <p className={styles.sectionLabel} aria-live="polite">{sheet.description}</p>
           </div>
 
           <div className={styles.cardFooter}>
@@ -180,7 +179,7 @@ export function ReportsView({
               ) : (
                 <Download size={15} strokeWidth={2} aria-hidden="true" />
               )}
-              <span>{isXlsxBusy ? "Đang tạo Excel..." : "Tải Excel (.xlsx)"}</span>
+              <span>{isXlsxBusy ? "Đang tạo Excel..." : `Tải Excel · ${sheet.name}`}</span>
             </button>
           </div>
         </section>
@@ -220,7 +219,7 @@ export function ReportsView({
                   <Award size={14} strokeWidth={1.9} />
                 </span>
                 <span>
-                  {isPublished ? "Danh sách tác phẩm đạt giải" : "Chưa công bố giải thưởng"}
+                  {isPublished ? "Danh sách tác phẩm đạt giải" : event.prizes?.length===0 ? "Không trao giải" : "Chưa công bố giải thưởng"}
                 </span>
               </li>
             </ul>

@@ -160,7 +160,7 @@ export function ArtworkLightbox({
   const displayVotes =
     typeof displayVotesOverride === "number"
       ? displayVotesOverride
-      : artwork.votesCount + (isLiked ? 1 : 0);
+      : artwork.votesCount;
 
   const eventPhase = votePhase(artwork, clientNowMs);
 

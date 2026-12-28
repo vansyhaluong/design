@@ -183,10 +183,22 @@ export function ExhibitionGalleryHome({
 
   const secondaryGroups = useMemo(() => {
     if (activeNav === "people") {
-      return Array.from(new Set(artworks.map((a) => a.studentName)));
+      const groups = new Map<string, GalleryArtwork>();
+      const names = new Set<string>();
+      const repeated = new Set<string>();
+      for (const item of artworks) {
+        const key = item.authorGroup ?? item.id;
+        if (groups.has(key)) continue;
+        groups.set(key, item);
+        if (names.has(item.studentName)) repeated.add(item.studentName);
+        names.add(item.studentName);
+      }
+      return Array.from(groups, ([key, item]) => ({
+        key, label: repeated.has(item.studentName) ? item.studentName + " · " + item.title : item.studentName,
+      }));
     }
     if (activeNav === "locations") {
-      return Array.from(new Set(artworks.map((a) => a.location)));
+      return Array.from(new Set(artworks.map((a) => a.location)), key => ({key,label:key}));
     }
     return [];
   }, [activeNav, artworks]);
@@ -208,7 +220,7 @@ export function ExhibitionGalleryHome({
       }
 
       if (selectedChip) {
-        if (activeNav === "people" && item.studentName !== selectedChip) return false;
+        if (activeNav === "people" && (item.authorGroup ?? item.id) !== selectedChip) return false;
         if (activeNav === "locations" && item.location !== selectedChip) return false;
       }
 
@@ -302,11 +314,11 @@ export function ExhibitionGalleryHome({
   const ThemesHeading = isGalleryHome ? "h2" : "h1";
   const showDiscoverySections = isGalleryHome && !activeTheme;
 
-  function handleSelectStudentFromSpotlight(studentName: string) {
+  function handleSelectStudentFromSpotlight(authorGroup: string) {
     setActiveNav("people");
     setSelectedThemeId(null);
     setSelectedYear("Tất cả");
-    setSelectedChip(studentName);
+    setSelectedChip(authorGroup);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -617,20 +629,22 @@ export function ExhibitionGalleryHome({
                 >
                   Tất cả
                 </button>
-                {secondaryGroups.map((group) => (
+                {secondaryGroups.map(({key: group, label}) => (
                   <button
                     key={group}
                     type="button"
                     onClick={() =>
                       setSelectedChip((prev) => (prev === group ? null : group))
                     }
-                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                    title={label}
+                    aria-pressed={selectedChip === group}
+                    className={`max-w-full truncate rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                       selectedChip === group
                         ? "bg-[#0d0c22] text-white"
                         : "bg-[#f3f3f6] text-[#7b7194] hover:bg-[#ecebf0] hover:text-[#0d0c22]"
                     }`}
                   >
-                    {group}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -789,7 +803,7 @@ export function ExhibitionGalleryHome({
 
               <StudentSpotlightSection
                 artworks={artworks}
-                likedIds={likedIds}
+                getDisplayVotes={getDisplayVotes}
                 onSelectStudent={handleSelectStudentFromSpotlight}
                 onSelectArtwork={(id) => setActiveArtworkId(id)}
                 onViewAllStudents={handleViewAllStudents}
