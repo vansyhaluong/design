@@ -437,10 +437,10 @@ export function ExhibitionGalleryHome({
                   Trường Cao Đẳng Công Nghệ Thủ Đức
                 </span>
                 <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a] lg:hidden">
-                  Khoa CNTT
+                  Triển lãm
                 </span>
                 <span className="brand-subtitle mt-0.5 hidden truncate text-[11px] font-medium text-[#6e6d7a] lg:block">
-                  Khoa Công nghệ Thông tin
+                  Triển lãm sinh viên
                 </span>
               </span>
             </button>

@@ -15,6 +15,9 @@ with bounds as (
   select * from works where status='PUBLISHED'
 ), inventory as (
   select * from published,bounds where (start_at is null or published_at>=start_at) and published_at<end_at
+), departments as (
+  select coalesce(department,'Chưa ghi nhận khoa') name, count(*) artworks, count(distinct author_key) authors
+  from inventory group by 1 order by 2 desc,1
 ), themes as (
   select coalesce(t.name,'Chưa phân loại') as name, count(distinct i.id) as count
   from inventory i left join lateral unnest(i.theme_names) t(name) on true
@@ -62,6 +65,7 @@ select json_build_object(
     'votes',coalesce((select sum(votes) from scores),0),
     'downloads',coalesce((select sum(downloads) from scores),0))),
   'series',array(select row_to_json(s) from series s),
+  'departments',array(select row_to_json(d) from departments d),
   'themes',array(select row_to_json(t) from themes t),
   'activity',array(select row_to_json(h) from recent h),
   'leaders',json_build_object(

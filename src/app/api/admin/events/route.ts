@@ -1,3 +1,4 @@
+import { reviewerEvent } from "@/lib/reviewer-scope";
 import { NextResponse } from "next/server";
 import { saveEvent } from "@/lib/event-admin";
 import { requireReviewer } from "@/lib/auth";
@@ -27,7 +28,7 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const events = ((data ?? []) as ExhibitionEvent[]).filter(event => actor.role === "ADMIN" || event.is_published).map(enrichEventWithPhase);
+    const events = ((data ?? []) as ExhibitionEvent[]).filter(event => reviewerEvent(actor,event)).map(enrichEventWithPhase);
     return NextResponse.json({ events });
   } catch (err) {
     return NextResponse.json(

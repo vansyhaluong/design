@@ -32,26 +32,26 @@ export function canReviewArtworks(role: UserRole): boolean {
 async function resolveProfileRole(
   userId: string,
   email: string
-): Promise<UserRole> {
-  if (isAdminEmail(email)) return "ADMIN";
+): Promise<Pick<AuthUser, 'role' | 'teacher_department_ids'>> {
+  if (isAdminEmail(email)) return {role:"ADMIN"};
 
   try {
     const admin = createSupabaseAdminClient();
     const { data } = await admin
       .from("profiles")
-      .select("role")
+      .select("role,teacher_department_ids")
       .eq("id", userId)
       .maybeSingle();
 
     const dbRole = data?.role;
     if (dbRole === "ADMIN" || dbRole === "TEACHER") {
-      return dbRole;
+      return {role:dbRole, teacher_department_ids:dbRole==="TEACHER" ? data?.teacher_department_ids ?? [] : undefined};
     }
   } catch {
     // Fallback safely to VOTER
   }
 
-  return "VOTER";
+  return {role:"VOTER"};
 }
 
 /**
@@ -93,7 +93,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     email: user.email,
     full_name: fullName,
     avatar_url: avatarUrl,
-    role,
+    ...role,
   };
 }
 

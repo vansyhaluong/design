@@ -1,3 +1,4 @@
+import { mayReview } from "@/lib/reviewer-scope";
 import { readProject } from "@/lib/project";
 import { adminDepartmentError } from "@/lib/department-data";
 import { eventWriteError } from "@/lib/events";
@@ -64,7 +65,7 @@ export async function PATCH(
       .eq("id", id)
       .single();
 
-    if (findErr || !existing) {
+    if (findErr || !existing || !mayReview(actor,existing.department_id)) {
       return NextResponse.json(
         { error: "Không tìm thấy tác phẩm." },
         { status: 404 }
@@ -208,6 +209,7 @@ export async function PATCH(
       updatePayload.project = readProject(formData);
       updatePayload.media_type = mediaType;
       const departmentId = String(formData.get("department_id") ?? existing.department_id ?? "");
+      if (!mayReview(actor,departmentId)) return NextResponse.json({error:"Bạn không phụ trách khoa này."},{status:403});
       const eventId = updatePayload.event_id as string | null;
       if (departmentId || existing.department_id || eventId !== existing.event_id) {
         const issue = await adminDepartmentError(eventId, departmentId, rawMediaType);
@@ -279,6 +281,7 @@ export async function PATCH(
       .from("artworks")
       .update(updatePayload)
       .setHeader("x-artwork-review-role", actor.role)
+      .setHeader("x-teacher-id",actor.id)
       .eq("id", id)
       .eq("status", existing.status)
       .select(ARTWORK_ADMIN_SELECT)
@@ -291,6 +294,9 @@ export async function PATCH(
       );
     }
 
+    if (error?.code==="42501") {
+      return NextResponse.json({error:"Quyền xét duyệt đã thay đổi. Hãy tải lại trang."},{status:403});
+    }
     if (error || !data) {
       return NextResponse.json(
         { error: eventWriteError(error?.message) || "Cập nhật tác phẩm thất bại." },

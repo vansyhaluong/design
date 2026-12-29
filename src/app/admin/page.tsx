@@ -1,3 +1,4 @@
+import { reviewerEvent, mayReview } from "@/lib/reviewer-scope";
 import { listDepartments } from "@/lib/department-data";
 import { listThemes } from "@/lib/theme-server";
 import { listExhibitLocations } from "@/lib/exhibit-locations";
@@ -36,12 +37,11 @@ async function AdminArtworkStream() {
   const supabaseAdmin = createSupabaseAdminClient();
   const isAdmin = actor.role === "ADMIN";
 
+  const queue = supabaseAdmin.from("artworks").select(REVIEW_QUEUE_SELECT);
+  if (actor.role === "TEACHER") queue.in("department_id",actor.teacher_department_ids ?? []);
   const [departments, artworksRes, initialThemes, eventsRes, usersRes, locations] = await Promise.all([
     listDepartments(),
-    supabaseAdmin
-      .from("artworks")
-      .select(REVIEW_QUEUE_SELECT)
-      .order("created_at", { ascending: false }),
+    queue.order("created_at", { ascending: false }),
     listThemes(true),
     supabaseAdmin
       .from("events")
@@ -50,7 +50,7 @@ async function AdminArtworkStream() {
     isAdmin
       ? supabaseAdmin
           .from("profiles")
-          .select("id, email, full_name, avatar_url, role, created_at")
+          .select("id, email, full_name, avatar_url, role, teacher_department_ids, created_at")
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as Profile[] }),
     listExhibitLocations(),
@@ -66,7 +66,7 @@ async function AdminArtworkStream() {
 
   const initialEvents: ExhibitionEvent[] = (
     (eventsRes.data ?? []) as ExhibitionEvent[]
-  ).filter(event => isAdmin || event.is_published).map(enrichEventWithPhase);
+  ).filter(event => reviewerEvent(actor,event)).map(enrichEventWithPhase);
   const initialUsers: Profile[] = ((usersRes.data ?? []) as Profile[]).map(
     (p) => ({
       ...p,
@@ -79,7 +79,7 @@ async function AdminArtworkStream() {
       admin={actor}
       initialArtworks={initialArtworks}
       initialThemes={initialThemes}
-      initialDepartments={departments}
+      initialDepartments={departments.filter(d=>mayReview(actor,d.id))}
       initialEvents={initialEvents}
       initialUsers={initialUsers}
       initialLocations={locations}

@@ -114,14 +114,22 @@ export function SpatialRankingExperience({
     [toggleVote]
   );
 
+  const [department,setDepartment] = useState("ALL");
+  const standings = useMemo(()=>rankedEntries(artworks, selectedEventId, getDisplayVotes,
+    selectedEvent?.award_results?.standings ?? selectedEvent?.report_standings),
+    [artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results, selectedEvent?.report_standings]);
+  const departmentOptions = [...new Map(standings.flatMap(({artwork:a}) =>
+    a.departmentId && a.departmentName ? [[a.departmentId,a.departmentName] as const] : []
+  ))].map(([value,label])=>({value,label}));
+  const scope = departmentOptions.some(d=>d.value===department) ? department : "ALL";
   const rankedList = useMemo<RankedEntry[]>(() =>
-    rankedEntries(artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results?.standings ?? selectedEvent?.report_standings).slice(0, 10)
+    standings.filter(entry=>scope==="ALL" || entry.artwork.departmentId===scope).slice(0, 10)
       .map(entry => ({
         ...entry,
         isLiked: Boolean(likedIds[entry.artwork.id]),
         rgb: parseRgbFromGlow(entry.artwork.glowColor),
       })),
-    [artworks, selectedEventId, likedIds, getDisplayVotes, selectedEvent?.award_results, selectedEvent?.report_standings]);
+    [standings, scope, likedIds]);
 
   const count = rankedList.length;
   const maxProgress = Math.max(0, count - 1);
@@ -187,6 +195,11 @@ export function SpatialRankingExperience({
 
   function selectEvent(id: string) {
     window.history.replaceState(null, "", rankingHref(id));
+    selectDepartment("ALL");
+  }
+
+  function selectDepartment(id:string) {
+    setDepartment(id);
     setActiveIndex(0);
     setFocusedIndex(null);
     setIsAutoTouring(false);
@@ -590,6 +603,13 @@ export function SpatialRankingExperience({
           <div className="gallery-controls hidden lg:block">{profileSlot}</div>
         </div>
       </header>
+      {departmentOptions.length>0 && (
+        <div data-ui-overlay className="fixed left-4 top-[78px] z-30 w-[min(46vw,228px)] sm:left-6">
+          <GalleryCombobox label="Lọc thứ hạng chung theo khoa" variant="filter" className="w-full"
+            value={scope} onChange={selectDepartment} onOpenChange={setIsEventMenuOpen}
+            options={[{value:"ALL",label:"Tất cả khoa"},...departmentOptions]}/>
+        </div>
+      )}
       {selectedEvent && (
         <div data-ui-overlay className="fixed top-[78px] right-4 z-30 sm:right-6">
           <EventAwards key={selectedEvent.id} event={selectedEvent} artworks={artworks}/>
@@ -807,7 +827,7 @@ export function SpatialRankingExperience({
               {displayEntry.rank === 1 && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
               )}
-              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? selectedEvent?.report_standings?.length ?? count}</span>
+              <span>{scope==="ALL" ? "Hạng" : "Hạng chung"} {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? selectedEvent?.report_standings?.length ?? standings.length}</span>
             </span>
             <ArtworkFormatBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>

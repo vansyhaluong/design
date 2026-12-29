@@ -1,14 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Pause, Play } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { submissionLink } from "@/lib/submission-link";
-import { useState } from "react";
 import styles from "./ExhibitionBanner.module.css";
 
-export function ExhibitionBanner({canSubmit}: {canSubmit:boolean}) {
-  const [paused, setPaused] = useState(false);
-
+export function ExhibitionBanner({canSubmit, paused}: {canSubmit:boolean; paused:boolean}) {
   return (
     <section className={styles.intro} aria-labelledby="tdc-intro-heading" data-paused={paused}>
       <div className="sr-only">
@@ -24,14 +21,6 @@ export function ExhibitionBanner({canSubmit}: {canSubmit:boolean}) {
         <div className={styles.ribbon} />
         <div className={styles.landscape} />
       </div>
-      <button
-        type="button"
-        className={styles.control}
-        aria-label={paused ? "Tiếp tục chuyển ảnh" : "Tạm dừng chuyển ảnh"}
-        onClick={() => setPaused(!paused)}
-      >
-        {paused ? <Play size={15} /> : <Pause size={15} />}
-      </button>
     </section>
   );
 }

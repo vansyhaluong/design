@@ -1,3 +1,4 @@
+import { assignmentIds } from "@/lib/reviewer-scope";
 import { NextResponse } from "next/server";
 import { isAdminEmail, requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -17,7 +18,7 @@ export async function GET() {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("profiles")
-      .select("id, email, full_name, avatar_url, role, created_at")
+      .select("id, email, full_name, avatar_url, role, teacher_department_ids, created_at")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -50,7 +51,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as { userId?: string; role?: string };
+    const body = (await request.json()) as { userId?: string; role?: string; departmentIds?: unknown };
     const userId = String(body.userId ?? "").trim();
     const nextRole = String(body.role ?? "").toUpperCase();
 
@@ -91,11 +92,19 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const ids = nextRole === "TEACHER" ? assignmentIds(body.departmentIds) : [];
+    if (!ids) return NextResponse.json({error:"Chọn ít nhất một khoa phụ trách."},{status:400});
+    if (ids.length) {
+      const {data: departments,error} = await admin.from("departments").select("id").in("id",ids).eq("active",true);
+      if (error || departments?.length !== ids.length)
+        return NextResponse.json({error:"Khoa không tồn tại hoặc đã ngừng hoạt động."},{status:400});
+    }
     const { data, error } = await admin
       .from("profiles")
-      .update({ role: nextRole })
+      .update({ role: nextRole, teacher_department_ids:ids })
+      .eq("role",target.role)
       .eq("id", userId)
-      .select("id, email, full_name, avatar_url, role, created_at")
+      .select("id, email, full_name, avatar_url, role, teacher_department_ids, created_at")
       .single();
 
     if (error || !data) {

@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import path from "node:path";
 import sharp from "sharp";
-import { dateVN, metrics, reportPhase, type Report } from "./data";
+import { departmentCounts, dateVN, metrics, reportPhase, type Report } from "./data";
 
 const navy="#17243B", pink="#AD2059", muted="#526178", pale="#F3F5F9";
 const fmt = (n:number|null) => n===null ? "—" : n.toLocaleString("vi-VN",{maximumFractionDigits:2});
@@ -30,7 +30,7 @@ async function thumbnail(src?:string|null) {
   } catch { return; }
 }
 
-export async function pdfReport({event,period:p,awards,formats,version,reviews}:Report) {
+export async function pdfReport({event,period:p,works,awards,formats,version,reviews}:Report) {
   const fontDir=path.join(process.cwd(),"node_modules/dejavu-fonts-ttf/ttf");
   const doc=new PDFDocument({size:"A4",margin:0,autoFirstPage:false,
     font:path.join(fontDir,"DejaVuSans.ttf"),info:{Title:"Báo cáo triển lãm · "+event.name,Author:"TDC"}});
@@ -53,7 +53,7 @@ export async function pdfReport({event,period:p,awards,formats,version,reviews}:
     doc.addPage();
     doc.image(logo,40,29,{width:36});
     text("TRƯỜNG CAO ĐẲNG CÔNG NGHỆ THỦ ĐỨC",86,32,420,10,true);
-    text("Khoa Công nghệ Thông tin",86,48,360,9,false,muted);
+    text("Triển lãm sinh viên",86,48,360,9,false,muted);
     box(40,76,515,1,pink);
     box(40,795,515,1,"#DDE2EA");
     text("TDC   /   "+dateVN(event.generated)+"   ·   Giờ Việt Nam",40,805,410,8,false,muted);
@@ -97,6 +97,10 @@ export async function pdfReport({event,period:p,awards,formats,version,reviews}:
   paragraph(`Đã nộp ${fmt(stats.total)}    ·    Đã duyệt ${fmt(stats.approved)}    ·    Chờ duyệt ${fmt(stats.pending)}    ·    Từ chối ${fmt(stats.rejected)}    ·    Đã ẩn ${fmt(stats.hidden)}`);
   paragraph(stats.rate===null ? "Chưa có bài được duyệt hoặc bị từ chối để tính tỷ lệ duyệt."
     : `Tỷ lệ duyệt ${fmt(stats.rate)}% trên ${fmt(stats.approved+stats.rejected)} bài đang ở trạng thái đã duyệt hoặc từ chối.`);
+  if (works.length) {
+    heading("Bài đã nộp theo khoa",52);
+    for (const [name,count] of departmentCounts(works)) paragraph(name+"   ·   "+fmt(count)+" bài");
+  }
   if(!p.days) paragraph("Sự kiện chưa khai mạc. Chưa có số liệu trưng bày.");
   else {
     paragraph(formats.map(f=>f.name+"  "+fmt(f.count)).join("     /     "));

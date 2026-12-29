@@ -92,6 +92,18 @@ function Report({query,metric,onMetric}: {query:string; metric:Metric; onMetric:
   if (!report) return <p role="status" className="py-10 text-center text-sm text-[var(--subtle)]">Đang tải thống kê…</p>;
   return <>
     {report.finalized && <p className="text-sm text-[var(--subtle)]">Đang xem dữ liệu đã chốt theo khoảng thời gian đã chọn</p>}
+    {report.departments.length>0 && <section className="rounded-2xl border border-[var(--edge)] px-4 py-3">
+      <h2 className="mb-2 text-sm font-semibold">Tác phẩm đã duyệt theo khoa</h2>
+      <table className="w-full text-left text-sm tabular-nums">
+        <thead className="text-xs text-[var(--subtle)]"><tr>
+          <th className="font-medium">Khoa</th><th className="w-20 text-right font-medium">Tác phẩm</th><th className="w-16 text-right font-medium">Tác giả</th>
+        </tr></thead>
+        <tbody>{report.departments.map(d=><tr key={d.name} className="border-b border-[var(--edge)] last:border-0">
+          <th scope="row" className="wrap-anywhere py-2 font-normal">{d.name}</th>
+          <td className="text-right">{d.artworks}</td><td className="text-right">{d.authors}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>}
     <DashboardView data={{...report, top:report.leaders[metric]}} metric={metric} onMetric={onMetric}/>
   </>;
 }

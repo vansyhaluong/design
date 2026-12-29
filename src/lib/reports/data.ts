@@ -6,17 +6,18 @@ import { legacyReviewRows, reviewRowsSql, summarizeReviews, type ReviewRow } fro
 import type { ExhibitionEvent } from "../../types/database";
 
 export type Work = {
-  id:string; title:string; author_name:string; student_id:string|null;
+  department?: string | null; id:string; title:string; author_name:string; student_id:string|null;
   format:string; themes:string|null; status:string; location:string|null;
   created_at:Date; reviewed_at:Date|null; reviewer:string|null; rejection_reason:string|null;
   votes:number; image:string|null; included:boolean;
 };
 
 const worksSql = `
-select a.id,a.title,a.author_name,a.student_id,a.created_at,a.reviewed_at,
+select a.id,(select name from departments where id=a.department_id) department,a.title,a.author_name,a.student_id,a.created_at,a.reviewed_at,
   a.rejection_reason,coalesce(a.cover_thumb_url,a.cover_image_url) image,
   concat_ws(' · ',nullif(a.exhibit_code,''),nullif(a.exhibit_location_note,'')) location,
-  case when a.media_type='VIDEO' then 'Video'
+  case when a.project is not null then case when a.project->>'kind'='APP' then 'App' else 'Website' end
+    when a.media_type='VIDEO' then 'Video'
     when (select count(*) from artwork_images where artwork_id=a.id)>1 then 'Bộ sưu tập'
     else 'Ảnh đơn' end format,
   (select string_agg(t.name,', ' order by t.name) from exhibition_themes t where t.id=any(a.theme_ids)) themes,
@@ -48,7 +49,7 @@ export async function liveReport(client: PoolClient, id: string) {
     const awards = prizes.flatMap((prize,i)=>(results?.winners[i] ?? []).map(winner=>({
       prize,work:byId.get(winner),votes:standings.find(s=>s.id===winner)?.votes ?? null,
     })));
-    const formats = ["Ảnh đơn","Bộ sưu tập","Video"].map(name=>({
+    const formats = ["Ảnh đơn","Bộ sưu tập","Video","Website","App"].map(name=>({
       name,count:published.filter(w=>w.format===name).length,
     }));
     const reviewCounts = works.reduce<Record<string,number>>((counts,w)=>{
@@ -61,6 +62,15 @@ export async function liveReport(client: PoolClient, id: string) {
 }
 
 export type Report = NonNullable<Awaited<ReturnType<typeof liveReport>>> & { version?: number };
+
+export function departmentCounts(works: Work[]) {
+  const counts = new Map<string,number>();
+  for (const work of works) {
+    const name = work.department || "Chưa ghi nhận khoa";
+    counts.set(name,(counts.get(name) ?? 0)+1);
+  }
+  return [...counts].sort(([a],[b])=>a.localeCompare(b,"vi"));
+}
 
 export async function archivedReport(client:PoolClient,id:string,version?:number):Promise<Report | null> {
   const {rows:[row]} = await client.query<{report:Report;version:number}>(`

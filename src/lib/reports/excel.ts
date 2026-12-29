@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { ExcelSheet } from "./sheets";
-import { dateVN, metrics, reportPhase, type Report } from "./data";
+import { departmentCounts, dateVN, metrics, reportPhase, type Report } from "./data";
 
 const navy="FF202239", pink="FFB5235D", white="FFFFFFFF";
 const fill = (argb:string):ExcelJS.Fill => ({type:"pattern",pattern:"solid",fgColor:{argb}});
@@ -12,7 +12,7 @@ export async function excelReport({event,period,works,ranking,formats,version,re
   const stats=reviews.stats;
   const historyNote=stats.partial ? "Lịch sử chưa đầy đủ. Chỉ tính lượt đã ghi nhận, dấu — là thiếu dữ liệu." : "Theo lịch sử xét duyệt";
   const book = new ExcelJS.Workbook();
-  book.creator="Khoa Công nghệ Thông tin · TDC";
+  book.creator="Trường Cao đẳng Công nghệ Thủ Đức";
   book.created=event.generated;
   const sheet = (note:string, headers:string[], widths:number[], rows:Value[][]) => {
     const name=selected.name;
@@ -67,6 +67,7 @@ export async function excelReport({event,period,works,ranking,formats,version,re
       ["Bình chọn",dateVN(event.voting_starts_at),"Đến "+dateVN(event.voting_ends_at)],
       ...metrics(period).map(([label,n],i)=>[label,n??"—",["Bài đang công khai đã duyệt trong hoặc trước kỳ",byStudentId?"Gộp theo MSSV, dùng họ tên cho bài thiếu MSSV":"Gộp theo tên tác giả","Phiếu còn hiệu lực, loại trừ điểm mẫu","Mỗi ảnh hoặc tệp ZIP tính một lượt"][i]]),
       ...formats.map(f=>[f.name,period.days?f.count:"—","Hình thức tác phẩm"]),
+      ...departmentCounts(works).map(([name,count])=>[name,count,"Bài đã nộp theo khoa"]),
       ["Tổng bài đã nộp",stats.total,"Không tính bản nháp"],
       ...["Đã duyệt","Chờ duyệt","Từ chối","Đã ẩn"].map(label=>[label,reviewCounts[label]??0,"Trạng thái bài đã nộp"]),
       ["Tỷ lệ duyệt",stats.rate===null ? "—" : stats.rate/100,"Đã duyệt / (đã duyệt + từ chối)"],
@@ -80,13 +81,13 @@ export async function excelReport({event,period,works,ranking,formats,version,re
       ["Kết quả",official?"Đã công bố":event.prizes?.length===0?"Không trao giải":"Chưa công bố",official?dateVN(official.publishedAt):""],
     ]);
   else if (selected.id==="artworks") sheet("Danh sách nội bộ ngoài bản nháp. Thông tin duyệt là quyết định gần nhất. "+historyNote,
-    ["STT","Tác phẩm","Tác giả","MSSV","Hình thức","Chủ đề","Trạng thái","Nơi trưng bày","Ngày nộp","Ngày xét duyệt","Người xét duyệt","Lý do từ chối","Số lần từ chối","Số lần nộp lại"],
-    [10,40,28,18,19,32,18,28,24,24,26,46,20,20],works.map((w,i)=>[
-      i+1,w.title,w.author_name,w.student_id,w.format,w.themes,w.status,w.location,w.created_at,w.reviewed_at,w.reviewer,w.rejection_reason,
+    ["STT","Tác phẩm","Tác giả","MSSV","Khoa","Hình thức","Chủ đề","Trạng thái","Nơi trưng bày","Ngày nộp","Ngày xét duyệt","Người xét duyệt","Lý do từ chối","Số lần từ chối","Số lần nộp lại"],
+    [10,40,28,18,28,19,32,18,28,24,24,26,46,20,20],works.map((w,i)=>[
+      i+1,w.title,w.author_name,w.student_id,w.department ?? "Chưa ghi nhận khoa",w.format,w.themes,w.status,w.location,w.created_at,w.reviewed_at,w.reviewer,w.rejection_reason,
       reviews.counts[w.id]?.rejections??"—", reviews.counts[w.id]?.resubmissions??"—",
     ]));
   else sheet(official?"Thứ hạng và số phiếu theo kết quả đã công bố. Cột cuối là phiếu thực tế trong kỳ.":version?"Thứ hạng và số phiếu tại thời điểm chốt số liệu.":"Xếp hạng tạm tính từ phiếu thực tế trong kỳ, chưa phải kết quả trao giải.",
-    ["Hạng","Tác phẩm","Tác giả",official||version?"Phiếu chốt":"Phiếu tạm tính","Phiếu thực tế"],[13,46,32,24,22],
-    ranking.map(r=>[r.rank,r.work?.title??"Tác phẩm đã gỡ",r.work?.author_name,r.votes,r.work?.votes]));
+    ["Hạng","Tác phẩm","Tác giả","Khoa",official||version?"Phiếu chốt":"Phiếu tạm tính","Phiếu thực tế"],[13,46,32,28,24,22],
+    ranking.map(r=>[r.rank,r.work?.title??"Tác phẩm đã gỡ",r.work?.author_name,r.work?.department ?? "Chưa ghi nhận khoa",r.votes,r.work?.votes]));
   return book.xlsx.writeBuffer();
 }

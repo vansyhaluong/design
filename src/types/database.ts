@@ -30,6 +30,7 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  teacher_department_ids?: string[];
   created_at: string;
 }
 
@@ -39,6 +40,7 @@ export interface AuthUser {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  teacher_department_ids?: string[];
 }
 
 export interface Course {

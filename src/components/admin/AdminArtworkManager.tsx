@@ -261,6 +261,7 @@ export function AdminArtworkManager({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [departmentFilter,setDepartmentFilter] = useState("ALL");
   const [eventFilter, setEventFilter] = useState<string>("ALL");
   const reviewTime = useClientNow(15000);
   function reviewClosed(art: AdminArtworkRecord) {
@@ -332,13 +333,18 @@ export function AdminArtworkManager({
   }, []);
 
 
+  const scopedArtworks = useMemo(()=>artworks.filter(a=>
+    (departmentFilter==="ALL" || (a.department_id ?? "NONE")===departmentFilter) &&
+    (eventFilter==="ALL" || (a.event_id ?? "NONE")===eventFilter)
+  ),[artworks,departmentFilter,eventFilter]);
+
   const counts = useMemo(() => {
     let pending = 0;
     let published = 0;
     let rejected = 0;
     let hidden = 0;
     let totalVotes = 0;
-    for (const a of artworks) {
+    for (const a of scopedArtworks) {
       totalVotes += a.vote_count ?? 0;
       if (a.status === "PENDING") pending += 1;
       else if (a.status === "PUBLISHED") published += 1;
@@ -346,18 +352,18 @@ export function AdminArtworkManager({
       else hidden += 1;
     }
     return {
-      total: artworks.length,
+      total: scopedArtworks.length,
       pending,
       published,
       rejected,
       hidden,
       totalVotes,
     };
-  }, [artworks]);
+  }, [scopedArtworks]);
 
   const matchingArtworks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return artworks.filter((a) => {
+    return scopedArtworks.filter((a) => {
       if (statusFilter === "PENDING" && a.status !== "PENDING") return false;
       if (statusFilter === "PUBLISHED" && a.status !== "PUBLISHED") return false;
       if (statusFilter === "REJECTED" && a.status !== "REJECTED") return false;
@@ -369,10 +375,6 @@ export function AdminArtworkManager({
         return false;
       }
 
-      if (eventFilter === "NONE" && a.event_id) return false;
-      if (eventFilter !== "ALL" && eventFilter !== "NONE" && a.event_id !== eventFilter) {
-        return false;
-      }
 
       if (!q) return true;
       return (
@@ -384,7 +386,7 @@ export function AdminArtworkManager({
         (a.exhibit_location_note ?? "").toLowerCase().includes(q)
       );
     });
-  }, [artworks, searchQuery, statusFilter, eventFilter]);
+  }, [scopedArtworks, searchQuery, statusFilter]);
 
   const formatCounts = { ALL: matchingArtworks.length, IMAGE: 0, COLLECTION: 0, VIDEO: 0, PROJECT: 0 };
   for (const art of matchingArtworks) formatCounts[formatOf(art)]++;
@@ -399,16 +401,25 @@ export function AdminArtworkManager({
     try {
       const res = await fetch("/api/admin/artworks", { cache: "no-store" });
       const json = (await res.json()) as {
+        departments?: Department[];
         artworks?: AdminArtworkRecord[];
         themes?: Theme[];
         events?: ExhibitionEvent[];
         locations?: ExhibitLocation[];
         error?: string;
       };
+      if (res.status===403) {
+        window.location.replace("/");
+        return;
+      }
       if (!res.ok) throw new Error(json.error || "Tải lại thất bại.");
       if (json.artworks) {
         setArtworks(json.artworks);
         setApprovingTarget(prev=>prev ? json.artworks?.find(art=>art.id===prev.id) ?? null : null);
+      }
+      if (json.departments) {
+        setDepartments(json.departments);
+        if (!isAdmin && !json.departments.some(d=>d.id===departmentFilter)) setDepartmentFilter("ALL");
       }
       if (json.themes) setThemes(json.themes);
       if (json.events) setEvents(json.events);
@@ -442,6 +453,7 @@ export function AdminArtworkManager({
       setActiveTab("EVENTS");
       return;
     }
+    setDepartmentFilter("ALL");
     setEventFilter(id);
     setStatusFilter(kind === "REVIEW" ? "PENDING" : "ALL");
     setSearchQuery("");
@@ -457,6 +469,7 @@ export function AdminArtworkManager({
     if (!id) {
       setStatusFilter("PENDING");
       setSearchQuery("");
+      setDepartmentFilter("ALL");
       setEventFilter("ALL");
       setFormatFilter("ALL");
       window.scrollTo({ top: 0 });
@@ -804,7 +817,7 @@ export function AdminArtworkManager({
     <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
       <SidebarProvider>
         <AdminSidebar user={admin} selected={activeTab} onSelect={tab => { setEventTarget(null); setActiveTab(tab); }}
-          counts={{ ARTWORKS: counts.pending || undefined, THEMES: themes.length, EVENTS: events.length }} />
+          counts={{ ARTWORKS: artworks.filter(a=>a.status==="PENDING").length || undefined, THEMES: themes.length, EVENTS: events.length }} />
         <SidebarInset>
           <header className={styles.bar}>
             <div className="flex min-w-0 items-center gap-2">
@@ -851,7 +864,7 @@ export function AdminArtworkManager({
 
                 <button
                   type="button"
-                  onClick={openCreateDrawer}
+                  disabled={!isAdmin && !departments.length} onClick={openCreateDrawer}
                   title="Thêm tác phẩm"
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
                 >
@@ -870,6 +883,9 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {activeTab === "ARTWORKS" && (
           <div className="space-y-4">
+            {!isAdmin && <p className="text-sm text-[var(--subtle)]">
+              {departments.length ? "Khoa phụ trách · "+departments.map(d=>d.name).join(" · ") : "Chưa được phân công khoa. Vui lòng liên hệ quản trị viên."}
+            </p>}
             <dl className={styles.stats}>
               {[
                 { label: "Chờ duyệt", count: counts.pending, icon: Clock, color: "#e99024" },
@@ -900,6 +916,12 @@ export function AdminArtworkManager({
                   ...publicEvents.map(ev => ({ value: ev.id, label: ev.name })),
                 ]}
               />
+              <GalleryCombobox label="Lọc theo khoa" variant="filter" value={departmentFilter} onChange={setDepartmentFilter}
+                options={[
+                  {value:"ALL",label:"Tất cả khoa"},
+                  ...departments.map(d=>({value:d.id,label:d.name})),
+                  ...(isAdmin && artworks.some(a=>!a.department_id) ? [{value:"NONE",label:"Chưa gắn khoa"}] : []),
+                ]}/>
               <GalleryCombobox label="Lọc theo trạng thái" variant="filter"
                 value={statusFilter} onChange={value => setStatusFilter(value as StatusFilter)}
                 options={[
@@ -1178,7 +1200,7 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {activeTab === "USERS" && isAdmin && (
           <AdminUsersPanel
-            users={users}
+            departments={departments} users={users}
             onUsersChange={setUsers}
             onNotify={showToast}
           />

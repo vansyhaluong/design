@@ -1,7 +1,7 @@
 // Preserve timestamps for partial-period comparisons and calendar filters.
 // No voter IDs or user profiles are needed for these aggregations.
 const works = `
- select a.id,a.event_id,a.title,a.slug,a.author_name, a.status,
+ select a.id,a.event_id,(select name from public.departments where id=a.department_id) department,a.title,a.slug,a.author_name, a.status,
    coalesce('id:' || nullif(upper(regexp_replace(a.student_id,'[[:space:]]+','','g')),''),
      'name:' || nullif(lower(trim(regexp_replace(normalize(a.author_name,NFC),'[[:space:]]+',' ','g'))),'')) author_key,
    coalesce(a.reviewed_at,a.created_at) published_at, coalesce(a.cover_thumb_url,a.cover_image_url) image,
@@ -51,7 +51,7 @@ export function reportSources(comparison:boolean) {
     (a.event_id ${scope} and not exists(select 1 from archives s where s.event_id=a.event_id))
     union all
     select w.* from archives s cross join lateral jsonb_to_recordset(nullif(s.facts->'works','null')) w(
-      id uuid,event_id uuid,title text,slug text,author_name text,status text,author_key text,
+      id uuid,event_id uuid,department text,title text,slug text,author_name text,status text,author_key text,
       published_at timestamptz,image text,theme_names text[])
   ), source_actions as (
     select i.*,w.event_id from (${actions}) i join source_works w on w.id=i.artwork_id

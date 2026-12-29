@@ -1,5 +1,6 @@
+import { reviewerEvent, mayReview } from "@/lib/reviewer-scope";
 import { readProject } from "@/lib/project";
-import { adminDepartmentError } from "@/lib/department-data";
+import { listDepartments, adminDepartmentError } from "@/lib/department-data";
 import { eventWriteError } from "@/lib/events";
 import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
@@ -45,17 +46,17 @@ export async function GET() {
 
   try {
     const admin = createSupabaseAdminClient();
-    const [artworksRes, themes, eventsRes, locations] = await Promise.all([
-      admin
-        .from("artworks")
-        .select(REVIEW_QUEUE_SELECT)
-        .order("created_at", { ascending: false }),
+    const queue = admin.from("artworks").select(REVIEW_QUEUE_SELECT);
+    if (actor.role === "TEACHER") queue.in("department_id",actor.teacher_department_ids ?? []);
+    const [artworksRes, themes, eventsRes, locations, departments] = await Promise.all([
+      queue.order("created_at", { ascending: false }),
       listThemes(true),
       admin
         .from("events")
         .select(EVENT_SELECT)
         .order("starts_at", { ascending: false }),
       listExhibitLocations(),
+      listDepartments(),
     ]);
 
     if (artworksRes.error) {
@@ -69,7 +70,7 @@ export async function GET() {
       (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
     ).map(mapJoinedArtworkRow);
 
-    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).filter(event => actor.role === "ADMIN" || event.is_published).map(
+    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).filter(event => reviewerEvent(actor,event)).map(
       enrichEventWithPhase
     );
 
@@ -78,6 +79,7 @@ export async function GET() {
       themes,
       events,
       locations,
+      departments: departments.filter(d=>mayReview(actor,d.id)),
     });
   } catch (err) {
     return NextResponse.json(
@@ -155,6 +157,7 @@ export async function POST(request: Request) {
 
     const project = readProject(formData);
     const departmentId = String(formData.get("department_id") ?? "");
+    if (!mayReview(actor,departmentId)) return NextResponse.json({error:"Bạn không phụ trách khoa này."},{status:403});
     const issue = await adminDepartmentError(eventId, departmentId, rawMediaType);
     if (issue) return NextResponse.json({ error: issue }, { status: 400 });
 
@@ -228,6 +231,7 @@ export async function POST(request: Request) {
         vote_count: 0,
       })
       .setHeader("x-artwork-review-role", actor.role)
+      .setHeader("x-teacher-id",actor.id)
       .select(ARTWORK_ADMIN_SELECT)
       .single();
 
