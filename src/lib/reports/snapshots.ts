@@ -24,13 +24,13 @@ function getBlocker(report:Report) {
   return null;
 }
 
-async function readStatus(client:PoolClient,id:string,includePrevious:boolean) {
+async function readStatus(client:PoolClient,id:string) {
   const {rows:history}=await client.query<SnapshotStatus["history"][number]>(`
     select version,finalized_name as "by",finalized_at as "at",
       reopened_name as "reopenedBy",reopened_at as "reopenedAt",reopen_reason as reason
     from public.event_report_snapshots where event_id=$1 order by version desc`,[id]);
   const saved=await archivedReport(client,id);
-  const report=saved ?? await liveReport(client,id,includePrevious);
+  const report=saved ?? await liveReport(client,id);
   if(!report) throw new SnapshotError("Không tìm thấy sự kiện công khai",404);
   const {artworks,authors,votes,downloads}=report.period;
   const status: SnapshotStatus={
@@ -46,7 +46,7 @@ export async function processSnapshot(client:PoolClient,id:string,actor?:string,
     const {rowCount}=await client.query("select id from public.events where id=$1 and is_published for update",[id]);
     if(!rowCount) throw new SnapshotError("Không tìm thấy sự kiện công khai",404);
   }
-  const {status,report}=await readStatus(client,id,change?.action==="finalize");
+  const {status,report}=await readStatus(client,id);
   if(!change) return status;
   const {rows:[admin]}=await client.query<{name:string}>(`
     select coalesce(nullif(trim(full_name),''),email) as name from public.profiles
@@ -73,7 +73,7 @@ export async function processSnapshot(client:PoolClient,id:string,actor?:string,
     const standings=report.ranking.map(({id,votes})=>({id,votes}));
     await client.query("update public.events set report_standings=$2::jsonb where id=$1",[id,JSON.stringify(standings)]);
   }
-  return (await readStatus(client,id,false)).status;
+  return (await readStatus(client,id)).status;
 }
 
 export async function snapshotStatus(id:string,actor?:string,change?:SnapshotChange) {

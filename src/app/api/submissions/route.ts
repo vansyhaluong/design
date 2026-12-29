@@ -1,3 +1,6 @@
+import { readProject } from "@/lib/project";
+import { listDepartments } from "@/lib/department-data";
+import { submissionError } from "@/lib/departments";
 import { eventWriteError } from "@/lib/events";
 import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
@@ -143,7 +146,7 @@ export async function POST(request: Request) {
     // Verify event exists and is currently ACTIVE
     const { data: eventRow, error: eventErr } = await admin
       .from("events")
-      .select("id, name, submission_starts_at, submission_ends_at").eq("is_published", true)
+      .select("id, name, department_ids, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -169,6 +172,11 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const project = readProject(formData);
+    const departmentId = String(formData.get("department_id") ?? "");
+    const issue = submissionError(await listDepartments(), eventRow.department_ids, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
 
     // Ensure submitter profile exists before FK insert
     await admin.from("profiles").upsert(
@@ -202,7 +210,7 @@ export async function POST(request: Request) {
       const plan = readImagePlan(formData);
       if (!plan) {
         return NextResponse.json(
-          { error: "Vui lòng chọn ít nhất một ảnh cho tác phẩm hoặc bộ sưu tập." },
+          { error: "Vui lòng chọn ảnh tác phẩm." },
           { status: 400 }
         );
       }
@@ -232,8 +240,10 @@ export async function POST(request: Request) {
         class_name: className,
         ...selection,
         event_id: eventId,
+        department_id: departmentId || null,
         submitted_by: user.id,
         concept_description: conceptDescription,
+        project,
         media_type: mediaType,
         youtube_url: youtubeUrl,
         youtube_video_id: youtubeVideoId,

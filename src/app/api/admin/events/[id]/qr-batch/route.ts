@@ -8,6 +8,7 @@ interface RouteContext {
 }
 
 interface QrBatchArtworkRow {
+  departments: {name:string} | {name:string}[] | null;
   id: string;
   title: string;
   slug: string;
@@ -16,6 +17,7 @@ interface QrBatchArtworkRow {
   cover_image_url: string | null;
   status: string;
   media_type: string | null;
+  project_kind: string | null;
   exhibit_code: string | null;
   exhibit_location_note: string | null;
   qr_token: string | null;
@@ -61,7 +63,7 @@ export async function POST(_request: Request, context: RouteContext) {
   const { data: rows, error: artworksErr } = await admin
     .from("artworks")
     .select(
-      "id, title, slug, author_name, class_name, cover_image_url, status, media_type, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at"
+      "id, title, slug, author_name, class_name, departments(name), cover_image_url, status, media_type, project_kind:project->>kind, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at"
     )
     .eq("event_id", id)
     .order("exhibit_code", { ascending: true, nullsFirst: false })

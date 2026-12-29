@@ -1,8 +1,7 @@
-import { galleryThemes } from "@/lib/gallery-bento";
+import { listDepartments } from "@/lib/department-data";
 import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import {
-  CURATED_ARTWORKS,
   getHomeGalleryArtworks,
   getPublicExhibitionEvents,
 } from "@/lib/gallery-data";
@@ -13,15 +12,17 @@ import {
 } from "@/components/home/HomeProfileServer";
 
 async function HomeGalleryStream() {
-  const [artworks, events, themes] = await Promise.all([
+  const [artworks, events, themes, departments] = await Promise.all([
     getHomeGalleryArtworks(),
     getPublicExhibitionEvents(),
     listThemes().catch(() => []),
+    listDepartments().catch(() => []),
   ]);
 
   return (
     <LinkedExhibitionGallery
-      themes={galleryThemes(themes, artworks)}
+      departments={departments.filter(d => d.active).map(({id,name}) => ({id,name}))}
+      themeCatalog={themes.map(({id,name,covers,department_ids}) => ({id,name,covers,department_ids}))}
       artworks={artworks}
       events={events}
       profileSlot={
@@ -38,7 +39,7 @@ export default function Home() {
     <Suspense
       fallback={
         <ExhibitionGalleryHome
-          artworks={CURATED_ARTWORKS}
+          artworks={[]}
           events={[]}
           profileSlot={<TopRightProfileSkeleton home />}
         />

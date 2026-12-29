@@ -117,7 +117,7 @@ export async function materializeImagePlan(
     }
   }
   if (totalNewBytes > MAX_COLLECTION_TOTAL_BYTES) {
-    throw new Error("Tổng dung lượng bộ sưu tập tối đa là 60MB.");
+    throw new Error("Tổng dung lượng ảnh tối đa là 60 MB.");
   }
 
   const uploaded: StoredCollectionImage[] = [];

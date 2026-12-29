@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, FolderArchive, ImageIcon, Loader2, X } from "lucide-react";
+import { Download, ExternalLink, FolderArchive, ImageIcon, Loader2, X } from "lucide-react";
 import { createStoreZipBlob, type ZipEntryInput } from "@/lib/store-zip";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
@@ -34,9 +34,22 @@ function imageFile(src: string, name: string) {
 
 export function DownloadImage({ artwork, index, className = "right-2.5" }: Props) {
   if (artwork.mediaType === "VIDEO") return null;
+  const style = `download-action absolute top-2.5 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-md ring-1 ring-black/5 transition-[opacity,background-color,color] duration-150 hover:bg-white hover:text-[#ea4c89] motion-reduce:transition-none md:size-9 focus-visible:outline-2 focus-visible:outline-[#ea4c89] ${className}`;
+  const { project } = artwork;
+  if (project) {
+    if (!project.url) return null;
+    const label = project.kind === "WEBSITE" ? "Mở website" : "Xem ứng dụng";
+    return (
+      <a href={project.url} target="_blank" rel="noopener noreferrer nofollow ugc"
+        className={style} title={label} aria-label={`${label} (mở trong tab mới)`}
+        onClick={event => event.stopPropagation()}>
+        <ExternalLink size={16} aria-hidden="true" />
+      </a>
+    );
+  }
+
   const images = artwork.images ?? [];
   const name = (artwork.slug || artwork.id).replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 100);
-  const style = `download-action absolute top-2.5 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-md ring-1 ring-black/5 transition-[opacity,background-color,color] duration-150 hover:bg-white hover:text-[#ea4c89] motion-reduce:transition-none md:size-9 focus-visible:outline-2 focus-visible:outline-[#ea4c89] ${className}`;
   const icon = <Download className="h-4 w-4 shrink-0" aria-hidden="true" />;
 
   if (images.length < 2) {

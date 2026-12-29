@@ -1,3 +1,5 @@
+import { readProject } from "@/lib/project";
+import { adminDepartmentError } from "@/lib/department-data";
 import { eventWriteError } from "@/lib/events";
 import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { validateThemes } from "@/lib/theme-server";
@@ -58,7 +60,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: findErr } = await admin
       .from("artworks")
-      .select("id, status, student_id, exhibit_location_note, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
+      .select("id, status, project, event_id, department_id, student_id, exhibit_location_note, theme_ids, theme_suggestion, title, cover_image_url, cover_thumb_url, cover_storage_path, media_type, youtube_url, youtube_video_id, youtube_duration_sec")
       .eq("id", id)
       .single();
 
@@ -125,7 +127,14 @@ export async function PATCH(
       }
 
       if (body.event_id !== undefined) {
-        updatePayload.event_id = String(body.event_id ?? "").trim() || null;
+        const eventId = String(body.event_id ?? "").trim() || null;
+        if (eventId !== existing.event_id) {
+          const format = existing.project ? "PROJECT" : existing.media_type === "VIDEO" ? "VIDEO"
+            : ((await fetchImagesForArtworks([id])).get(id)?.length ?? 0) > 1 ? "COLLECTION" : "IMAGE";
+          const issue = await adminDepartmentError(eventId, existing.department_id ?? "", format);
+          if (issue) return NextResponse.json({error: issue}, {status:400});
+          updatePayload.event_id = eventId;
+        }
       }
 
       if (typeof body.title === "string" && body.title.trim()) {
@@ -196,7 +205,15 @@ export async function PATCH(
       ).toUpperCase();
       const mediaType: ArtworkMediaType =
         rawMediaType === "VIDEO" ? "VIDEO" : "IMAGE";
+      updatePayload.project = readProject(formData);
       updatePayload.media_type = mediaType;
+      const departmentId = String(formData.get("department_id") ?? existing.department_id ?? "");
+      const eventId = updatePayload.event_id as string | null;
+      if (departmentId || existing.department_id || eventId !== existing.event_id) {
+        const issue = await adminDepartmentError(eventId, departmentId, rawMediaType);
+        if (issue) return NextResponse.json({ error: issue }, { status: 400 });
+        updatePayload.department_id = departmentId || null;
+      }
 
       if (mediaType === "VIDEO") {
         clearCollection = true;

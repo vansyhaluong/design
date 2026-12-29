@@ -4,7 +4,9 @@ import { AwardBadges } from "@/components/shared/EventAwards";
 import type { ExhibitionEvent } from "@/types/database";
 import { rankingPhaseLabel } from "@/lib/events";
 import { rankedEntries, rankingHref } from "@/lib/ranking";
-import { CollectionBadge, CollectionVoteNote, collectionSize, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
+import { ProjectOverview } from "@/components/shared/ProjectOverview";
+import { authorCredit } from "@/lib/public-project";
+import { ArtworkFormatBadge, VoteScopeNote, artworkFormatLabel, collectionSize, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
 import { DownloadImage } from "@/components/shared/DownloadImage";
@@ -257,14 +259,14 @@ export function ArtworkDetailView({
               </div>
             ) : (
               <div className="overflow-hidden rounded-[20px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.05] sm:p-7">
-                <CollectionFrame images={collectionImages} index={imageIndex}
+                <CollectionFrame label={artwork.project ? "Ảnh giao diện" : undefined} images={collectionImages} index={imageIndex}
                 onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
                 <div className="download-stage group relative">
                 <button
                   type="button"
                   onClick={() => setIsFullImageOpen(true)}
                   aria-label="Phóng to toàn màn hình tác phẩm"
-                  className="relative block aspect-[4/5] w-full max-h-[640px] cursor-zoom-in overflow-hidden rounded-[12px] bg-[#f3f3f6]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] sm:aspect-[4/4]"
+                  className={`relative block w-full max-h-[640px] cursor-zoom-in overflow-hidden rounded-[12px] bg-[#f3f3f6]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] ${artwork.project?.kind === "WEBSITE" ? "aspect-video" : "aspect-[4/5] sm:aspect-[4/4]"}`}
                 >
                   <Image
                     src={activeImage.imageUrl}
@@ -300,12 +302,12 @@ export function ArtworkDetailView({
           >
             {/* Category + Exhibit Code */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12.5px] font-semibold text-[#0d0c22]">
-                <Sparkles className="h-3.5 w-3.5 text-[#ea4c89]" />
-                <span>{artwork.category}</span>
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12.5px] font-semibold text-[#0d0c22]">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
+                <span className="wrap-anywhere">{artwork.category}</span>
               </span>
 
-              <CollectionBadge artwork={artwork} />
+              <ArtworkFormatBadge artwork={artwork} />
               {artwork.exhibitCode && (
                 <span className="rounded-full bg-[#0d0c22] px-2.5 py-1 font-mono text-[11.5px] font-semibold text-white">
                   {artwork.exhibitCode}
@@ -333,10 +335,11 @@ export function ArtworkDetailView({
                     {artwork.studentName}
                   </p>
                   <p className="mt-0.5 truncate text-[13px] text-[#6e6d7a]">
-                    {artwork.studentClass || "Sinh viên Khoa CNTT"}
+                    {artwork.project?.teammates.length ? "Đại diện nhóm" : artwork.studentClass || "Sinh viên thực hiện"}
                   </p>
                 </div>
               </div>
+              <ProjectOverview project={artwork.project} />
             </div>
 
             {/* Primary Vote Card — Immediate Above-the-Fold Action for QR Visitors */}
@@ -346,11 +349,11 @@ export function ArtworkDetailView({
                 disabled={isVoteClosed || isVoting}
                 onClick={() => void toggleVote(artwork.id)}
                 aria-pressed={isLiked}
-                className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-full px-5 text-[15px] font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:transform-none ${
+                className={`flex h-12 w-full items-center justify-center gap-2 rounded-full px-3 text-sm sm:px-5 sm:text-[15px] font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:transform-none ${
                   isVoteClosed
                     ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
                     : isLiked
-                      ? "cursor-pointer bg-[#ea4c89] text-white shadow-[0_8px_22px_rgba(234,76,137,0.32)] hover:bg-[#d93b78] active:scale-[0.98]"
+                      ? "cursor-pointer bg-[#be2860] text-white shadow-[0_8px_22px_rgba(190,40,96,0.22)] hover:bg-[#a62154] active:scale-[0.98]"
                       : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
                 } disabled:opacity-75`}
               >
@@ -378,8 +381,8 @@ export function ArtworkDetailView({
                 <span>{displayVotes}</span>
               </button>
 
-              <CollectionVoteNote artwork={artwork} />
-              {isLiked && !isVoteClosed && !collectionSize(artwork) && (
+              <VoteScopeNote artwork={artwork} />
+              {isLiked && !isVoteClosed && !artwork.project && !collectionSize(artwork) && (
                 <p className="text-center text-[13px] font-medium text-[#ea4c89]">
                   Cảm ơn bạn đã bình chọn cho tác phẩm này
                 </p>
@@ -462,7 +465,7 @@ export function ArtworkDetailView({
             {artwork.description && (
               <div className="rounded-[16px] bg-[#faf9fb] p-4 ring-1 ring-black/[0.04]">
                 <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#6e6d7a]">
-                  Giới thiệu tác phẩm
+                  {artwork.project ? "Giới thiệu dự án" : "Giới thiệu tác phẩm"}
                 </h2>
                 <p className="mt-2 text-[14px] leading-[1.68] text-[#3a3546]">
                   {artwork.description}
@@ -495,7 +498,7 @@ export function ArtworkDetailView({
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="shrink-0 text-[#6e6d7a]">Định dạng</dt>
                 <dd className="text-right font-semibold text-[#0d0c22]">
-                  {isVideo ? "Video YouTube" : "Tác phẩm đồ họa"}
+                  {artworkFormatLabel(artwork)}
                 </dd>
               </div>
 
@@ -567,6 +570,7 @@ export function ArtworkDetailView({
                           )}
                         </>
                       )}
+                      {item.project && <span className="absolute top-2 left-2 flex"><ArtworkFormatBadge artwork={item} overlay /></span>}
                     </div>
 
                     <h3 className="mt-2.5 line-clamp-1 text-[13.5px] font-semibold text-[#0d0c22] transition-colors group-hover:text-[#ea4c89]">
@@ -574,7 +578,7 @@ export function ArtworkDetailView({
                     </h3>
 
                     <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-[#6e6d7a]">
-                      <span className="truncate">{item.studentName}</span>
+                      <span className="truncate">{authorCredit(item)}</span>
                       <span className="inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums text-[#0d0c22]">
                         <Heart className="h-3 w-3 fill-[#ea4c89] text-[#ea4c89]" />
                         {itemVotes}
@@ -689,7 +693,7 @@ export function ArtworkDetailView({
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <CollectionBadge artwork={entry.artwork} />
+                          <ArtworkFormatBadge artwork={entry.artwork} />
                           <div className="flex items-center gap-1.5">
                             <p className="truncate text-[13.5px] font-semibold text-[#0d0c22]">
                               {entry.artwork.title}
@@ -702,7 +706,7 @@ export function ArtworkDetailView({
                           </div>
                           <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#6e6d7a]">
                             <span className="truncate">
-                              {entry.artwork.studentName}
+                              {authorCredit(entry.artwork)}
                             </span>
                             {entry.artwork.studentClass && (
                               <>

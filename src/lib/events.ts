@@ -1,7 +1,27 @@
 import type { EventPhase, ExhibitionEvent } from "@/types/database";
 
 export const EVENT_SELECT =
-  "id, code, name, description, is_published, submission_starts_at, submission_ends_at, voting_starts_at, voting_ends_at, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, prizes, award_results, award_revision, report_standings";
+  "id, code, name, department_ids, description, is_published, submission_starts_at, submission_ends_at, voting_starts_at, voting_ends_at, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, homepage_artworks, prizes, award_results, award_revision, report_standings";
+
+export function showsHomepageArtworks(event: ExhibitionEvent, now: number | null) {
+  const phase = now === null ? event.phase : getEventPhase(event.starts_at, event.ends_at, now);
+  return event.is_published && (phase === "ACTIVE"
+    ? event.homepage_artworks !== false
+    : phase === "ENDED" && event.homepage_artworks === true);
+}
+
+// An explicit selection opens the archive, never a draft or a future exhibition.
+export function homepageArtworks<T extends { eventId?: string | null }>(
+  works: T[], events: ExhibitionEvent[], selectedId: string, now: number | null
+) {
+  const all = selectedId === "ALL";
+  const visible = new Set(events.filter(event => {
+    if (all) return showsHomepageArtworks(event, now);
+    return event.id === selectedId && event.is_published &&
+      (now === null ? event.phase === "ACTIVE" || event.phase === "ENDED" : isOnDisplay(event, now));
+  }).map(event => event.id));
+  return works.filter(work => work.eventId ? visible.has(work.eventId) : all);
+}
 
 export function visibleBanners(events: ExhibitionEvent[], now: number, failed: string[]) {
   return events.filter((event): event is ExhibitionEvent & { image_url: string } =>

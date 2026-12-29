@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { receiving, lifecycleLabel } from "@/lib/events";
 import { submissionLink } from "@/lib/submission-link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useClientNow } from "@/hooks/useClientNow";
@@ -19,14 +18,6 @@ interface Props {
 }
 
 export function EventBanners({ events, onSelect }: Props) {
-  const router = useRouter();
-  useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel("tdc-events");
-    channel.onmessage = () => router.refresh();
-    return () => channel.close();
-  }, [router]);
-
   const now = useClientNow(1000);
   const [failed, setFailed] = useState<string[]>([]);
   const [selected, setSelected] = useState("");

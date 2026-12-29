@@ -49,12 +49,14 @@ export interface Course {
 }
 
 export interface ExhibitionEvent {
+  department_ids?: string[] | null;
   report_standings?: import("@/lib/awards").Results["standings"] | null;
   prizes?: import("@/lib/awards").Prize[] | null;
   award_results?: import("@/lib/awards").Results | null;
   award_revision?: number;
   image_url?: string | null;
   banner_enabled?: boolean;
+  homepage_artworks?: boolean | null;
   id: string;
   code: string;
   name: string;
@@ -85,6 +87,7 @@ export interface ArtworkReview {
 }
 
 export interface AdminArtworkRecord {
+  project?: import("@/lib/project").Project | null;
   reviews?: ArtworkReview[];
   theme_ids: string[];
   theme_suggestion: string | null;
@@ -96,6 +99,7 @@ export interface AdminArtworkRecord {
   class_name: string | null;
   course_id: string | null;
   course_name: string | null;
+  department_id?: string | null;
   event_id: string | null;
   event_code: string | null;
   event_name: string | null;

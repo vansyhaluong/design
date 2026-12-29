@@ -1,6 +1,8 @@
 "use client";
 
 import { eventProgress } from "@/lib/event-progress";
+import { DepartmentScopeField } from "./AdminDepartments";
+import type { Department } from "@/lib/departments";
 import { EventProgress } from "./EventProgress";
 import { EventScheduleFields, type ScheduleKey } from "./EventScheduleFields";
 import { AdminAwards } from "./AdminAwards";
@@ -17,13 +19,14 @@ import {
   X,
 } from "lucide-react";
 import {
-  getEventPhase,
+  getEventPhase, showsHomepageArtworks,
   lifecycleLabel, scheduleKeys, validateSchedule,
 } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type { AdminArtworkRecord, ExhibitionEvent } from "@/types/database";
 
 interface AdminEventsPanelProps {
+  departments: Department[];
   events: ExhibitionEvent[];
   artworks: AdminArtworkRecord[];
   onEventsChange: (next: ExhibitionEvent[]) => void;
@@ -64,6 +67,7 @@ function buildDefaultEventForm(): EventFormState {
 }
 
 export function AdminEventsPanel({
+  departments,
   events,
   artworks,
   onEventsChange: updateEvents,
@@ -71,6 +75,7 @@ export function AdminEventsPanel({
   onNotify,
 }: AdminEventsPanelProps) {
   const clientNowMs = useClientNow(1000);
+  const [scope, setScope] = useState<string[] | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -105,26 +110,28 @@ export function AdminEventsPanel({
     setPreview(URL.createObjectURL(file));
   }
 
-  async function toggleBanner(ev: ExhibitionEvent) {
+  async function toggleVisibility(ev: ExhibitionEvent, field: "banner_enabled" | "homepage_artworks", next: boolean) {
     setSwitching(ev.id);
+    const label = field === "banner_enabled" ? "banner trang chủ" : "tác phẩm trong danh sách mặc định";
     try {
       const res = await fetch("/api/admin/events/" + ev.id, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ banner_enabled: !ev.banner_enabled }),
+        body: JSON.stringify({ [field]: next }),
       });
       const { event, error } = await res.json();
-      if (!res.ok || !event) throw new Error(error || "Không thể cập nhật banner.");
+      if (!res.ok || !event) throw new Error(error || "Không thể cập nhật " + label);
       onEventsChange(events.map(item => item.id === event.id ? event : item));
-      onNotify(event.banner_enabled ? "Đã bật banner trang chủ" : "Đã tắt banner trang chủ");
+      onNotify((next ? "Đã bật " : "Đã tắt ") + label);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : "Không thể cập nhật banner.", "error");
+      onNotify(err instanceof Error ? err.message : "Không thể cập nhật " + label, "error");
     } finally {
       setSwitching(null);
     }
   }
 
   function openCreate() {
+    setScope(null);
     setImage(null);
     setPreview(null);
     setEditing(null);
@@ -135,6 +142,7 @@ export function AdminEventsPanel({
   }
 
   function openEdit(ev: ExhibitionEvent) {
+    setScope(ev.department_ids ?? null);
     setEditing(ev);
     setSynced(ev.starts_at === ev.voting_starts_at && ev.ends_at === ev.voting_ends_at);
     setImage(null);
@@ -157,6 +165,7 @@ export function AdminEventsPanel({
     e.preventDefault();
     setFormError(null);
 
+    if (scope?.length === 0) return setFormError("Chọn ít nhất một khoa hoặc chọn tất cả khoa.");
     const publish = editing?.is_published || ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "publish";
     const schedule = { ...form };
     if (synced) {
@@ -174,6 +183,7 @@ export function AdminEventsPanel({
       const method = editing ? "PATCH" : "POST";
 
       const body = new FormData();
+      body.set("department_ids", JSON.stringify(scope));
       for (const [key, value] of Object.entries(form)) body.set(key, value.trim());
       body.set("is_published", String(publish));
       for (const key of scheduleKeys) {
@@ -290,6 +300,7 @@ export function AdminEventsPanel({
 
             const expired = clientNowMs === null ? phase === "ENDED" : Date.parse(ev.ends_at) <= clientNowMs;
             const enabled = Boolean(ev.banner_enabled && ev.image_url && !expired);
+            const listed = showsHomepageArtworks(ev, clientNowMs);
             const badgeClass =
               phase === "ACTIVE"
                 ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
@@ -342,6 +353,12 @@ export function AdminEventsPanel({
                   <h3 className="mt-3 text-[16.5px] font-bold text-[#0d0c22]">
                     {ev.name}
                   </h3>
+                  <p className="mt-1 text-[12.5px] wrap-anywhere text-[#6e6d7a]">
+                    {ev.department_ids ? ev.department_ids.map(id => {
+                      const d = departments.find(item => item.id === id);
+                      return d?.active ? d.name : (d?.name ?? "Khoa") + " (đã ẩn)";
+                    }).join(" · ") : "Tất cả khoa"}
+                  </p>
                   {ev.description && (
                     <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#6e6d7a]">
                       {ev.description}
@@ -372,12 +389,34 @@ export function AdminEventsPanel({
                   <button type="button" role="switch" aria-checked={enabled}
                     aria-label={"Banner trang chủ cho " + ev.name}
                     disabled={!ev.is_published || !ev.image_url || expired || !!switching}
-                    onClick={() => toggleBanner(ev)}
+                    onClick={() => toggleVisibility(ev, "banner_enabled", !enabled)}
                     className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full bg-zinc-400 transition-colors aria-checked:bg-[#d93577] disabled:cursor-not-allowed disabled:opacity-50">
                     <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-[#fff] shadow transition-transform ${enabled ? "translate-x-5" : ""}`} />
                   </button>
                 </div>
 
+                <div className="mt-2 flex items-center gap-3 rounded-xl bg-[#faf9fb] p-2.5">
+                  <label htmlFor={`homepage-${ev.id}`} className="min-w-0 flex-1 text-[13px] font-semibold text-[#0d0c22]">
+                    Hiển thị tác phẩm trong danh sách mặc định
+                    <span id={`homepage-help-${ev.id}`} className="mt-0.5 block text-xs font-normal leading-relaxed text-[#6e6d7a]">
+                      {!ev.is_published ? "Công khai sự kiện để sử dụng."
+                        : phase === "UPCOMING" ? "Tự bật khi bắt đầu trưng bày."
+                        : !listed ? "Trên trang chủ, chọn sự kiện này trong bộ lọc để xem tác phẩm."
+                        : expired ? "Vẫn hiển thị trên trang chủ sau khi kết thúc."
+                        : "Tự ẩn trên trang chủ khi sự kiện kết thúc."}
+                    </span>
+                  </label>
+                  <button id={`homepage-${ev.id}`} type="button" role="switch" aria-checked={listed}
+                    aria-label={"Hiển thị tác phẩm trong danh sách mặc định cho " + ev.name}
+                    aria-describedby={`homepage-help-${ev.id}`}
+                    disabled={!ev.is_published || phase === "UPCOMING" || !!switching}
+                    onClick={() => toggleVisibility(ev, "homepage_artworks", !listed)}
+                    className="group flex size-11 shrink-0 cursor-pointer items-center rounded-full focus-visible:outline-[#ea4c89] disabled:cursor-not-allowed disabled:opacity-50">
+                    <span className="w-full rounded-full bg-zinc-400 p-1 transition-colors group-aria-checked:bg-[#d93577]">
+                      <span className="block size-4 rounded-full bg-[#fff] shadow transition-transform group-aria-checked:translate-x-5" />
+                    </span>
+                  </button>
+                </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#f3f3f6] pt-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#6e6d7a] tabular-nums">
                     <span>
@@ -465,6 +504,7 @@ export function AdminEventsPanel({
                 />
               </div>
 
+              <DepartmentScopeField title="Khoa tham gia" items={departments} value={scope} onChange={setScope} />
               <EventScheduleFields value={form} locked={Boolean(editing?.award_results)}
                 synced={synced} onSync={value => {
                   if (!value) setForm(f => ({...f, voting_starts_at:f.starts_at, voting_ends_at:f.ends_at}));

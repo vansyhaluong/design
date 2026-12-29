@@ -37,9 +37,6 @@ export function ReportsView({
   onDownload,
   sheet,
   onSheetChange,
-  previous,
-  compare,
-  onCompare,
 }: {
   event: ExhibitionEvent;
   snapshot: React.ReactNode;
@@ -47,15 +44,11 @@ export function ReportsView({
   onDownload: (format: "xlsx" | "pdf") => void;
   sheet: ExcelSheet;
   onSheetChange: (sheet: ExcelSheet) => void;
-  previous: string | null;
-  compare: boolean;
-  onCompare: (value: boolean) => void;
 }) {
   const xlsxTitleId = useId();
   const xlsxDescId = useId();
   const pdfTitleId = useId();
   const pdfDescId = useId();
-  const compareId = useId();
 
   const startDate = formatVietnamDate(event.starts_at);
   const endDate = formatVietnamDate(event.ends_at);
@@ -65,7 +58,6 @@ export function ReportsView({
   const isPublished = Boolean(rawPublishedAt);
   const publishedDate = formatVietnamDate(rawPublishedAt);
 
-  const previousName = previous?.trim() || null;
   const isBusy = busy !== null;
   const isXlsxBusy = busy === "xlsx";
   const isPdfBusy = busy === "pdf";
@@ -224,24 +216,6 @@ export function ReportsView({
               </li>
             </ul>
 
-            {previousName && (
-              <label className={styles.compareOption} htmlFor={compareId}>
-                <input
-                  id={compareId}
-                  type="checkbox"
-                  className={styles.checkbox}
-                  checked={compare}
-                  disabled={isBusy}
-                  onChange={(e) => onCompare(e.target.checked)}
-                />
-                <span className={styles.compareCopy}>
-                  <span className={styles.compareLabel}>So sánh với sự kiện trước</span>
-                  <span className={styles.comparePrev} title={previousName}>
-                    {previousName}
-                  </span>
-                </span>
-              </label>
-            )}
           </div>
 
           <div className={styles.cardFooter}>

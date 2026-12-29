@@ -31,16 +31,13 @@ select a.id,a.title,a.author_name,a.student_id,a.created_at,a.reviewed_at,
 from artworks a join events e on e.id=a.event_id
 where e.id=$1 and a.status<>'DRAFT' order by a.created_at desc,a.id`;
 
-export async function liveReport(client: PoolClient, id: string, compare: boolean) {
-    const {rows:[event]} = await client.query<ExhibitionEvent & {previous:string|null; generated:Date}>(`
-      select e.id,e.name,e.description,e.starts_at,e.ends_at,e.submission_starts_at,e.submission_ends_at,e.voting_starts_at,e.voting_ends_at,e.prizes,e.award_results,now() generated,
-        (select id from events where is_published and ends_at<=least(now(),e.starts_at) and id<>e.id
-          order by ends_at desc,id limit 1) previous
+export async function liveReport(client: PoolClient, id: string) {
+    const {rows:[event]} = await client.query<ExhibitionEvent & {generated:Date}>(`
+      select e.id,e.name,e.description,e.starts_at,e.ends_at,e.submission_starts_at,e.submission_ends_at,e.voting_starts_at,e.voting_ends_at,e.prizes,e.award_results,now() generated
       from events e where e.is_published and e.id=$1`,[id]);
     if (!event) return null;
-    const {rows} = await client.query<Result>(comparisonSql,[id,compare ? event.previous : null,false]);
+    const {rows} = await client.query<Result>(comparisonSql,[id,null,false]);
     const period=buildPeriod(rows[0]);
-    const previous=rows[1] ? buildPeriod(rows[1]) : undefined;
     const {rows:works} = await client.query<Work>(worksSql,[id]);
     const published = works.filter(w=>w.included);
     const byId = new Map(works.map(w=>[w.id,w]));
@@ -60,7 +57,7 @@ export async function liveReport(client: PoolClient, id: string, compare: boolea
     },{});
     const {rows:[{items}]}=await client.query<{items:ReviewRow[]}>(reviewRowsSql,[id]);
     const reviews=summarizeReviews(items);
-    return {event,period,previous,works,ranking,awards,formats,reviewCounts,byStudentId:true,reviews};
+    return {event,period,works,ranking,awards,formats,reviewCounts,byStudentId:true,reviews};
 }
 
 export type Report = NonNullable<Awaited<ReturnType<typeof liveReport>>> & { version?: number };
@@ -81,14 +78,13 @@ export async function archivedReport(client:PoolClient,id:string,version?:number
   return report;
 }
 
-export async function loadReport(id:string,compare:boolean,version?:number):Promise<Report|null> {
+export async function loadReport(id:string,version?:number):Promise<Report|null> {
   const client=await pool.connect();
   try {
     await client.query("begin isolation level repeatable read read only");
     const saved=await archivedReport(client,id,version);
-    if(saved && !compare) saved.previous=undefined;
     if(saved || version) return saved;
-    return await liveReport(client,id,compare);
+    return await liveReport(client,id);
   } finally {
     try { await client.query("rollback"); } finally { client.release(); }
   }

@@ -1,6 +1,8 @@
 "use client";
 
-import { CollectionBadge, CollectionVoteNote, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
+import Link from "next/link";
+import { ProjectOverview } from "@/components/shared/ProjectOverview";
+import { ArtworkFormatBadge, VoteScopeNote, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 
 import { CollectionFrame } from "@/components/shared/CollectionFrame";
 import { DownloadImage } from "@/components/shared/DownloadImage";
@@ -97,16 +99,16 @@ export function ArtworkLightbox({
     null;
 
   const imageCount = isVideo ? 0 : collectionImages.length;
-  const inCollection = imageCount > 1;
+  const hasMultipleImages = imageCount > 1;
   const move = useCallback((step: -1 | 1) => {
-    if (inCollection) {
+    if (hasMultipleImages) {
       setImageCursor(cursor => ({
         ...cursor,
         index: (cursor.index + step + imageCount) % imageCount,
       }));
     } else if (step < 0 && hasPrev) onPrev();
     else if (step > 0 && hasNext) onNext();
-  }, [inCollection, imageCount, hasPrev, hasNext, onPrev, onNext]);
+  }, [hasMultipleImages, imageCount, hasPrev, hasNext, onPrev, onNext]);
 
   // Warm preconnect to youtube-nocookie when video modal opens
   useEffect(() => {
@@ -354,7 +356,7 @@ export function ArtworkLightbox({
                     isVoteClosed
                       ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
                       : isLiked
-                        ? "cursor-pointer bg-[#ea4c89] text-white hover:bg-[#d93b78] active:scale-[0.98]"
+                        ? "cursor-pointer bg-[#be2860] text-white hover:bg-[#a62154] active:scale-[0.98]"
                         : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
                   } disabled:opacity-75`}
                 >
@@ -459,7 +461,7 @@ export function ArtworkLightbox({
   const voteStatusLine = (
     <>
       {(artwork.viewsCount > 0 ||
-        (isLiked && !isVoteClosed && !inCollection) ||
+        (isLiked && !isVoteClosed && !artwork.project && !hasMultipleImages) ||
         eventPhase === "ENDED" ||
         eventPhase === "UPCOMING") && (
         <div className="flex items-center justify-between gap-2 text-[12.5px] text-[#6e6d7a]">
@@ -473,7 +475,7 @@ export function ArtworkLightbox({
           ) : (
             <span />
           )}
-          {isLiked && !isVoteClosed && !inCollection && (
+          {isLiked && !isVoteClosed && !artwork.project && !hasMultipleImages && (
             <span className="font-medium text-[#ea4c89]">
               Cảm ơn bạn đã ủng hộ
             </span>
@@ -507,11 +509,11 @@ export function ArtworkLightbox({
       disabled={isVoteClosed || isVoting}
       onClick={() => onToggleLike(artwork.id)}
       aria-pressed={isLiked}
-      className={`flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+      className={`flex h-11 w-full items-center justify-center gap-2 rounded-full px-3 text-[14px] sm:px-5 font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
         isVoteClosed
           ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
           : isLiked
-            ? "cursor-pointer bg-[#ea4c89] text-white hover:bg-[#d93b78] active:scale-[0.98]"
+            ? "cursor-pointer bg-[#be2860] text-white hover:bg-[#a62154] active:scale-[0.98]"
             : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
       } disabled:opacity-75`}
     >
@@ -559,21 +561,21 @@ export function ArtworkLightbox({
           </span>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {(inCollection || hasPrev) && (
+            {(hasMultipleImages || hasPrev) && (
               <button
                 type="button"
                 onClick={() => move(-1)}
-                aria-label={inCollection ? "Ảnh trước trong bộ" : "Tác phẩm trước"}
+                aria-label={hasMultipleImages ? "Ảnh trước" : "Tác phẩm trước"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
-            {(inCollection || hasNext) && (
+            {(hasMultipleImages || hasNext) && (
               <button
                 type="button"
                 onClick={() => move(1)}
-                aria-label={inCollection ? "Ảnh tiếp theo trong bộ" : "Tác phẩm tiếp theo"}
+                aria-label={hasMultipleImages ? "Ảnh tiếp theo" : "Tác phẩm tiếp theo"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -605,7 +607,7 @@ export function ArtworkLightbox({
           {/* Image Stage */}
           <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 min-w-0 md:flex-1 md:overflow-y-auto md:p-8">
             <div className="my-auto flex min-w-0 w-full max-w-[540px] flex-col">
-            <CollectionFrame images={collectionImages} index={imageIndex}
+            <CollectionFrame label={artwork.project ? "Ảnh giao diện" : undefined} images={collectionImages} index={imageIndex}
                 onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
                 <div className="download-stage relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
               <Image
@@ -621,22 +623,22 @@ export function ArtworkLightbox({
             </CollectionFrame>
             </div>
 
-            {(inCollection || hasPrev) && (
+            {(hasMultipleImages || hasPrev) && (
               <button
                 type="button"
                 onClick={() => move(-1)}
-                aria-label={inCollection ? "Ảnh trước trong bộ" : "Tác phẩm trước"}
+                aria-label={hasMultipleImages ? "Ảnh trước" : "Tác phẩm trước"}
                 className="hidden md:flex absolute top-1/2 left-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
 
-            {(inCollection || hasNext) && (
+            {(hasMultipleImages || hasNext) && (
               <button
                 type="button"
                 onClick={() => move(1)}
-                aria-label={inCollection ? "Ảnh tiếp theo trong bộ" : "Tác phẩm tiếp theo"}
+                aria-label={hasMultipleImages ? "Ảnh tiếp theo" : "Tác phẩm tiếp theo"}
                 className="hidden md:flex absolute top-1/2 right-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -659,7 +661,7 @@ export function ArtworkLightbox({
               </div>
 
               <div>
-                <CollectionBadge artwork={artwork} />
+                <ArtworkFormatBadge artwork={artwork} />
                 <h2
                   id="lightbox-artwork-title"
                   className="not-first:mt-2 text-[18px] font-bold leading-snug tracking-[-0.02em] text-[#0d0c22] sm:text-[20px]"
@@ -675,7 +677,7 @@ export function ArtworkLightbox({
                 <div className="flex items-center gap-2 text-[#0d0c22]">
                   <UserRound className="h-4 w-4 shrink-0 text-[#6e6d7a]" />
                   <span className="truncate font-medium">
-                    {artwork.studentName}
+                    {artwork.studentName}{!!artwork.project?.teammates.length && " · Đại diện"}
                   </span>
                   {artwork.studentClass && (
                     <>
@@ -690,6 +692,11 @@ export function ArtworkLightbox({
                   )}
                 </div>
 
+                <ProjectOverview project={artwork.project} />
+                {artwork.project && <Link href={`/artwork/${encodeURIComponent(artwork.slug)}`}
+                  className="inline-flex min-h-9 items-center gap-1 font-medium text-[#524b63] underline underline-offset-4">
+                  Xem chi tiết dự án
+                </Link>}
                 {artwork.eventName && (
                   <div className="flex items-center gap-2 text-[#524b63]">
                     <Clock className="h-4 w-4 shrink-0 text-[#ea4c89]" />
@@ -713,7 +720,7 @@ export function ArtworkLightbox({
             <div className="hidden shrink-0 space-y-2.5 border-t border-[#e7e7e9] bg-white px-6 py-4 md:block">
               {voteStatusLine}
               {voteActionButton}
-              <CollectionVoteNote artwork={artwork} />
+              <VoteScopeNote artwork={artwork} />
             </div>
           </div>
         </div>
@@ -722,7 +729,7 @@ export function ArtworkLightbox({
         <div className="shrink-0 space-y-2 border-t border-[#e7e7e9] bg-white px-4 py-3 md:hidden">
           {voteStatusLine}
           {voteActionButton}
-          <CollectionVoteNote artwork={artwork} />
+          <VoteScopeNote artwork={artwork} />
         </div>
       </div>
     </div>

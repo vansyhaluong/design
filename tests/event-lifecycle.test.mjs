@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOnDisplay, getEventPhase, lifecycleLabel, rankingStatus, receiving, validateSchedule, visibleBanners } from "../src/lib/events.ts";
+import { homepageArtworks, showsHomepageArtworks, isOnDisplay, getEventPhase, lifecycleLabel, rankingStatus, receiving, validateSchedule, visibleBanners } from "../src/lib/events.ts";
 
 const instant = day => Date.UTC(2027, 0, day);
 const at = day => new Date(instant(day)).toISOString();
@@ -10,6 +10,31 @@ const event = {
   starts_at: at(7), ends_at: at(12),
   voting_starts_at: at(8), voting_ends_at: at(10),
 };
+
+test("home follows exhibition dates independently from voting and banner", () => {
+  const auto = {...event, banner_enabled:false, homepage_artworks:null};
+  assert.equal(showsHomepageArtworks(auto, instant(7)), true);
+  assert.equal(showsHomepageArtworks(auto, instant(11)), true);
+  assert.equal(showsHomepageArtworks(auto, instant(12)), false);
+  assert.equal(showsHomepageArtworks({...auto,phase:"ENDED"}, null), false);
+  assert.equal(showsHomepageArtworks({...auto,phase:"ACTIVE"}, null), true);
+  assert.equal(showsHomepageArtworks({...auto,homepage_artworks:true}, instant(13)), true);
+});
+
+test("hidden works require a specific public event, with no early access", () => {
+  const works = [{eventId:"a"}, {eventId:"b"}, {eventId:null}];
+  const events = [{...event,id:"a",homepage_artworks:false}, {...event,id:"b"}];
+  assert.deepEqual(homepageArtworks(works,events,"ALL",instant(8)), works.slice(1));
+  assert.deepEqual(homepageArtworks(works,events,"ALL",instant(12)), works.slice(2));
+  for (const time of [instant(8),instant(12)]) {
+    assert.deepEqual(homepageArtworks(works,events,"a",time), [works[0]]);
+  }
+  const override = {...event,id:"a",homepage_artworks:true};
+  for (const id of ["ALL","a"]) {
+    assert.equal(homepageArtworks([works[0]],[override],id,instant(6)).length, 0);
+    assert.equal(homepageArtworks([works[0]],[{...override,is_published:false}],id,instant(8)).length, 0);
+  }
+});
 
 test("draft events cannot receive submissions or appear as banners", () => {
   const draft = {...event, is_published:false};

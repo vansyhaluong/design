@@ -19,6 +19,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { DepartmentScopeField } from "./AdminDepartments";
+import type { Department } from "@/lib/departments";
 import type { Theme, ThemeDraft } from "@/lib/themes";
 
 const MAX_COVER_IMAGES = 3;
@@ -116,6 +118,7 @@ function ThemePreviewCollage({
 }
 
 export interface ThemeListProps {
+  departments: Department[];
   themes: Theme[];
   onEdit: (theme: Theme) => void;
   onNew: () => void;
@@ -125,6 +128,7 @@ export interface ThemeListProps {
 }
 
 export function ThemeList({
+  departments,
   themes,
   onEdit,
   onNew,
@@ -223,6 +227,12 @@ export function ThemeList({
                         </span>
                       </div>
 
+                      <p className="mt-1 text-[12.5px] wrap-anywhere text-[#6e6d7a]">
+                        {theme.department_ids?.map(id => {
+                          const d = departments.find(item => item.id === id);
+                          return d?.active ? d.name : (d?.name ?? "Khoa") + " (đã ẩn)";
+                        }).join(" · ") ?? "Tất cả khoa"}
+                      </p>
                       {theme.description && (
                         <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#6e6d7a]">
                           {theme.description}
@@ -322,6 +332,8 @@ export function ThemeList({
 }
 
 export interface ThemeEditorProps {
+  impact: [string, number][];
+  departments: Department[];
   draft: ThemeDraft;
   onChange: (draft: ThemeDraft) => void;
   images: string[];
@@ -336,6 +348,8 @@ export interface ThemeEditorProps {
 }
 
 export function ThemeEditor({
+  impact,
+  departments,
   draft,
   onChange,
   images,
@@ -349,6 +363,9 @@ export function ThemeEditor({
   editing,
 }: ThemeEditorProps) {
   const nameId = useId();
+  const [confirmed, setConfirmed] = useState("");
+  const impactKey = JSON.stringify(impact);
+  const needsConfirmation = impact.length > 0 && confirmed !== impactKey;
   const sortOrderId = useId();
   const descriptionId = useId();
   const activeSwitchId = useId();
@@ -489,6 +506,30 @@ export function ThemeEditor({
             </button>
           </div>
         </div>
+
+        <DepartmentScopeField title="Khoa áp dụng" items={departments} value={draft.department_ids ?? null}
+          onChange={department_ids => {
+            setConfirmed("");
+            onChange({...draft, department_ids});
+          }} />
+        {impact.length > 0 && (
+          <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50 px-4 pt-3 pb-1 text-[13px] leading-5 wrap-anywhere text-amber-900">
+            <div role="status" aria-atomic="true">
+              <p className="font-semibold">{impact.reduce((sum, [, count]) => sum + count, 0)} bài sẽ nằm ngoài phạm vi mới</p>
+              <ul className="mt-1 list-disc pl-5">
+                {impact.map(([id, count]) => (
+                  <li key={id}>{departments.find(d => d.id === id)?.name ?? (id ? "Khoa không còn trong danh sách" : "Chưa gán khoa")} · {count} bài</li>
+                ))}
+              </ul>
+              <p className="mt-2">Các bài này vẫn giữ chủ đề. Bài nộp mới của khoa bị loại sẽ không chọn được chủ đề này.</p>
+            </div>
+            <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+              <input type="checkbox" className="size-4 shrink-0 accent-[#be2860]" disabled={busy}
+                checked={!needsConfirmation} onChange={e => setConfirmed(e.target.checked ? impactKey : "")} />
+              Tôi đồng ý thu hẹp phạm vi áp dụng
+            </label>
+          </div>
+        )}
 
         <div>
           <label
@@ -716,7 +757,7 @@ export function ThemeEditor({
           <button
             type="button"
             onClick={onSave}
-            disabled={busy}
+            disabled={busy || needsConfirmation || draft.department_ids?.length === 0}
             className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

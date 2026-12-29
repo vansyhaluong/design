@@ -1,3 +1,6 @@
+import { readProject } from "@/lib/project";
+import { listDepartments } from "@/lib/department-data";
+import { submissionError } from "@/lib/departments";
 import { eventWriteError } from "@/lib/events";
 import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { validateThemes } from "@/lib/theme-server";
@@ -109,7 +112,7 @@ export async function PATCH(
 
     const { data: eventRow } = await admin
       .from("events")
-      .select("id, name, submission_starts_at, submission_ends_at").eq("is_published", true)
+      .select("id, name, department_ids, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -129,12 +132,18 @@ export async function PATCH(
       );
     }
 
+    const departmentId = String(formData.get("department_id") ?? "");
+    const issue = submissionError(await listDepartments(), eventRow.department_ids, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
+
     const updatePayload: Record<string, unknown> = {
+      project: readProject(formData),
       title,
       author_name: authorName,
       student_id: studentId,
       ...(formData.has("class_name") ? { class_name: className } : {}),
       event_id: eventId,
+      department_id: departmentId || null,
       concept_description: conceptDescription,
       media_type: mediaType,
       status: "PENDING",
@@ -175,6 +184,9 @@ export async function PATCH(
 
       const plan = readImagePlan(formData);
       if (!plan) {
+        if (departmentId && ((await fetchImagesForArtworks([id])).get(id)?.length ?? 0) > 1) {
+          return NextResponse.json({error:"Vui lòng xác nhận lại danh sách ảnh của bộ sưu tập."}, {status:400});
+        }
         if (existing.media_type === "VIDEO") {
           return NextResponse.json(
             {

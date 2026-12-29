@@ -1,3 +1,5 @@
+import { readProject } from "@/lib/project";
+import { adminDepartmentError } from "@/lib/department-data";
 import { eventWriteError } from "@/lib/events";
 import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
@@ -151,6 +153,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const project = readProject(formData);
+    const departmentId = String(formData.get("department_id") ?? "");
+    const issue = await adminDepartmentError(eventId, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
+
     let collection: StoredCollectionImage[] | null = null;
     let coverImageUrl = "";
     let coverThumbUrl = "";
@@ -200,8 +207,10 @@ export async function POST(request: Request) {
         class_name: className,
         ...selection,
         event_id: eventId,
+        department_id: departmentId || null,
         submitted_by: actor.id,
         concept_description: conceptDescription,
+        project,
         media_type: mediaType,
         youtube_url: youtubeUrl,
         youtube_video_id: youtubeVideoId,

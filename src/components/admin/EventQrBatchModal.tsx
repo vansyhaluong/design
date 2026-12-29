@@ -1,5 +1,7 @@
 "use client";
 
+import { projectLabel, type PublicProject } from "@/lib/public-project";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
@@ -31,6 +33,8 @@ export interface BatchQrArtworkItem {
   title: string;
   slug: string;
   author_name: string;
+  project_kind: PublicProject["kind"] | null;
+  departments?: {name:string} | {name:string}[] | null;
   class_name: string | null;
   cover_image_url?: string | null;
   status: string;
@@ -293,6 +297,7 @@ function BatchSession({
           "Vi tri trung bay",
           "Trang thai",
           "Duong dan QR",
+          "Loai du an",
         ].map(csvCell),
         ...visibleEntries.map((item, idx) =>
           [
@@ -304,6 +309,7 @@ function BatchSession({
             item.artwork.exhibit_location_note || "",
             item.artwork.status,
             item.targetUrl,
+            item.artwork.project_kind ? projectLabel(item.artwork.project_kind) : "",
           ].map(csvCell)
         ),
       ];
@@ -347,9 +353,11 @@ function BatchSession({
         const codeTag = item.artwork.exhibit_code
           ? `<span class="tag-code">${escapeHtml(item.artwork.exhibit_code)}</span>`
           : `<span class="tag-num">#${String(idx + 1).padStart(2, "0")}</span>`;
+        const relation = item.artwork.departments;
+        const department = Array.isArray(relation) ? relation[0] : relation;
         const locationText = item.artwork.exhibit_location_note
           ? escapeHtml(item.artwork.exhibit_location_note)
-          : "Khu trưng bày Khoa CNTT";
+          : item.artwork.project_kind ? "Triển lãm trực tuyến" : "";
         const authorLine = item.artwork.class_name
           ? `${escapeHtml(item.artwork.author_name)} — ${escapeHtml(item.artwork.class_name)}`
           : escapeHtml(item.artwork.author_name);
@@ -362,8 +370,8 @@ function BatchSession({
             <div class="qr-wrap">
               <img src="${item.pngDataUrl}" alt="QR ${escapeHtml(item.artwork.title)}" />
             </div>
-            <h2 class="title">${escapeHtml(item.artwork.title)}</h2>
-            <p class="author">${authorLine}</p>
+            <h2 class="title">${item.artwork.project_kind ? projectLabel(item.artwork.project_kind) + " · " : ""}${escapeHtml(item.artwork.title)}</h2>
+            <p class="author">${authorLine}${department?.name ? " · " + escapeHtml(department.name) : ""}</p>
             <p class="location">${locationText}</p>
             <p class="cta">Quét mã QR để xem và bình chọn</p>
           </article>
@@ -531,7 +539,7 @@ function BatchSession({
         <img src="${logoSrc}" alt="Logo Khoa CNTT TDC" />
         <div>
           <h1>Trường Cao Đẳng Công Nghệ Thủ Đức</h1>
-          <p>Khoa Công nghệ Thông tin</p>
+          <p>Triển lãm sinh viên</p>
         </div>
       </div>
       <div class="event-meta">
@@ -767,7 +775,7 @@ function BatchSession({
                     </div>
 
                     <h4 className="mt-3 line-clamp-2 text-center text-[13.5px] font-bold leading-snug text-[#0d0c22]">
-                      {item.artwork.title}
+                      {item.artwork.project_kind && projectLabel(item.artwork.project_kind) + " · "}{item.artwork.title}
                     </h4>
 
                     <div className="mt-1 flex items-center justify-center gap-1.5 text-[12px] text-[#6e6d7a]">

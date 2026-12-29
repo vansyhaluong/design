@@ -4,6 +4,7 @@ export interface ThemeSelection {
 }
 
 export interface ThemeDraft {
+  department_ids?: string[] | null;
   name: string;
   description: string;
   active: boolean;
@@ -15,6 +16,48 @@ export interface Theme extends ThemeDraft {
   covers: string[];
   count: number;
   previews: string[];
+}
+
+export function appliesToDepartment(theme: Pick<ThemeDraft,"department_ids">, id?: string | null) {
+  return !theme.department_ids || (!!id && theme.department_ids.includes(id));
+}
+
+// Only count links newly excluded by this edit, including unpublished submissions.
+export function themeScopeImpact(
+  before: string[] | null | undefined,
+  after: string[] | null | undefined,
+  works: { department_id?: string | null }[],
+) {
+  if (!after?.length) return [];
+  const counts = new Map<string, number>();
+  for (const { department_id } of works) {
+    const id = department_id ?? "";
+    if ((!before || before.includes(id)) && !after.includes(id))
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b));
+}
+
+export function parseThemeScope(raw: unknown): string[] | null {
+  if (raw === null) return null;
+  if (!Array.isArray(raw) || !raw.length || raw.some(id => typeof id !== "string" ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) || new Set(raw).size !== raw.length)
+    throw new Error("Chọn ít nhất một khoa hoặc chọn tất cả khoa.");
+  return raw;
+}
+
+export function canMergeTheme(source: Theme, target: Theme) {
+  return target.id !== source.id && target.active && (!target.department_ids ||
+    !!source.department_ids?.every(id => appliesToDepartment(target, id)));
+}
+
+export function scopedSelection(themes: Theme[], selection: ThemeSelection, departmentId?: string | null) {
+  const available = themes.filter(t => appliesToDepartment(t, departmentId));
+  const theme_ids = selection.theme_ids.filter(id => available.some(t => t.id === id));
+  const suggestion = selection.theme_suggestion;
+  const match = suggestion && available.find(t => t.active && themeKey(t.name) === themeKey(suggestion));
+  if (match && !theme_ids.includes(match.id)) theme_ids.push(match.id);
+  return { theme_ids, theme_suggestion: match ? null : suggestion };
 }
 
 export function themeKey(name: string) {

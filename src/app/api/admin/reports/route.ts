@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const version=params.has("version") ? Number(params.get("version")) : undefined;
     if(version!==undefined && (!Number.isSafeInteger(version) || version<1 || version>2147483647))
       return new Response(null,{status:400});
-    const report = await loadReport(id,format==="pdf" && params.get("compare")==="1",version);
+    const report = await loadReport(id,version);
     if(!report) return new Response(null,{status:404});
     const bytes = sheet
       ? await (await import("@/lib/reports/excel")).excelReport(report,sheet)

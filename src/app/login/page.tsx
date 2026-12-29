@@ -8,7 +8,7 @@ import { LoginPageClient } from "@/components/auth/LoginPageClient";
 export const metadata: Metadata = {
   title: "Đăng nhập — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Đăng nhập bằng Google hoặc Email để bình chọn các tác phẩm thiết kế đồ họa sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
+    "Đăng nhập để bình chọn tác phẩm và dự án của sinh viên Trường Cao Đẳng Công Nghệ Thủ Đức.",
 };
 
 function LoginFormSkeleton() {

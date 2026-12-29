@@ -3,6 +3,8 @@ import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { fetchImagesForArtworks } from "@/lib/artwork-images";
+import { publicProject, type PublicProject } from "@/lib/public-project";
+import type { Project } from "@/lib/project";
 import { publicAuthorGroups } from "@/lib/author-identity";
 import { enrichEventWithPhase, isOnDisplay, EVENT_SELECT } from "@/lib/events";
 import type {
@@ -22,6 +24,9 @@ export type ArtworkAspect =
   | "compact";
 
 export interface GalleryArtwork {
+  project?: PublicProject | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
   themeIds?: string[];
   id: string;
   title: string;
@@ -271,6 +276,9 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
 ];
 
 interface DbArtworkRow {
+  project: Project | null;
+  departments: {name:string} | {name:string}[] | null;
+  department_id: string | null;
   theme_ids: string[];
   id: string;
   title: string;
@@ -360,7 +368,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
       const { data, error } = await supabase
         .from("artworks")
         .select(
-          "id, theme_ids, title, slug, concept_description, author_name, student_id, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at, is_published, voting_starts_at, voting_ends_at)"
+          "id, department_id, project, departments(name), theme_ids, title, slug, concept_description, author_name, student_id, class_name, cover_image_url, cover_thumb_url, media_type, youtube_url, youtube_video_id, youtube_duration_sec, event_id, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at, courses(name), events(id, code, name, starts_at, ends_at, is_published, voting_starts_at, voting_ends_at)"
         )
         .eq("status", "PUBLISHED")
         .order("created_at", { ascending: false })
@@ -405,6 +413,9 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
           ? "Hôm nay"
           : `${String(createdDate.getDate()).padStart(2, "0")} Thg ${createdDate.getMonth() + 1}, ${createdDate.getFullYear()}`;
 
+      const project = publicProject(row.project);
+      const department = Array.isArray(row.departments) ? row.departments[0] : row.departments;
+      const departmentName = department?.name?.trim() || null;
       const courseName = Array.isArray(row.courses)
         ? row.courses[0]?.name
         : row.courses?.name;
@@ -417,18 +428,21 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         id: row.id,
         title: row.title,
         slug: row.slug,
+        project,
+        departmentId: row.department_id,
+        departmentName,
         themeIds: row.theme_ids,
         description:
           row.concept_description ||
-          "Tác phẩm trưng bày tại Triển lãm Đồ họa Sinh viên.",
+          "Tác phẩm tham gia triển lãm sinh viên TDC.",
         studentName: row.author_name,
         authorGroup: authorGroups.get(row.id),
         studentClass: row.class_name?.trim() ?? "",
-        category: courseName || "Thiết kế Đồ họa",
+        category: departmentName || courseName || "Triển lãm sinh viên",
         album: eventObj?.name || courseName || "Bộ sưu tập 2026",
         location:
           row.exhibit_location_note ||
-          (index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
+          (project ? "Triển lãm trực tuyến" : index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
         imageUrl: row.cover_image_url,
         year: String(createdDate.getFullYear()),
         dateGroup,
@@ -437,7 +451,7 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
         viewsCount: 0,
         featuredLabel: index < 5 ? formattedDate : undefined,
         glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
-        aspect: DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
+        aspect: project ? (project.kind === "APP" ? "portrait" : "wide") : DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
         mediaType: row.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
         youtubeUrl: row.youtube_url,
         youtubeVideoId: row.youtube_video_id,

@@ -285,7 +285,7 @@
   overflow-wrap: anywhere;
 }
 
-/* PDF Contents & Comparison Option */
+/* PDF Contents */
 .featureList {
   display: flex;
   flex-direction: column;
@@ -325,34 +325,6 @@
   font-size: 12px;
 }
 
-.compareOption {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 2px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--edge);
-  background: var(--card-subtle);
-  cursor: pointer;
-  min-width: 0;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.compareOption:hover {
-  border-color: var(--edge-strong);
-}
-
-.compareOption:has(.checkbox:checked) {
-  border-color: var(--accent);
-  background: var(--tint);
-}
-
-.compareOption:has(.checkbox:disabled) {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
 .checkbox {
   flex: none;
   width: 16px;
@@ -366,27 +338,6 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 3px;
-}
-
-.compareCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.compareLabel {
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--title);
-}
-
-.comparePrev {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--subtle);
-  overflow-wrap: anywhere;
 }
 
 /* Card Footer & Buttons */
@@ -467,8 +418,7 @@
     animation: none;
   }
 
-  .downloadBtn,
-  .compareOption {
+  .downloadBtn {
     transition: none;
   }
 }
@@ -540,11 +490,6 @@
 
   .sheetItem {
     padding: 6px 9px;
-  }
-
-  .compareOption {
-    padding: 9px 10px;
-    gap: 8px;
   }
 }
 

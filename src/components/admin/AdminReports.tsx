@@ -13,15 +13,12 @@ type Format = "xlsx" | "pdf";
 export function AdminReports({events}:{events:ExhibitionEvent[]}) {
   const [now] = useState(Date.now);
   const [selected,setSelected] = useState("");
-  const [compare,setCompare] = useState(false);
   const [sheet,setSheet] = useState<ExcelSheet>(excelSheets[0]);
   const [busy,setBusy] = useState<Format|null>(null);
   const [message,setMessage] = useState("");
   const sorted = [...events].sort((a,b)=>Date.parse(b.starts_at)-Date.parse(a.starts_at));
   const event = sorted.find(e=>e.id===selected) ?? sorted.find(e=>Date.parse(e.starts_at)<=now) ?? sorted.at(-1);
   if(!event) return <p className="text-sm text-[var(--subtle)]">Chưa có sự kiện để xuất báo cáo</p>;
-  const previous=sorted.filter(e=>e.id!==event.id && Date.parse(e.ends_at)<=Math.min(now,Date.parse(event.starts_at)))
-    .sort((a,b)=>Date.parse(b.ends_at)-Date.parse(a.ends_at)||a.id.localeCompare(b.id))[0];
 
   const download=async(format:Format,version?:number)=>{
     if(busy) return;
@@ -31,7 +28,6 @@ export function AdminReports({events}:{events:ExhibitionEvent[]}) {
       const params=new URLSearchParams({event:event.id,format});
       if(format==="xlsx") params.set("sheet",sheet.id);
       else if(version) params.set("version",String(version));
-      else if(compare && previous) params.set("compare","1");
       const response=await fetch("/api/admin/reports?"+params,{cache:"no-store"});
       if(!response.ok || !response.headers.get("content-disposition")?.startsWith("attachment")) {
         setMessage(response.status===403?"Vui lòng đăng nhập lại bằng tài khoản quản trị.":"Không thể xuất báo cáo. Vui lòng thử lại.");
@@ -55,13 +51,12 @@ export function AdminReports({events}:{events:ExhibitionEvent[]}) {
     <div inert={busy!==null}>
       <GalleryCombobox label="Sự kiện xuất báo cáo" className="w-full sm:w-80" variant="filter"
         options={sorted.map(e=>({value:e.id,label:e.name}))} value={event.id}
-        onChange={id=>{setSelected(id);setCompare(false);setMessage("");}}/>
+        onChange={id=>{setSelected(id);setMessage("");}}/>
     </div>
     {message && <p role="alert" className="text-sm text-[var(--accent)]">{message}</p>}
-    <ReportsView event={event} busy={busy} onDownload={download} previous={previous?.name??null}
+    <ReportsView event={event} busy={busy} onDownload={download}
       snapshot={<Snapshot key={event.id} event={event} busy={!!busy} onDownload={v=>download("pdf",v)}/>}
-      sheet={sheet} onSheetChange={value=>{setSheet(value);setMessage("");}}
-      compare={compare} onCompare={setCompare}/>
+      sheet={sheet} onSheetChange={value=>{setSheet(value);setMessage("");}}/>
   </div>;
 }
 

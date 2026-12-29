@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
-export function CollectionFrame({ children, images, index, onSelect }: {
+export function CollectionFrame({ children, images, index, onSelect, label }: {
+  label?: string;
   children: ReactNode;
   images: NonNullable<GalleryArtwork["images"]>;
   index: number;
@@ -38,7 +39,7 @@ export function CollectionFrame({ children, images, index, onSelect }: {
           {active.caption && <p className="mt-1 whitespace-pre-line text-[#524b63]">{active.caption}</p>}
         </div>
       )}
-      <ImageStrip images={images} index={index} onSelect={onSelect} />
+      <ImageStrip label={label} images={images} index={index} onSelect={onSelect} />
     </div>
   );
 }

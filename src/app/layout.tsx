@@ -54,9 +54,9 @@ const brandScript = Pacifico({
 });
 
 export const metadata: Metadata = {
-  title: "Trường Cao Đẳng Công Nghệ Thủ Đức — Triển lãm Đồ họa Sinh viên",
+  title: "Trường Cao Đẳng Công Nghệ Thủ Đức — Triển lãm sinh viên",
   description:
-    "Không gian trưng bày và bình chọn các tác phẩm thiết kế đồ họa sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
+    "Không gian trưng bày và bình chọn tác phẩm, dự án của sinh viên các khoa tại Trường Cao Đẳng Công Nghệ Thủ Đức.",
   icons: {
     icon: "/images/logo-fit-tdc.png",
     apple: "/images/logo-fit-tdc.png",

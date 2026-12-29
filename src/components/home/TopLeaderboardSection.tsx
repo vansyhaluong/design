@@ -1,7 +1,8 @@
 "use client";
 
 import { EventAwards } from "@/components/shared/EventAwards";
-import { CollectionBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
+import { authorCredit } from "@/lib/public-project";
+import { ArtworkFormatBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
 
 import { rankingStatus } from "@/lib/events";
 import { rankedEntries, rankingHref } from "@/lib/ranking";
@@ -116,12 +117,12 @@ export function TopLeaderboardSection({
           {/* Bottom Editorial Info + Quick Vote */}
           <div className="relative z-10 flex items-end justify-between gap-3 p-4 sm:p-5">
             <div className="min-w-0">
-              <CollectionBadge artwork={leader.artwork} overlay />
+              <ArtworkFormatBadge artwork={leader.artwork} overlay />
               <p className="truncate text-[16px] font-semibold tracking-[-0.015em] text-white">
                 {leader.artwork.title}
               </p>
               <div className="mt-1 flex items-center gap-1.5 text-[12px] font-normal text-white/80">
-                <span className="truncate">{leader.artwork.studentName}</span>
+                <span className="truncate">{authorCredit(leader.artwork)}</span>
                 {leader.artwork.studentClass && (
                   <>
                     <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-white/35" />
@@ -198,12 +199,12 @@ export function TopLeaderboardSection({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <CollectionBadge artwork={entry.artwork} />
+                  <ArtworkFormatBadge artwork={entry.artwork} />
                   <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22] transition-colors group-hover:text-[#0d0c22]">
                     {entry.artwork.title}
                   </p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[12px] font-normal text-[#98959f]">
-                    <span className="truncate">{entry.artwork.studentName}</span>
+                    <span className="truncate">{authorCredit(entry.artwork)}</span>
                     {entry.artwork.studentClass && (
                       <>
                         <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-[#d5d3dc]" />

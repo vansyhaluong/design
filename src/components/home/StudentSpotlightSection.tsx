@@ -1,9 +1,12 @@
 "use client";
 
+import { projectLabel } from "@/lib/public-project";
+
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Heart, MapPin, Sparkles } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
+import { artworkFormatLabel } from "@/components/shared/ArtworkVote";
 import { getStudentBioMeta, type StudentBioMeta } from "@/lib/student-profiles";
 
 interface StudentSpotlightSectionProps {
@@ -59,14 +62,15 @@ export function StudentSpotlightSection({
         return {
           id, name,
           studentClass: topWork?.studentClass ?? "",
-          primaryCategory: topWork?.category || "Thiết kế Đồ họa",
+          primaryCategory: topWork.category,
           location: topWork?.location || "Sảnh trưng bày A",
           totalVotes,
           artworks: sortedItems,
           meta: getStudentBioMeta(
             name,
-            topWork?.category || "Thiết kế Đồ họa",
-            topWork?.imageUrl || "/images/login-posters/poster-1.webp"
+            topWork.category,
+            topWork.imageUrl,
+            topWork.isRealDbRecord
           ),
         };
       })
@@ -172,30 +176,30 @@ export function StudentSpotlightSection({
               <dl className="my-6 grid grid-cols-2 gap-x-4 gap-y-4 border-y border-[#ecebf0] py-5 sm:grid-cols-4 sm:gap-x-6">
                 <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
-                    Chuyên ngành
+                    {featuredWork.isRealDbRecord ? "Khoa" : "Chuyên ngành"}
                   </dt>
-                  <dd className="mt-1 truncate text-[13px] font-semibold text-[#0d0c22]">
-                    {activeStudent.meta.major}
+                  <dd className="mt-1 text-[13px] font-semibold wrap-anywhere text-[#0d0c22]">
+                    {featuredWork.isRealDbRecord ? featuredWork.departmentName || "Chưa gán khoa" : activeStudent.meta.major}
                   </dd>
                 </div>
 
                 <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
-                    Sở trường
+                    {featuredWork.isRealDbRecord ? "Định dạng" : "Sở trường"}
                   </dt>
                   <dd className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
                     <Sparkles className="h-3 w-3 shrink-0 text-[#ea4c89]" />
-                    <span className="truncate">{activeStudent.meta.specialty}</span>
+                    <span className="truncate">{featuredWork.isRealDbRecord ? artworkFormatLabel(featuredWork) : activeStudent.meta.specialty}</span>
                   </dd>
                 </div>
 
                 <div className="min-w-0">
                   <dt className="text-[11px] font-medium text-[#98959f]">
-                    Quê quán
+                    {featuredWork.isRealDbRecord ? "Tác phẩm" : "Quê quán"}
                   </dt>
                   <dd className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-semibold text-[#0d0c22]">
-                    <MapPin className="h-3 w-3 shrink-0 text-[#98959f]" />
-                    <span className="truncate">{activeStudent.meta.hometown}</span>
+                    {!featuredWork.isRealDbRecord && <MapPin className="h-3 w-3 shrink-0 text-[#98959f]" />}
+                    <span className="truncate">{featuredWork.isRealDbRecord ? activeStudent.artworks.length : activeStudent.meta.hometown}</span>
                   </dd>
                 </div>
 
@@ -230,7 +234,7 @@ export function StudentSpotlightSection({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-normal text-[#98959f]">
-                      Tác phẩm tiêu biểu · {activeStudent.location}
+                      {featuredWork.project ? projectLabel(featuredWork.project.kind) : "Tác phẩm tiêu biểu"} · {activeStudent.location}
                     </p>
                     <p className="truncate text-[13px] font-semibold text-[#0d0c22] group-hover:text-[#ea4c89] transition-colors">
                       {featuredWork.title}

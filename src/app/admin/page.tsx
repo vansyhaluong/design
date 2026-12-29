@@ -1,3 +1,4 @@
+import { listDepartments } from "@/lib/department-data";
 import { listThemes } from "@/lib/theme-server";
 import { listExhibitLocations } from "@/lib/exhibit-locations";
 import { Suspense } from "react";
@@ -26,7 +27,7 @@ import type {
 export const metadata: Metadata = {
   title: "Quản trị & Duyệt tác phẩm — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Khu vực quản trị triển lãm Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức: duyệt bài sinh viên, gán vị trí trưng bày, quản lý sự kiện và phân quyền giáo viên.",
+    "Quản lý sự kiện, khoa, chủ đề và xét duyệt tác phẩm sinh viên tại Trường Cao Đẳng Công Nghệ Thủ Đức.",
 };
 
 async function AdminArtworkStream() {
@@ -35,7 +36,8 @@ async function AdminArtworkStream() {
   const supabaseAdmin = createSupabaseAdminClient();
   const isAdmin = actor.role === "ADMIN";
 
-  const [artworksRes, initialThemes, eventsRes, usersRes, locations] = await Promise.all([
+  const [departments, artworksRes, initialThemes, eventsRes, usersRes, locations] = await Promise.all([
+    listDepartments(),
     supabaseAdmin
       .from("artworks")
       .select(REVIEW_QUEUE_SELECT)
@@ -77,6 +79,7 @@ async function AdminArtworkStream() {
       admin={actor}
       initialArtworks={initialArtworks}
       initialThemes={initialThemes}
+      initialDepartments={departments}
       initialEvents={initialEvents}
       initialUsers={initialUsers}
       initialLocations={locations}

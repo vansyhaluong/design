@@ -78,8 +78,7 @@ export function ExhibitionFooter({
             </button>
 
             <p className="mt-4 text-[13.5px] leading-6 text-[#524b63]">
-              Không gian trưng bày và bình chọn trực tuyến các đồ án thiết kế đồ
-              họa của sinh viên Khoa Công nghệ Thông tin.
+              Không gian trưng bày và bình chọn trực tuyến các tác phẩm, dự án của sinh viên TDC.
             </p>
 
             <p className="mt-3.5 text-[13px] leading-5 text-[#524b63]">

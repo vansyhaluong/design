@@ -2,7 +2,6 @@ import PDFDocument from "pdfkit";
 import path from "node:path";
 import sharp from "sharp";
 import { dateVN, metrics, reportPhase, type Report } from "./data";
-import { comparisonRows } from "../comparison";
 
 const navy="#17243B", pink="#AD2059", muted="#526178", pale="#F3F5F9";
 const fmt = (n:number|null) => n===null ? "—" : n.toLocaleString("vi-VN",{maximumFractionDigits:2});
@@ -31,7 +30,7 @@ async function thumbnail(src?:string|null) {
   } catch { return; }
 }
 
-export async function pdfReport({event,period:p,previous,awards,formats,version,reviews}:Report) {
+export async function pdfReport({event,period:p,awards,formats,version,reviews}:Report) {
   const fontDir=path.join(process.cwd(),"node_modules/dejavu-fonts-ttf/ttf");
   const doc=new PDFDocument({size:"A4",margin:0,autoFirstPage:false,
     font:path.join(fontDir,"DejaVuSans.ttf"),info:{Title:"Báo cáo triển lãm · "+event.name,Author:"TDC"}});
@@ -140,18 +139,6 @@ export async function pdfReport({event,period:p,previous,awards,formats,version,
     if(bins.some(b=>b.downloads!==null)) text("●  Lượt tải",160,y,110,9,true);
     y+=20;
     paragraph(slots===p.days?"N1 là 24 giờ đầu từ lúc khai mạc. Chỉ tính phiếu còn hiệu lực trong kỳ.":"Các cột gộp theo nhóm ngày. Nhãn là ngày đầu của nhóm tính từ lúc khai mạc.");
-  }
-  if(previous) {
-    heading("So sánh với kỳ trước",233);
-    paragraph(previous.name+"   ·   "+dateVN(previous.startsAt)+" – "+dateVN(previous.endsAt));
-    const rows=comparisonRows([previous,p]);
-    [["Chỉ số","Kỳ trước","Kỳ này","Thay đổi"],...rows.map(r=>[r.label,fmt(r.first),fmt(r.second),r.change===null?"—":(r.change>0?"+":"")+fmt(r.change)+"%"])].forEach((row,i)=>{
-      room(22);
-      if(i%2===0) box(40,y,515,22,i===0?navy:pale);
-      row.forEach((v,j)=>text(v,[49,242,348,452][j],y+5,j===0?186:97,9,i===0,i===0?"#ffffff":navy));
-      y+=22;
-    });
-    y+=15;
   }
   heading("Kết quả giải thưởng",awards.length ? 174 : 100);
   if(!event.award_results) paragraph(event.prizes?.length===0?"Sự kiện không trao giải.":"Ban tổ chức chưa công bố kết quả trao giải.");

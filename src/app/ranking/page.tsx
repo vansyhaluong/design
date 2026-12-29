@@ -13,7 +13,7 @@ import {
 export const metadata: Metadata = {
   title: "Bảng Xếp hạng 3D — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Không gian 3D tương tác tôn vinh các tác phẩm đồ họa sinh viên dẫn đầu bình chọn tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
+    "Không gian 3D tôn vinh các tác phẩm và dự án sinh viên dẫn đầu bình chọn tại Trường Cao Đẳng Công Nghệ Thủ Đức.",
 };
 
 async function RankingStream() {

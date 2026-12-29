@@ -1,3 +1,4 @@
+import { listDepartments } from "@/lib/department-data";
 import { listThemes } from "@/lib/theme-server";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -24,7 +25,7 @@ import type {
 export const metadata: Metadata = {
   title: "Tác phẩm của tôi — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Nộp một ảnh, bộ sưu tập nhiều ảnh, hoặc video YouTube theo sự kiện tại Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
+    "Nộp ảnh, bộ sưu tập, video, website hoặc ứng dụng theo sự kiện và khoa, theo dõi trạng thái duyệt và tải mã QR trưng bày.",
 };
 
 type StudioPageProps = PageProps<"/my-artworks">;
@@ -40,7 +41,8 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
   });
   const admin = createSupabaseAdminClient();
 
-  const [artworksRes, eventsRes, initialThemes] = await Promise.all([
+  const [departments, artworksRes, eventsRes, initialThemes] = await Promise.all([
+    listDepartments(),
     admin
       .from("artworks")
       .select(AUTHOR_ARTWORK_SELECT)
@@ -80,6 +82,7 @@ async function MyArtworksStream({ searchParams }: StudioPageProps) {
       initialEventId={eventId}
       user={user}
       initialArtworks={initialArtworks}
+      departments={departments}
       initialEvents={initialEvents}
       initialThemes={initialThemes}
     />

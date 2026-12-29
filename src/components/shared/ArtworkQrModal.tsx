@@ -23,11 +23,14 @@ import {
   type QrRenderMode,
 } from "@/lib/visual-qr";
 
+import { projectLabel, type PublicProject } from "@/lib/public-project";
+
 interface ArtworkQrModalProps {
   artwork: {
     id: string;
     title: string;
     author_name: string;
+    project?: {kind: PublicProject['kind']} | null;
     class_name?: string | null;
     cover_image_url?: string | null;
     event_name?: string | null;
@@ -172,7 +175,7 @@ function ArtworkQrSession({ artwork, qrTargetUrl, onClose }: {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Mã QR tác phẩm ${artwork.title}`}
+      aria-label={`Mã QR ${artwork.project ? projectLabel(artwork.project.kind) : "tác phẩm"} ${artwork.title}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -183,7 +186,7 @@ function ArtworkQrSession({ artwork, qrTargetUrl, onClose }: {
         <div className="flex shrink-0 items-center justify-between border-b border-[#e7e7e9] px-5 py-3.5 sm:px-6">
           <div className="flex items-center gap-2 text-[14px] font-bold text-[#0d0c22]">
             <QrCode className="h-4 w-4 text-[#ea4c89]" />
-            <span>Mã QR Tác phẩm</span>
+            <span>Mã QR {artwork.project ? projectLabel(artwork.project.kind) : "Tác phẩm"}</span>
           </div>
           <button
             type="button"
@@ -401,6 +404,8 @@ function ArtworkQrSession({ artwork, qrTargetUrl, onClose }: {
               )}
             </div>
           )}
+
+          {artwork.project && <p className="mt-3 text-xs text-[#6e6d7a]">Quét mã để xem và bình chọn cho dự án trên trang triển lãm</p>}
 
           {/* Direct QR link */}
           <div className="mt-4 flex items-center gap-1.5 rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 py-2 text-left">

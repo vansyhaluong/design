@@ -18,9 +18,12 @@ const UUID_RE =
 export function readImagePlan(formData: FormData): ImagePlanItem[] | null {
   const mode = String(formData.get("media_type") ?? "IMAGE").toUpperCase();
   const plan = parseImagePlan(formData);
-  if (mode === "COLLECTION") {
+  if (mode === "PROJECT") {
+    if (!plan?.length) throw new Error("Dự án cần ít nhất một ảnh giao diện.");
+  } else if (mode === "COLLECTION") {
     if (!plan || plan.length < 2) throw new Error("Bộ sưu tập cần ít nhất 2 ảnh.");
   } else if (mode === "IMAGE") {
+    if (plan?.length === 0) throw new Error("Vui lòng chọn ảnh tác phẩm.");
     if (plan && plan.length !== 1) throw new Error("Tác phẩm đơn chỉ nhận 1 ảnh.");
   } else throw new Error("Hình thức tác phẩm không hợp lệ.");
   return plan;
@@ -47,14 +50,14 @@ function parseImagePlan(formData: FormData): ImagePlanItem[] | null {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
+    throw new Error("Danh sách ảnh không hợp lệ.");
   }
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error("Bộ sưu tập cần ít nhất một ảnh.");
+  if (!Array.isArray(parsed)) {
+    throw new Error("Danh sách ảnh không hợp lệ.");
   }
   if (parsed.length > MAX_COLLECTION_IMAGES) {
     throw new Error(
-      `Một bộ sưu tập tối đa ${MAX_COLLECTION_IMAGES} ảnh.`
+      `Mỗi bài nộp có tối đa ${MAX_COLLECTION_IMAGES} ảnh.`
     );
   }
 
@@ -62,7 +65,7 @@ function parseImagePlan(formData: FormData): ImagePlanItem[] | null {
   const seenIds = new Set<string>();
   return parsed.map((item) => {
     if (!item || typeof item !== "object") {
-      throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
+      throw new Error("Danh sách ảnh không hợp lệ.");
     }
     const text = { title: imageText(item.title, 100), caption: imageText(item.caption, 300) };
     const kind = (item as { kind?: string }).kind;
@@ -92,6 +95,6 @@ function parseImagePlan(formData: FormData): ImagePlanItem[] | null {
       seenIds.add("new:" + key);
       return { ...text, kind: "new", key };
     }
-    throw new Error("Danh sách ảnh bộ sưu tập không hợp lệ.");
+    throw new Error("Danh sách ảnh không hợp lệ.");
   });
 }

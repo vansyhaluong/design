@@ -25,7 +25,7 @@ async function QrResolver({ params }: { params: Promise<{ token: string }> }) {
   const admin = createSupabaseAdminClient();
   const { data } = await admin
     .from("artworks")
-    .select("slug, title, status, author_name, event_id, events(is_published, starts_at)")
+    .select("slug, title, status, author_name, project_kind:project->>kind, event_id, events(is_published, starts_at)")
     .eq("qr_token", decodedToken)
     .maybeSingle();
 
@@ -48,7 +48,7 @@ async function QrResolver({ params }: { params: Promise<{ token: string }> }) {
 
   return (
     <QrStatusCard
-      title="Tác phẩm đang chờ duyệt"
+      title={data.project_kind ? "Dự án chưa được công bố" : "Tác phẩm đang chờ duyệt"}
       description={`"${data.title}" (${data.author_name}) hiện chưa được Ban tổ chức duyệt hiển thị công khai. Vui lòng quay lại sau.`}
       pending
     />

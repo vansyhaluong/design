@@ -59,10 +59,11 @@ export const STUDENT_PROFILES: Record<string, StudentBioMeta> = {
 export function getStudentBioMeta(
   studentName: string,
   fallbackCategory: string,
-  fallbackImageUrl: string
+  fallbackImageUrl: string,
+  isRealDbRecord = false
 ): StudentBioMeta {
   const matched = STUDENT_PROFILES[studentName];
-  if (matched) return matched;
+  if (!isRealDbRecord && matched) return matched;
 
   const slug = studentName
     .toLowerCase()
@@ -72,9 +73,9 @@ export function getStudentBioMeta(
     .replace(/[^a-z0-9]+/g, "");
 
   return {
-    major: "Thiết kế Đồ họa · TDC",
+    major: fallbackCategory,
     cohort: "Triển lãm 2026",
-    bio: `Sinh viên ngành Thiết kế Đồ họa tại Đồ Họa TDC, tập trung phát triển các tác phẩm sáng tạo thuộc mảng ${fallbackCategory}.`,
+    bio: `Khám phá các tác phẩm của ${studentName} tại triển lãm sinh viên TDC.`,
     specialty: fallbackCategory,
     hometown: "TP. Hồ Chí Minh",
     portfolioHandle: `@${slug || "tdc.student"}`,
