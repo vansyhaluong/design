@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   Images,
   LayoutGrid,
+  PanelsTopLeft,
   Plus,
   RefreshCw,
   Star,
@@ -24,9 +25,9 @@ import {
   Video,
 } from "lucide-react";
 
-export type Format = "IMAGE" | "COLLECTION" | "VIDEO";
+export type Format = "IMAGE" | "COLLECTION" | "VIDEO" | "PROJECT";
 
-import { MAX_COLLECTION_IMAGES } from "@/lib/artwork-collection-limits";
+import { MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_MB, MAX_IMAGE_MB } from "@/lib/artwork-collection-limits";
 const MAX_TITLE_LENGTH = 100;
 const MAX_CAPTION_LENGTH = 300;
 const ROW_DRAG_MIME = "application/x-artwork-image-index";
@@ -48,7 +49,7 @@ const FORMAT_OPTIONS: ReadonlyArray<{
   {
     value: "COLLECTION",
     label: "Bộ sưu tập",
-    hint: "2–8 ảnh",
+    hint: `2–${MAX_COLLECTION_IMAGES} ảnh`,
     Icon: Images,
   },
   {
@@ -57,6 +58,7 @@ const FORMAT_OPTIONS: ReadonlyArray<{
     hint: "YouTube",
     Icon: Video,
   },
+  { value: "PROJECT", label: "Dự án công nghệ", hint: "Website / App", Icon: PanelsTopLeft },
 ];
 
 const FILTER_OPTIONS: ReadonlyArray<{
@@ -68,43 +70,47 @@ const FILTER_OPTIONS: ReadonlyArray<{
   { value: "IMAGE", label: "Tác phẩm đơn", Icon: ImageIcon },
   { value: "COLLECTION", label: "Bộ sưu tập", Icon: Images },
   { value: "VIDEO", label: "Video", Icon: Video },
+  { value: "PROJECT", label: "Dự án", Icon: PanelsTopLeft },
 ];
 
 export interface FormatPickerProps {
+  allowed?: readonly string[];
   value: Format;
   onChange: (value: Format) => void;
 }
 
-export function FormatPicker({ value, onChange }: FormatPickerProps) {
+export function FormatPicker({ value, onChange, allowed }: FormatPickerProps) {
+  const options = FORMAT_OPTIONS.filter(o => allowed ? allowed.includes(o.value) : o.value !== "PROJECT" || value === "PROJECT");
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function handleKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex: number | null = null;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      nextIndex = (index + 1) % FORMAT_OPTIONS.length;
+      nextIndex = (index + 1) % options.length;
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      nextIndex = (index - 1 + FORMAT_OPTIONS.length) % FORMAT_OPTIONS.length;
+      nextIndex = (index - 1 + options.length) % options.length;
     } else if (e.key === "Home") {
       nextIndex = 0;
     } else if (e.key === "End") {
-      nextIndex = FORMAT_OPTIONS.length - 1;
+      nextIndex = options.length - 1;
     }
 
     if (nextIndex === null) return;
     e.preventDefault();
-    const nextOption = FORMAT_OPTIONS[nextIndex];
+    const nextOption = options[nextIndex];
     if (!nextOption) return;
     onChange(nextOption.value);
     buttonRefs.current[nextIndex]?.focus();
   }
 
+  if (options.length === 1 && value === "PROJECT") return null;
   return (
     <div
       role="radiogroup"
       aria-label="Định dạng tác phẩm"
-      className="@container grid w-full grid-cols-3 border-b border-[#e7e7e9]"
+      className={`@container grid w-full border-b border-[#e7e7e9] ${options.length === 4 ? "grid-cols-2" : "auto-cols-fr grid-flow-col"}`}
     >
-      {FORMAT_OPTIONS.map((option, index) => {
+      {options.map((option, index) => {
         const selected = value === option.value;
         const Icon = option.Icon;
 
@@ -159,6 +165,7 @@ export interface ImageEditorItem {
 }
 
 export interface ImageEditorProps {
+  project?: boolean;
   single: boolean;
   items: ImageEditorItem[];
   onAdd: (files: FileList) => void;
@@ -170,6 +177,7 @@ export interface ImageEditorProps {
 }
 
 export function ImageEditor({
+  project,
   single,
   items,
   onAdd,
@@ -400,7 +408,7 @@ export function ImageEditor({
             id={`${editorId}-heading`}
             className="text-[12.5px] font-semibold text-[#0d0c22]"
           >
-            {single ? "Ảnh tác phẩm" : "Ảnh trong bộ sưu tập"}
+            {project ? "Ảnh giao diện dự án" : single ? "Ảnh tác phẩm" : "Ảnh trong bộ sưu tập"}
           </span>
           <span
             className={`text-[11.5px] font-semibold tabular-nums ${
@@ -499,7 +507,7 @@ export function ImageEditor({
                 Chọn hoặc kéo thả ảnh tác phẩm
               </span>
               <span className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6d7a]">
-                1 ảnh · JPG, PNG, WebP, AVIF · Tối đa 15MB
+                1 ảnh · JPG, PNG, WebP, AVIF · Tối đa {MAX_IMAGE_MB}MB
               </span>
             </button>
           </div>
@@ -536,10 +544,10 @@ export function ImageEditor({
                   <UploadCloud className="h-4.5 w-4.5" />
                 </span>
                 <span className="mt-2 text-[13px] font-semibold text-[#0d0c22]">
-                  Chọn hoặc kéo thả ảnh cho bộ sưu tập
+                  {project ? "Chọn hoặc kéo thả ảnh giao diện" : "Chọn hoặc kéo thả ảnh cho bộ sưu tập"}
                 </span>
                 <span className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6d7a]">
-                  2–{MAX_COLLECTION_IMAGES} ảnh · Tối đa 15 MB mỗi ảnh, tổng 60 MB
+                  {project ? 1 : 2}–{MAX_COLLECTION_IMAGES} ảnh · Tối đa {MAX_IMAGE_MB} MB mỗi ảnh, tổng {MAX_COLLECTION_TOTAL_MB} MB
                 </span>
               </button>
             </div>
@@ -659,7 +667,7 @@ export function ImageEditor({
                   <button
                     type="button"
                     onClick={triggerFilePicker}
-                    aria-label={`Thêm ảnh vào bộ sưu tập (còn ${remainingSlots} vị trí)`}
+                    aria-label={`Thêm ảnh (còn ${remainingSlots} vị trí)`}
                     className={`flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed px-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40 focus-visible:ring-offset-1 ${
                       isFileDragOver
                         ? "border-[#ea4c89] bg-[#fdedf3]/65 text-[#ea4c89]"
@@ -762,7 +770,7 @@ export function ImageEditor({
                     </div>
                   </div>
 
-                  {/* Collapsible Optional Title + Caption Editor (closed initially) */}
+                  {!project && <>
                   <button
                     type="button"
                     aria-expanded={isMetaExpanded}
@@ -853,6 +861,7 @@ export function ImageEditor({
                       </div>
                     </div>
                   )}
+                  </>}
                 </div>
               )}
             </div>

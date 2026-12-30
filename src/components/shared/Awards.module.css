@@ -48,7 +48,8 @@
 .row h3 {font-weight:700;font-size:16px}
 .row svg,.badge svg {flex:none;color:var(--rose)}
 .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
-.row label {display:grid;gap:5px;min-width:0;font-weight:600;color:var(--muted);font-size:12px}
+.row label,.comboField {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;font-weight:600;color:var(--muted);font-size:12px}
+.selection {font-weight:400;overflow-wrap:anywhere}
 .row input:not([role="combobox"]) {width:100%;min-width:0;min-height:39px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:14px;font-weight:400;text-overflow:ellipsis}
 .trigger,.primary,.secondary,.badge {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -63,7 +64,8 @@
 .badge {cursor:default; min-height:28px;overflow-wrap:anywhere}
 .dialog button:disabled {opacity:.45;cursor:default}
 .dialog button:enabled:hover,.trigger:hover {box-shadow:inset 0 0 0 1px var(--rose)}
-.dialog :focus-visible,.trigger:focus-visible {outline:2px solid #ea4c89;outline-offset:2px}
+.dialog :focus-visible:not([role="combobox"]),.trigger:focus-visible {outline:2px solid #ea4c89;outline-offset:2px}
+.comboField input[role="combobox"]:focus {outline:none}
 .muted {color:var(--muted);font-size:13px}
 .error {color:var(--rose);width:100%;font-size:13px}
 .winner {font-weight:600;color:var(--rose)}

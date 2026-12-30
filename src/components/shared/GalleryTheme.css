@@ -179,9 +179,21 @@
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .download-stage:not(:hover):not(:focus-within) > .download-action {
-    opacity: 0;
-    pointer-events: none;
+.download-action {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.download-stage:hover > .download-action,
+.download-action:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Touch-only screens have no hover gesture. */
+@media (any-hover: none) and (pointer: coarse) {
+  .download-action {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

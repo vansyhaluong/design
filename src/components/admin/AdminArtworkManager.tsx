@@ -1,5 +1,9 @@
 "use client";
 
+import { useClientNow } from "@/hooks/useClientNow";
+import { conflictingAuthorNames, normalizeStudentId, studentIdError } from "@/lib/author-identity";
+import { AuthorIdentityWarning } from "./AuthorIdentityWarning";
+
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
 import { ReviewBell } from "@/components/shared/ReviewBell";
@@ -7,7 +11,7 @@ import { ReviewBell } from "@/components/shared/ReviewBell";
 import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
 import { formatOf, useArtworkDraft, ReviewMedia } from "@/components/shared/ArtworkDraft";
 import { ThemePicker } from "@/components/submissions/ThemePicker";
-import { readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
+import { appliesToDepartment, scopedSelection, readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
 import { AdminThemesPanel, ThemeResolution } from "./AdminThemesPanel";
 
 import {
@@ -20,6 +24,8 @@ import {
 } from "react";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar, sections, type AdminTab } from "./AdminSidebar";
+import { AdminDashboard } from "./AdminDashboard";
+import { AdminReports } from "./AdminReports";
 import styles from "./AdminWorkspace.module.css";
 import {
   Check,
@@ -44,6 +50,11 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { appendProject, emptyProject, PROJECT_LABELS, type Project } from "@/lib/project";
+import { ProjectFields, ProjectMembers, ProjectInfo } from "@/components/shared/ProjectFields";
+import { DepartmentPicker, changeDepartment } from "@/components/shared/DepartmentPicker";
+import { AdminDepartments } from "./AdminDepartments";
+import { submissionError, type Department } from "@/lib/departments";
 import { AdminEventsPanel } from "@/components/admin/AdminEventsPanel";
 import { AdminLocationsPanel, LocationSelect } from "./AdminLocationsPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
@@ -151,6 +162,7 @@ interface AdminArtworkManagerProps {
   initialThemes: Theme[];
   initialEvents: ExhibitionEvent[];
   initialUsers: Profile[];
+  initialDepartments: Department[];
   initialLocations: ExhibitLocation[];
 }
 
@@ -161,12 +173,14 @@ interface FormState {
   author_name: string;
   student_id: string;
   selection: ThemeSelection;
+  department_id: string;
   event_id: string;
   exhibit_location_note: string;
   exhibit_code: string;
   concept_description: string;
   status: ArtworkStatus;
   rejection_reason: string;
+  project: Project;
   media_type: Format;
   youtube_url: string;
   image_url: string;
@@ -178,12 +192,14 @@ const EMPTY_FORM: FormState = {
   author_name: "",
   student_id: "",
   selection: {theme_ids: [], theme_suggestion: null},
+  department_id: "",
   event_id: "",
   exhibit_location_note: "",
   exhibit_code: "",
   concept_description: "",
   status: "PUBLISHED",
   rejection_reason: "",
+  project: emptyProject,
   media_type: "IMAGE",
   youtube_url: "",
   image_url: "",
@@ -228,21 +244,30 @@ export function AdminArtworkManager({
   initialThemes,
   initialEvents,
   initialUsers,
+  initialDepartments,
   initialLocations,
 }: AdminArtworkManagerProps) {
   const isAdmin = admin.role === "ADMIN";
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("ARTWORKS");
+  const [activeTab, setActiveTab] = useState<AdminTab>(isAdmin ? "OVERVIEW" : "ARTWORKS");
   const [artworks, setArtworks] =
     useState<AdminArtworkRecord[]>(initialArtworks);
   const [themes, setThemes] = useState<Theme[]>(initialThemes);
   const [events, setEvents] = useState<ExhibitionEvent[]>(initialEvents);
+  const publicEvents = useMemo(() => events.filter(e => e.is_published), [events]);
+  const [departments, setDepartments] = useState(initialDepartments);
   const [locations, setLocations] = useState(initialLocations);
   const [users, setUsers] = useState<Profile[]>(initialUsers);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [departmentFilter,setDepartmentFilter] = useState("ALL");
   const [eventFilter, setEventFilter] = useState<string>("ALL");
+  const reviewTime = useClientNow(15000);
+  function reviewClosed(art: AdminArtworkRecord) {
+    const event = publicEvents.find(e => e.id === art.event_id);
+    return event && (reviewTime === null ? event.votingPhase === "ENDED" : reviewTime >= Date.parse(event.voting_ends_at));
+  }
   const selectedEvent = events.find((event) => event.id === eventFilter);
   const teacherQrEvent = admin.role === "TEACHER" ? selectedEvent : undefined;
 
@@ -308,13 +333,18 @@ export function AdminArtworkManager({
   }, []);
 
 
+  const scopedArtworks = useMemo(()=>artworks.filter(a=>
+    (departmentFilter==="ALL" || (a.department_id ?? "NONE")===departmentFilter) &&
+    (eventFilter==="ALL" || (a.event_id ?? "NONE")===eventFilter)
+  ),[artworks,departmentFilter,eventFilter]);
+
   const counts = useMemo(() => {
     let pending = 0;
     let published = 0;
     let rejected = 0;
     let hidden = 0;
     let totalVotes = 0;
-    for (const a of artworks) {
+    for (const a of scopedArtworks) {
       totalVotes += a.vote_count ?? 0;
       if (a.status === "PENDING") pending += 1;
       else if (a.status === "PUBLISHED") published += 1;
@@ -322,18 +352,18 @@ export function AdminArtworkManager({
       else hidden += 1;
     }
     return {
-      total: artworks.length,
+      total: scopedArtworks.length,
       pending,
       published,
       rejected,
       hidden,
       totalVotes,
     };
-  }, [artworks]);
+  }, [scopedArtworks]);
 
   const matchingArtworks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return artworks.filter((a) => {
+    return scopedArtworks.filter((a) => {
       if (statusFilter === "PENDING" && a.status !== "PENDING") return false;
       if (statusFilter === "PUBLISHED" && a.status !== "PUBLISHED") return false;
       if (statusFilter === "REJECTED" && a.status !== "REJECTED") return false;
@@ -345,10 +375,6 @@ export function AdminArtworkManager({
         return false;
       }
 
-      if (eventFilter === "NONE" && a.event_id) return false;
-      if (eventFilter !== "ALL" && eventFilter !== "NONE" && a.event_id !== eventFilter) {
-        return false;
-      }
 
       if (!q) return true;
       return (
@@ -360,9 +386,9 @@ export function AdminArtworkManager({
         (a.exhibit_location_note ?? "").toLowerCase().includes(q)
       );
     });
-  }, [artworks, searchQuery, statusFilter, eventFilter]);
+  }, [scopedArtworks, searchQuery, statusFilter]);
 
-  const formatCounts = { ALL: matchingArtworks.length, IMAGE: 0, COLLECTION: 0, VIDEO: 0 };
+  const formatCounts = { ALL: matchingArtworks.length, IMAGE: 0, COLLECTION: 0, VIDEO: 0, PROJECT: 0 };
   for (const art of matchingArtworks) formatCounts[formatOf(art)]++;
   const filteredArtworks = matchingArtworks.filter(art => formatFilter === "ALL" || formatOf(art) === formatFilter);
 
@@ -375,16 +401,25 @@ export function AdminArtworkManager({
     try {
       const res = await fetch("/api/admin/artworks", { cache: "no-store" });
       const json = (await res.json()) as {
+        departments?: Department[];
         artworks?: AdminArtworkRecord[];
         themes?: Theme[];
         events?: ExhibitionEvent[];
         locations?: ExhibitLocation[];
         error?: string;
       };
+      if (res.status===403) {
+        window.location.replace("/");
+        return;
+      }
       if (!res.ok) throw new Error(json.error || "Tải lại thất bại.");
       if (json.artworks) {
         setArtworks(json.artworks);
         setApprovingTarget(prev=>prev ? json.artworks?.find(art=>art.id===prev.id) ?? null : null);
+      }
+      if (json.departments) {
+        setDepartments(json.departments);
+        if (!isAdmin && !json.departments.some(d=>d.id===departmentFilter)) setDepartmentFilter("ALL");
       }
       if (json.themes) setThemes(json.themes);
       if (json.events) setEvents(json.events);
@@ -401,6 +436,32 @@ export function AdminArtworkManager({
     }
   }
 
+  const [eventTarget, setEventTarget] = useState<{id:string} | null>(null);
+  useEffect(() => {
+    if (!eventTarget || activeTab !== "EVENTS") return;
+    const card = document.getElementById("event-" + eventTarget.id);
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "center" });
+    }
+  }, [eventTarget, activeTab]);
+
+  async function navigateToEvent(id: string, kind: string) {
+    if (!await loadQueue(false)) return;
+    if (isAdmin && kind !== "REVIEW") {
+      setEventTarget({id});
+      setActiveTab("EVENTS");
+      return;
+    }
+    setDepartmentFilter("ALL");
+    setEventFilter(id);
+    setStatusFilter(kind === "REVIEW" ? "PENDING" : "ALL");
+    setSearchQuery("");
+    setFormatFilter("ALL");
+    setActiveTab("ARTWORKS");
+    window.scrollTo({ top: 0 });
+  }
+
   async function navigateFromBell(id?: string, resolved?: boolean) {
     const queue = await loadQueue(false);
     if (!queue) return;
@@ -408,6 +469,7 @@ export function AdminArtworkManager({
     if (!id) {
       setStatusFilter("PENDING");
       setSearchQuery("");
+      setDepartmentFilter("ALL");
       setEventFilter("ALL");
       setFormatFilter("ALL");
       window.scrollTo({ top: 0 });
@@ -415,6 +477,7 @@ export function AdminArtworkManager({
     }
     const art = queue.find(item => item.id === id);
     if (!art) showToast("Tác phẩm này không còn trong danh sách.", "error");
+    else if (!resolved && art.status === "PENDING" && reviewClosed(art)) showToast("Đã hết hạn duyệt tác phẩm.", "error");
     else if (!resolved && art.status === "PENDING") openApproveModal(art);
     else if (art.reviews?.length) setHistoryTarget(art);
     else showToast("Tác phẩm này đã được xử lý.");
@@ -593,7 +656,7 @@ export function AdminArtworkManager({
     setEditingArtwork(null);
     setForm({
       ...EMPTY_FORM,
-      event_id: events[0]?.id ?? "",
+      event_id: publicEvents[0]?.id ?? "",
     });
     draft.reset();
     setPreviewUrl(null);
@@ -607,17 +670,21 @@ export function AdminArtworkManager({
       return;
     }
     setEditingArtwork(art);
+    const department_id = submissionError(departments, events.find(ev => ev.id === art.event_id)?.department_ids,
+        art.department_id ?? "", formatOf(art)) ? "" : art.department_id ?? "";
     setForm({
       title: art.title,
       author_name: art.author_name,
       student_id: art.student_id ?? "",
-      selection: {theme_ids: art.theme_ids,theme_suggestion: null},
+      selection: scopedSelection(themes, {theme_ids:art.theme_ids,theme_suggestion:null}, department_id),
+      department_id,
       event_id: art.event_id ?? "",
       exhibit_location_note: art.exhibit_location_note ?? "",
       exhibit_code: art.exhibit_code ?? "",
       concept_description: art.concept_description ?? "",
       status: art.status,
       rejection_reason: "",
+      project: art.project ?? emptyProject,
       media_type: formatOf(art),
       youtube_url: art.youtube_url ?? "",
       image_url: art.cover_image_url,
@@ -677,6 +744,12 @@ export function AdminArtworkManager({
       setFormError("Vui lòng nhập Tên tác phẩm và Tên sinh viên.");
       return;
     }
+    const studentId = normalizeStudentId(form.student_id);
+    const idError = studentIdError(studentId, form.media_type === "PROJECT" || !editingArtwork || Boolean(normalizeStudentId(editingArtwork.student_id)));
+    if (idError) {
+      setFormError(idError);
+      return;
+    }
 
     if (form.media_type === "VIDEO" && !form.youtube_url.trim()) {
       setFormError("Vui lòng dán đường dẫn video YouTube.");
@@ -689,10 +762,11 @@ export function AdminArtworkManager({
       const fd = new FormData();
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
-      fd.set("student_id", form.student_id.trim());
+      fd.set("student_id", studentId);
       const selection = readSelection(form.selection, false);
       for (const id of selection.theme_ids) fd.append("theme_ids",id);
       if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
+      fd.set("department_id", form.department_id);
       fd.set("event_id", form.event_id);
       fd.set("exhibit_location_note", form.exhibit_location_note.trim());
       fd.set("exhibit_code", form.exhibit_code.trim());
@@ -702,6 +776,7 @@ export function AdminArtworkManager({
         fd.set("rejection_reason", form.rejection_reason.trim());
       }
       fd.set("media_type", form.media_type);
+      if (form.media_type === "PROJECT") appendProject(fd, form.project);
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
       } else {
@@ -741,8 +816,8 @@ export function AdminArtworkManager({
   return (
     <div className="gallery-page gallery-management gallery-surface min-h-screen bg-white text-[#0d0c22]">
       <SidebarProvider>
-        <AdminSidebar user={admin} selected={activeTab} onSelect={setActiveTab}
-          counts={{ ARTWORKS: counts.pending || undefined, THEMES: themes.length, EVENTS: events.length }} />
+        <AdminSidebar user={admin} selected={activeTab} onSelect={tab => { setEventTarget(null); setActiveTab(tab); }}
+          counts={{ ARTWORKS: artworks.filter(a=>a.status==="PENDING").length || undefined, THEMES: themes.length, EVENTS: events.length }} />
         <SidebarInset>
           <header className={styles.bar}>
             <div className="flex min-w-0 items-center gap-2">
@@ -753,7 +828,7 @@ export function AdminArtworkManager({
               </h1>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <ReviewBell artworks={artworks} onNavigate={navigateFromBell} onError={showToast} />
+              <ReviewBell artworks={artworks} onEvent={navigateToEvent} onNavigate={navigateFromBell} onError={showToast} />
               <GalleryThemeToggle />
             </div>
             {activeTab === "ARTWORKS" && (
@@ -789,7 +864,7 @@ export function AdminArtworkManager({
 
                 <button
                   type="button"
-                  onClick={openCreateDrawer}
+                  disabled={!isAdmin && !departments.length} onClick={openCreateDrawer}
                   title="Thêm tác phẩm"
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#3a3546]"
                 >
@@ -800,12 +875,17 @@ export function AdminArtworkManager({
             )}
           </header>
           <div className={styles.workspace}>
+        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={publicEvents} departments={departments} />}
+        {isAdmin && activeTab === "REPORTS" && <AdminReports events={publicEvents} />}
 
         {/* =============================================================== */}
         {/* TAB 1: ARTWORKS & MODERATION                                    */}
         {/* =============================================================== */}
         {activeTab === "ARTWORKS" && (
           <div className="space-y-4">
+            {!isAdmin && <p className="text-sm text-[var(--subtle)]">
+              {departments.length ? "Khoa phụ trách · "+departments.map(d=>d.name).join(" · ") : "Chưa được phân công khoa. Vui lòng liên hệ quản trị viên."}
+            </p>}
             <dl className={styles.stats}>
               {[
                 { label: "Chờ duyệt", count: counts.pending, icon: Clock, color: "#e99024" },
@@ -833,9 +913,15 @@ export function AdminArtworkManager({
                 options={[
                   { value: "ALL", label: "Tất cả sự kiện" },
                   { value: "NONE", label: "Chưa gắn sự kiện" },
-                  ...events.map(ev => ({ value: ev.id, label: ev.name })),
+                  ...publicEvents.map(ev => ({ value: ev.id, label: ev.name })),
                 ]}
               />
+              <GalleryCombobox label="Lọc theo khoa" variant="filter" value={departmentFilter} onChange={setDepartmentFilter}
+                options={[
+                  {value:"ALL",label:"Tất cả khoa"},
+                  ...departments.map(d=>({value:d.id,label:d.name})),
+                  ...(isAdmin && artworks.some(a=>!a.department_id) ? [{value:"NONE",label:"Chưa gắn khoa"}] : []),
+                ]}/>
               <GalleryCombobox label="Lọc theo trạng thái" variant="filter"
                 value={statusFilter} onChange={value => setStatusFilter(value as StatusFilter)}
                 options={[
@@ -852,6 +938,7 @@ export function AdminArtworkManager({
                   { value: "IMAGE", label: `Ảnh đơn (${formatCounts.IMAGE})` },
                   { value: "COLLECTION", label: `Bộ sưu tập (${formatCounts.COLLECTION})` },
                   { value: "VIDEO", label: `Video (${formatCounts.VIDEO})` },
+                  { value: "PROJECT", label: `Dự án (${formatCounts.PROJECT})` },
                 ]} />
               {teacherQrEvent && (
                 <button
@@ -927,7 +1014,7 @@ export function AdminArtworkManager({
                                   </div>
                                   <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#6e6d7a]">
                                     <span>
-                                      {art.media_type === "VIDEO"
+                                      {art.project ? PROJECT_LABELS[art.project.kind] + " · " + (art.project.members.length+1) + " thành viên" : art.media_type === "VIDEO"
                                         ? "Video YouTube"
                                         : (art.images?.length ?? 0) > 1
                                           ? `Bộ sưu tập · ${art.images!.length} ảnh`
@@ -956,7 +1043,7 @@ export function AdminArtworkManager({
                                 {art.theme_suggestion && <p className="text-xs text-amber-800">Đề xuất: {art.theme_suggestion}</p>}
                               </div>
                               <div className="mt-0.5 text-[11.5px] text-[#6e6d7a]">
-                                {[art.student_id, art.class_name]
+                                {[art.student_id, departments.find(d => d.id === art.department_id)?.name, art.class_name]
                                   .filter(Boolean)
                                   .join(" · ") || "—"}
                               </div>
@@ -991,11 +1078,12 @@ export function AdminArtworkManager({
                                   <>
                                     <button
                                       type="button"
+                                      disabled={reviewClosed(art)}
                                       onClick={() => openApproveModal(art)}
-                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full disabled:opacity-60 disabled:cursor-not-allowed bg-emerald-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
                                     >
                                       <Check className="h-3.5 w-3.5" />
-                                      <span>Duyệt</span>
+                                      <span>{reviewClosed(art) ? "Hết hạn duyệt" : "Duyệt"}</span>
                                     </button>
                                     <button
                                       type="button"
@@ -1076,6 +1164,11 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {/* TAB 2: EVENTS (ADMIN ONLY)                                      */}
         {/* =============================================================== */}
+        {activeTab === "DEPARTMENTS" && isAdmin && (
+          <AdminDepartments items={departments} onSave={item => {
+            setDepartments(prev => [...prev.filter(d => d.id !== item.id), item].sort((a,b) => a.name.localeCompare(b.name, "vi")));
+          }} />
+        )}
         {activeTab === "LOCATIONS" && isAdmin && (
           <AdminLocationsPanel locations={locations} artworks={artworks} onSaved={(place, removed) => {
             const previous = locations.find(item => item.id === place.id);
@@ -1089,10 +1182,11 @@ export function AdminArtworkManager({
             showToast(removed ? "Đã xóa nơi trưng bày." : "Đã lưu nơi trưng bày.");
           }} />
         )}
-        {activeTab === "THEMES" && isAdmin && <AdminThemesPanel themes={themes} artworks={artworks} onRefresh={refreshAll} />}
+        {activeTab === "THEMES" && isAdmin && <AdminThemesPanel departments={departments} themes={themes} artworks={artworks} onRefresh={refreshAll} />}
 
         {activeTab === "EVENTS" && isAdmin && (
           <AdminEventsPanel
+            departments={departments}
             events={events}
             artworks={artworks}
             onEventsChange={setEvents}
@@ -1106,7 +1200,7 @@ export function AdminArtworkManager({
         {/* =============================================================== */}
         {activeTab === "USERS" && isAdmin && (
           <AdminUsersPanel
-            users={users}
+            departments={departments} users={users}
             onUsersChange={setUsers}
             onNotify={showToast}
           />
@@ -1157,10 +1251,14 @@ export function AdminArtworkManager({
                     : ""}
                 </div>
               </div>
+              <AuthorIdentityWarning studentId={normalizeStudentId(approvingTarget.student_id)}
+                currentName={approvingTarget.author_name}
+                otherNames={conflictingAuthorNames(artworks,approvingTarget)} />
               <ReviewMedia art={approvingTarget} />
+              <ProjectInfo art={approvingTarget} />
               <p className="text-sm">{themes.filter(t=>approvingTarget.theme_ids.includes(t.id)).map(t=>t.name).join(" · ")}</p>
               {approvingTarget.theme_suggestion && (isAdmin && approvingTarget.status==="PENDING" ?
-                <ThemeResolution art={approvingTarget} themes={themes} onResolved={refreshAll} /> :
+                <ThemeResolution departments={departments} art={approvingTarget} themes={themes} onResolved={refreshAll} /> :
                 <p className="text-sm text-amber-800">Đề xuất “{approvingTarget.theme_suggestion}” cần được quản trị viên xử lý trước khi duyệt.</p>)}
               <LocationSelect locations={locations} value={approveLocation} onChange={setApproveLocation} required />
 
@@ -1340,7 +1438,7 @@ export function AdminArtworkManager({
           <div className="flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#e7e7e9] px-6 py-4">
               <h3 className="text-[16px] font-bold text-[#0d0c22]">
-                {editingArtwork ? "Chỉnh sửa tác phẩm" : "Thêm tác phẩm mới"}
+                {form.media_type === "PROJECT" ? (editingArtwork ? "Chỉnh sửa dự án" : "Thêm dự án") : editingArtwork ? "Chỉnh sửa tác phẩm" : "Thêm tác phẩm mới"}
               </h3>
               <button
                 type="button"
@@ -1361,10 +1459,31 @@ export function AdminArtworkManager({
                 </div>
               )}
 
-              <FormatPicker value={form.media_type} onChange={media_type => {
+              <div className={departments.length ? "grid min-w-0 gap-3 sm:grid-cols-2" : ""}>
+                <div>
+                  <label className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]">
+                    Sự kiện{form.media_type === "PROJECT" && " *"}
+                  </label>
+                  <GalleryCombobox label="Sự kiện" required={form.media_type === "PROJECT"} value={form.event_id}
+                    onChange={event_id => setForm(f => ({ ...f, event_id, ...changeDepartment(departments, themes, events.find(ev => ev.id === event_id)?.department_ids, f.department_id, f) }))}
+                    options={[
+                      { value: "", label: "Triển lãm chung (không gắn sự kiện)" },
+                      ...publicEvents.map(ev => ({ value: ev.id, label: ev.name })),
+                    ]}
+                  />
+                </div>
+
+                <DepartmentPicker items={departments} scope={events.find(e => e.id === form.event_id)?.department_ids} value={form.department_id}
+                  onChange={id => setForm(f => ({ ...f, ...changeDepartment(departments, themes, events.find(e => e.id === f.event_id)?.department_ids, id, f) }))} />
+              </div>
+              {!departments.length && isAdmin && <p className="text-xs text-[#6e6d7a]">Để nhận Website hoặc App, hãy thêm khoa và bật Dự án công nghệ trong Quản lý khoa.</p>}
+              <FormatPicker allowed={departments.find(d => d.id === form.department_id)?.forms} value={form.media_type} onChange={media_type => {
                 setFormError(null);
                 setForm(f => ({ ...f, media_type }));
               }} />
+              {editingArtwork?.project && form.media_type !== "PROJECT" && <p className="text-sm text-amber-800">Khi đổi hình thức và lưu, thông tin dự án và thành viên sẽ bị xóa.</p>}
+              {form.media_type === "PROJECT" && <ProjectFields value={form.project}
+                onChange={project => setForm(f => ({...f,project}))} />}
               {form.media_type === "VIDEO" ? (
                 <div className="space-y-2.5">
                   <label className="block text-[12.5px] font-semibold text-[#0d0c22]">
@@ -1407,7 +1526,7 @@ export function AdminArtworkManager({
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  {form.media_type === "COLLECTION" ? "Tên bộ sưu tập" : "Tên tác phẩm"} *
+                  {form.media_type === "PROJECT" ? "Tên dự án" : form.media_type === "COLLECTION" ? "Tên bộ sưu tập" : "Tên tác phẩm"} *
                 </label>
                 <input
                   type="text"
@@ -1423,7 +1542,7 @@ export function AdminArtworkManager({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    Sinh viên thực hiện *
+                    {form.media_type === "PROJECT" ? "Người đại diện" : "Sinh viên thực hiện"} *
                   </label>
                   <input
                     type="text"
@@ -1437,11 +1556,13 @@ export function AdminArtworkManager({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                    MSSV
+                    MSSV{form.media_type === "PROJECT" || !editingArtwork || normalizeStudentId(editingArtwork.student_id) ? " *" : " (bài cũ)"}
                   </label>
                   <input
                     type="text"
                     value={form.student_id}
+                    required={form.media_type === "PROJECT" || !editingArtwork || Boolean(normalizeStudentId(editingArtwork.student_id))}
+                    onBlur={()=>setForm(f=>({...f,student_id:normalizeStudentId(f.student_id)}))}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, student_id: e.target.value }))
                     }
@@ -1449,23 +1570,16 @@ export function AdminArtworkManager({
                   />
                 </div>
                 <div className="col-span-full">
-                  {editingArtwork?.theme_suggestion && <p className="mb-2 text-sm text-amber-800">Đề xuất “{editingArtwork.theme_suggestion}”. Chọn chủ đề có sẵn để thay thế hoặc tạo mới trong mục Quản lý chủ đề.</p>}
-                  <ThemePicker themes={themes} allowOther={false} value={form.selection}
-                    onChange={selection=>setForm(f=>({...f,selection}))} />
+                  <AuthorIdentityWarning studentId={normalizeStudentId(form.student_id)}
+                    currentName={form.author_name}
+                    otherNames={conflictingAuthorNames(artworks,{...form,id:editingArtwork?.id})} />
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Sự kiện
-                </label>
-                <GalleryCombobox label="Sự kiện" value={form.event_id}
-                  onChange={event_id => setForm(f => ({ ...f, event_id }))}
-                  options={[
-                    { value: "", label: "Triển lãm chung (không gắn sự kiện)" },
-                    ...events.map(ev => ({ value: ev.id, label: ev.name })),
-                  ]}
-                />
+              <div className="min-w-0">
+                {editingArtwork?.theme_suggestion && <p className="mb-2 text-sm text-amber-800">Đề xuất “{editingArtwork.theme_suggestion}”. Chọn chủ đề có sẵn để thay thế hoặc tạo mới trong mục Quản lý chủ đề.</p>}
+                <ThemePicker themes={themes.filter(t => appliesToDepartment(t,form.department_id))} allowOther={false} value={form.selection}
+                  onChange={selection=>setForm(f=>({...f,selection}))} />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1525,10 +1639,11 @@ export function AdminArtworkManager({
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-[#0d0c22]">
-                  Mô tả ý tưởng
+                  {form.media_type === "PROJECT" ? "Mô tả dự án *" : "Mô tả ý tưởng"}
                 </label>
                 <textarea
                   rows={3}
+                  required={form.media_type === "PROJECT"}
                   value={form.concept_description}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -1539,6 +1654,9 @@ export function AdminArtworkManager({
                   className="w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] p-3 text-[13.5px] outline-none focus:border-[#0d0c22] focus:bg-white"
                 />
               </div>
+
+              {form.media_type === "PROJECT" && <ProjectMembers value={form.project}
+                onChange={project => setForm(f => ({...f,project}))} />}
 
               <div className="flex items-center justify-end gap-2 border-t border-[#e7e7e9] pt-4">
                 <button
@@ -1555,7 +1673,7 @@ export function AdminArtworkManager({
                 >
                   {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>
-                    {editingArtwork ? "Lưu cập nhật" : "Lưu tác phẩm"}
+                    {editingArtwork ? "Lưu cập nhật" : form.media_type === "PROJECT" ? "Lưu dự án" : "Lưu tác phẩm"}
                   </span>
                 </button>
               </div>

@@ -47,7 +47,7 @@ export async function POST() {
         status: "PUBLISHED",
         exhibit_mode: "EXHIBITED",
         exhibit_location_note: locations.find(l => l.active && l.name === item.location)?.name ?? null,
-        vote_count: item.votesCount,
+        vote_count: 0,
       });
 
       if (!error) insertedCount += 1;

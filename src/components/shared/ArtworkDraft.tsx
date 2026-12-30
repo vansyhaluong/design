@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AdminArtworkRecord } from "@/types/database";
-import { MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_BYTES } from "@/lib/artwork-collection-limits";
+import {
+  MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_BYTES, MAX_COLLECTION_TOTAL_MB, MAX_IMAGE_BYTES, MAX_IMAGE_MB,
+} from "@/lib/artwork-collection-limits";
 import { ImageEditor, type Format } from "./ArtworkFormatViews";
 
 
 export function formatOf(art: AdminArtworkRecord): Format {
+  if (art.project) return "PROJECT";
   if (art.media_type === "VIDEO") return "VIDEO";
   return (art.images?.length ?? 0) > 1 ? "COLLECTION" : "IMAGE";
 }
@@ -52,12 +55,12 @@ export function useArtworkDraft(mode: Format, error: (msg: string | null) => voi
     const incoming = Array.from(files);
     const prior = single ? [] : items;
     if (single && incoming.length !== 1) return error("Tác phẩm đơn chỉ nhận 1 ảnh.");
-    if (incoming.length + prior.length > MAX_COLLECTION_IMAGES) return error("Một bộ sưu tập tối đa 8 ảnh.");
-    if (incoming.some(f => !f.type.startsWith("image/") || !f.size || f.size > 15 * 1024 * 1024))
-      return error("Chọn tệp ảnh hợp lệ, tối đa 15 MB mỗi ảnh.");
+    if (incoming.length + prior.length > MAX_COLLECTION_IMAGES) return error(`Mỗi bài nộp có tối đa ${MAX_COLLECTION_IMAGES} ảnh.`);
+    if (incoming.some(f => !f.type.startsWith("image/") || !f.size || f.size > MAX_IMAGE_BYTES))
+      return error(`Chọn tệp ảnh hợp lệ, tối đa ${MAX_IMAGE_MB} MB mỗi ảnh.`);
     const total = prior.reduce((n,i) => n + (i.kind === "new" ? i.file.size : 0), 0);
     if (total + incoming.reduce((n,f) => n + f.size, 0) > MAX_COLLECTION_TOTAL_BYTES)
-      return error("Tổng dung lượng ảnh tối đa 60 MB.");
+      return error(`Tổng dung lượng ảnh tối đa ${MAX_COLLECTION_TOTAL_MB} MB.`);
     const additions = incoming.map(file => {
       const url = URL.createObjectURL(file);
       urls.current.add(url);
@@ -74,12 +77,13 @@ export function useArtworkDraft(mode: Format, error: (msg: string | null) => voi
   function append(fd: FormData) {
     if (mode === "VIDEO") return;
     if (single && !visible.length) throw new Error("Vui lòng chọn ảnh tác phẩm.");
-    if (!single && visible.length < 2) throw new Error("Bộ sưu tập cần ít nhất 2 ảnh.");
+    if (mode === "PROJECT" && !visible.length) throw new Error("Vui lòng chọn ít nhất một ảnh giao diện.");
+    if (mode === "COLLECTION" && visible.length < 2) throw new Error("Bộ sưu tập cần ít nhất 2 ảnh.");
     fd.set("image_plan", JSON.stringify(visible.map(item => {
       if (item.kind === "new") fd.set("image_file_" + item.key, item.file);
       return {
         kind: item.kind, key: item.key, id: item.kind === "existing" ? item.id : undefined,
-        title: single ? "" : item.title, caption: single ? "" : item.caption,
+        title: mode === "COLLECTION" ? item.title : "", caption: mode === "COLLECTION" ? item.caption : "",
       };
     })));
   }
@@ -88,7 +92,7 @@ export function useArtworkDraft(mode: Format, error: (msg: string | null) => voi
     append,
     editor: <>
       {single && items.length > 1 && <p className="text-sm text-amber-800">Khi lưu tác phẩm đơn, chỉ ảnh đang hiển thị được giữ lại.</p>}
-      <ImageEditor single={single} items={visible} onAdd={add} onMove={move}
+      <ImageEditor project={mode === "PROJECT"} single={single} items={visible} onAdd={add} onMove={move}
         onRemove={index => replace(single ? [] : items.filter((_,i) => i !== index))}
         onText={(index, patch) => setItems(items.map((item,i) => i === index ? {...item, ...patch} : item))}
         onPreview={() => setPreview(!preview)}

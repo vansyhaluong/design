@@ -1,4 +1,4 @@
-import { coverPreviews, type Theme } from "@/lib/themes";
+import { appliesToDepartment, coverPreviews, type Theme } from "@/lib/themes";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 export type BentoVariant = "hero" | "wide" | "standard";
@@ -20,11 +20,13 @@ export interface ExhibitionTheme {
   thumbnails: ThemeThumbnail[];
 }
 
-export function galleryThemes(themes: Theme[], artworks: GalleryArtwork[]): ExhibitionTheme[] {
+export type PublicTheme = Pick<Theme, "id" | "name" | "covers" | "department_ids">;
+
+export function galleryThemes(themes: PublicTheme[], artworks: Pick<GalleryArtwork, 'id' | 'imageUrl' | 'themeIds' | 'mediaType'>[], departmentId?: string): ExhibitionTheme[] {
   const library = new Map(artworks.map(a => [a.id, a.imageUrl]));
   return themes.flatMap(theme => {
     const members = artworks.filter(a => a.themeIds?.includes(theme.id));
-    if (!theme.active || !members.length) return [];
+    if (!members.length || (departmentId && !appliesToDepartment(theme, departmentId))) return [];
     const automatic = members.sort((a,b) => Number(a.mediaType === "VIDEO") - Number(b.mediaType === "VIDEO")).map(a => a.imageUrl);
     const thumbnails = coverPreviews(theme.covers, library, automatic).map(imageUrl => ({imageUrl, alt: theme.name}));
     return thumbnails.length ? [{id:theme.id, label:theme.name, thumbnails}] : [];

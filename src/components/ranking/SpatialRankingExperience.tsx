@@ -1,10 +1,12 @@
 "use client";
 
+import { useExhibitionOpening } from "@/hooks/useExhibitionOpening";
+
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { EventAwards } from "@/components/shared/EventAwards";
 import { useSearchParams } from "next/navigation";
 import { rankingStatus, resolveRankingEvent } from "@/lib/events";
-import { rankedEntries, rankingHref } from "@/lib/ranking";
+import { eventStandings, rankedEntries, rankingHref } from "@/lib/ranking";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 import {
@@ -32,7 +34,8 @@ import {
 } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 import type { ExhibitionEvent } from "@/types/database";
-import { CollectionBadge, CollectionVoteNote, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
+import { authorCredit } from "@/lib/public-project";
+import { ArtworkFormatBadge, VoteScopeNote, quickVoteProps, voteLabel, votePhase } from "@/components/shared/ArtworkVote";
 import { useArtworkVoting } from "@/hooks/useArtworkVoting";
 import { useClientNow } from "@/hooks/useClientNow";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
@@ -81,6 +84,7 @@ export function SpatialRankingExperience({
 }: SpatialRankingExperienceProps) {
   const isDark = useGalleryDarkMode();
   const clientNowMs = useClientNow(15000);
+  useExhibitionOpening(events, clientNowMs);
   const requestedEvent = useSearchParams().get("event");
   const selectedEvent = resolveRankingEvent(events, requestedEvent, clientNowMs);
   const selectedEventId = selectedEvent?.id ?? "ALL";
@@ -110,14 +114,22 @@ export function SpatialRankingExperience({
     [toggleVote]
   );
 
+  const [department,setDepartment] = useState("ALL");
+  const snapshot = eventStandings(selectedEvent);
+  const standings = useMemo(()=>rankedEntries(artworks, selectedEventId, getDisplayVotes, snapshot),
+    [artworks, selectedEventId, getDisplayVotes, snapshot]);
+  const departmentOptions = [...new Map(standings.flatMap(({artwork:a}) =>
+    a.departmentId && a.departmentName ? [[a.departmentId,a.departmentName] as const] : []
+  ))].map(([value,label])=>({value,label}));
+  const scope = departmentOptions.some(d=>d.value===department) ? department : "ALL";
   const rankedList = useMemo<RankedEntry[]>(() =>
-    rankedEntries(artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results).slice(0, 10)
+    standings.filter(entry=>scope==="ALL" || entry.artwork.departmentId===scope).slice(0, 10)
       .map(entry => ({
         ...entry,
         isLiked: Boolean(likedIds[entry.artwork.id]),
         rgb: parseRgbFromGlow(entry.artwork.glowColor),
       })),
-    [artworks, selectedEventId, likedIds, getDisplayVotes, selectedEvent?.award_results]);
+    [standings, scope, likedIds]);
 
   const count = rankedList.length;
   const maxProgress = Math.max(0, count - 1);
@@ -183,6 +195,11 @@ export function SpatialRankingExperience({
 
   function selectEvent(id: string) {
     window.history.replaceState(null, "", rankingHref(id));
+    selectDepartment("ALL");
+  }
+
+  function selectDepartment(id:string) {
+    setDepartment(id);
     setActiveIndex(0);
     setFocusedIndex(null);
     setIsAutoTouring(false);
@@ -586,6 +603,13 @@ export function SpatialRankingExperience({
           <div className="gallery-controls hidden lg:block">{profileSlot}</div>
         </div>
       </header>
+      {departmentOptions.length>0 && (
+        <div data-ui-overlay className="fixed left-4 top-[78px] z-30 w-[min(46vw,228px)] sm:left-6">
+          <GalleryCombobox label="Lọc thứ hạng chung theo khoa" variant="filter" className="w-full"
+            value={scope} onChange={selectDepartment} onOpenChange={setIsEventMenuOpen}
+            options={[{value:"ALL",label:"Tất cả khoa"},...departmentOptions]}/>
+        </div>
+      )}
       {selectedEvent && (
         <div data-ui-overlay className="fixed top-[78px] right-4 z-30 sm:right-6">
           <EventAwards key={selectedEvent.id} event={selectedEvent} artworks={artworks}/>
@@ -756,12 +780,12 @@ export function SpatialRankingExperience({
 
                   {/* Bottom Artwork Metadata */}
                   <div className="absolute inset-x-0 bottom-0 z-10 p-4">
-                    <CollectionBadge artwork={entry.artwork} overlay />
+                    <ArtworkFormatBadge artwork={entry.artwork} overlay />
                     <p className="truncate text-[15.5px] font-semibold tracking-[-0.015em] text-white">
                       {entry.artwork.title}
                     </p>
                     <p className="mt-0.5 truncate text-[12px] font-normal text-white/75">
-                      {[entry.artwork.studentName, entry.artwork.studentClass, entry.artwork.category].filter(Boolean).join(" · ")}
+                      {[authorCredit(entry.artwork), entry.artwork.studentClass, entry.artwork.category].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
@@ -803,9 +827,9 @@ export function SpatialRankingExperience({
               {displayEntry.rank === 1 && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
               )}
-              <span>Hạng {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? count}</span>
+              <span>{scope==="ALL" ? "Hạng" : "Hạng chung"} {String(displayEntry.rank).padStart(2, "0")} / {snapshot?.length ?? standings.length}</span>
             </span>
-            <CollectionBadge artwork={displayEntry.artwork} overlay={isDark} />
+            <ArtworkFormatBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>
 
           <h1
@@ -820,7 +844,7 @@ export function SpatialRankingExperience({
               isDark ? "text-white/65" : "text-[#7b7194]"
             }`}
           >
-            {displayEntry.artwork.studentName} ·{" "}
+            {authorCredit(displayEntry.artwork)} ·{" "}
             {[displayEntry.artwork.studentClass, displayEntry.artwork.category].filter(Boolean).join(" · ")}
           </p>
           <p
@@ -847,7 +871,7 @@ export function SpatialRankingExperience({
                         ? "cursor-not-allowed bg-white/10 text-white/45"
                         : "cursor-not-allowed bg-black/[0.06] text-[#98959f]"
                       : displayEntry.isLiked
-                        ? "cursor-pointer bg-[#ea4c89] text-white shadow-[0_6px_18px_rgba(234,76,137,0.38)] active:scale-95"
+                        ? "cursor-pointer bg-[#be2860] text-white shadow-[0_6px_18px_rgba(190,40,96,0.25)] active:scale-95"
                         : isDark
                           ? "cursor-pointer bg-white text-[#0d0c22] hover:bg-white/90 active:scale-95"
                           : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-95"
@@ -869,8 +893,8 @@ export function SpatialRankingExperience({
             <button
               type="button"
               onClick={() => setLightboxArtworkId(displayEntry.artwork.id)}
-              title="Xem chi tiết tác phẩm"
-              aria-label="Xem chi tiết tác phẩm"
+              title={displayEntry.artwork.project ? "Xem chi tiết dự án" : "Xem chi tiết tác phẩm"}
+              aria-label={displayEntry.artwork.project ? "Xem chi tiết dự án" : "Xem chi tiết tác phẩm"}
               className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 isDark
                   ? "bg-white/10 text-white hover:bg-white/20"
@@ -881,7 +905,7 @@ export function SpatialRankingExperience({
             </button>
           </div>
 
-          <CollectionVoteNote artwork={displayEntry.artwork} dark={isDark} />
+          <VoteScopeNote artwork={displayEntry.artwork} dark={isDark} />
 
           {focusedEntry && (
             <button
@@ -1136,7 +1160,7 @@ export function SpatialRankingExperience({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <CollectionBadge artwork={entry.artwork} />
+                      <ArtworkFormatBadge artwork={entry.artwork} />
                       <p className="truncate text-[13px] font-semibold">
                         {entry.artwork.title}
                       </p>
@@ -1145,7 +1169,7 @@ export function SpatialRankingExperience({
                           isDark ? "text-white/55" : "text-[#6e6d7a]"
                         }`}
                       >
-                        {entry.artwork.studentName} · {entry.artwork.category}
+                        {authorCredit(entry.artwork)} · {entry.artwork.category}
                       </p>
                     </div>
 

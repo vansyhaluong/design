@@ -1,15 +1,20 @@
 "use client";
 
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
+import { latestApprovedAuthor, normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { AwardBadges } from "@/components/shared/EventAwards";
 
 import { GalleryThemeToggle } from "@/components/shared/GalleryThemeToggle";
 import { ReviewBell } from "@/components/shared/ReviewBell";
 
 import { FormatPicker, type Format } from "@/components/shared/ArtworkFormatViews";
+import { appendProject, emptyProject, PROJECT_LABELS, type Project } from "@/lib/project";
+import { ProjectFields, ProjectMembers, ProjectInfo } from "@/components/shared/ProjectFields";
+import { DepartmentPicker, changeDepartment } from "@/components/shared/DepartmentPicker";
+import { submissionError, type Department } from "@/lib/departments";
 import { formatOf, useArtworkDraft } from "@/components/shared/ArtworkDraft";
 import { ThemePicker } from "@/components/submissions/ThemePicker";
-import { readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
+import { appliesToDepartment, scopedSelection, readSelection, type Theme, type ThemeSelection } from "@/lib/themes";
 
 import {
   useCallback,
@@ -47,7 +52,7 @@ import {
 } from "lucide-react";
 import { ArtworkQrModal } from "@/components/shared/ArtworkQrModal";
 
-import { getEventPhase } from "@/lib/events";
+import { receiving } from "@/lib/events";
 import { useClientNow } from "@/hooks/useClientNow";
 import type {
   AdminArtworkRecord,
@@ -55,6 +60,8 @@ import type {
   AuthUser,
   ExhibitionEvent,
 } from "@/types/database";
+
+const submissionColumns = "lg:grid-cols-[minmax(0,416px)_minmax(0,1fr)] lg:gap-x-6";
 
 const reviewDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -100,6 +107,7 @@ function ReviewHistory({ reviews, decisionId }: { reviews: ArtworkReview[]; deci
 }
 
 interface MyArtworksStudioProps {
+  departments: Department[];
   decisionId?: string;
   openSubmission?: boolean;
   initialEventId?: string;
@@ -110,18 +118,21 @@ interface MyArtworksStudioProps {
 }
 
 interface SubmissionFormState {
+  department_id: string;
   event_id: string;
   title: string;
   author_name: string;
   student_id: string;
   selection: ThemeSelection;
   concept_description: string;
+  project: Project;
   media_type: Format;
   youtube_url: string;
 }
 
 
 export function MyArtworksStudio({
+  departments,
   decisionId,
   openSubmission = false,
   initialEventId,
@@ -134,50 +145,53 @@ export function MyArtworksStudio({
     useState<AdminArtworkRecord[]>(initialArtworks);
   const initialEdit = decisionId ? initialArtworks.find(art =>
     art.status === "REJECTED" && art.reviews?.[0]?.id === decisionId &&
-    initialEvents.some(event => event.id === art.event_id && event.phase === "ACTIVE")
+    initialEvents.some(event => event.id === art.event_id && receiving(event, null))
   ) : undefined;
   const [editingArtwork, setEditingArtwork] =
     useState<AdminArtworkRecord | null>(initialEdit ?? null);
   const [qrTarget, setQrTarget] = useState<AdminArtworkRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const clientNowMs = useClientNow();
+  const clientNowMs = useClientNow(5000);
   const activeEvents = useMemo(
     () =>
-      initialEvents.filter((ev) =>
-        clientNowMs !== null
-          ? getEventPhase(ev.starts_at, ev.ends_at, clientNowMs) === "ACTIVE"
-          : ev.phase === "ACTIVE"
-      ),
+      initialEvents.filter(ev => receiving(ev, clientNowMs)),
     [initialEvents, clientNowMs]
   );
 
 
+  const approvedAuthor = useMemo(() => latestApprovedAuthor(initialArtworks, user.id), [initialArtworks, user.id]);
   const buildEmptyForm = useCallback(
     (): SubmissionFormState => ({
+      department_id: "",
       event_id: activeEvents[0]?.id ?? "",
       title: "",
-      author_name: user.full_name || "",
-      student_id: "",
+      author_name: approvedAuthor?.author_name ?? user.full_name ?? "",
+      student_id: approvedAuthor?.student_id ?? "",
       selection: {theme_ids: [], theme_suggestion: null},
       concept_description: "",
+      project: emptyProject,
       media_type: "IMAGE",
       youtube_url: "",
     }),
-    [activeEvents, user.full_name]
+    [activeEvents, approvedAuthor, user.full_name]
   );
 
   const requestedEvent = initialEventId
     ? activeEvents.find(event => event.id === initialEventId)
     : activeEvents[0];
   function editForm(art: AdminArtworkRecord): SubmissionFormState {
+    const department_id = submissionError(departments, activeEvents.find(ev => ev.id === art.event_id)?.department_ids,
+        art.department_id ?? "", formatOf(art)) ? "" : art.department_id ?? "";
     return {
       event_id: art.event_id ?? activeEvents[0]?.id ?? "",
       title: art.title,
       author_name: art.author_name,
       student_id: art.student_id ?? "",
-      selection: {theme_ids: art.theme_ids.filter(id => themes.some(t=>t.id===id)),theme_suggestion: art.theme_suggestion ?? null},
+      selection: scopedSelection(themes, {theme_ids:art.theme_ids,theme_suggestion:art.theme_suggestion ?? null}, department_id),
       concept_description: art.concept_description ?? "",
+      department_id,
+      project: art.project ?? emptyProject,
       media_type: formatOf(art),
       youtube_url: art.youtube_url ?? "",
     };
@@ -189,6 +203,8 @@ export function MyArtworksStudio({
   }));
 
   const selectedEvent = activeEvents.find(event => event.id === form.event_id);
+  const allowed = departments.find(d => d.id === form.department_id)?.forms;
+  const issue = submissionError(departments, selectedEvent?.department_ids, form.department_id, form.media_type);
   const [previewUrl, setPreviewUrl] = useState<string | null>(initialEdit?.media_type === "VIDEO" ? initialEdit.cover_image_url : null);
 
   const [isResolvingYt, setIsResolvingYt] = useState(false);
@@ -323,11 +339,18 @@ export function MyArtworksStudio({
     setFormError(null);
 
     if (!form.event_id) {
-      setFormError("Vui lòng chọn sự kiện đang diễn ra.");
+      setFormError("Vui lòng chọn sự kiện đang nhận bài.");
       return;
     }
+    if (issue) return setFormError(issue);
     if (!form.title.trim() || !form.author_name.trim()) {
       setFormError("Vui lòng nhập Tên tác phẩm và Họ tên sinh viên.");
+      return;
+    }
+    const studentId = normalizeStudentId(form.student_id);
+    const idError = studentIdError(studentId);
+    if (idError) {
+      setFormError(idError);
       return;
     }
     if (form.media_type === "VIDEO" && !form.youtube_url.trim()) {
@@ -338,15 +361,17 @@ export function MyArtworksStudio({
     setIsSubmitting(true);
     try {
       const fd = new FormData();
+      fd.set("department_id", form.department_id);
       fd.set("event_id", form.event_id);
       fd.set("title", form.title.trim());
       fd.set("author_name", form.author_name.trim());
-      fd.set("student_id", form.student_id.trim());
+      fd.set("student_id", studentId);
       const selection = readSelection(form.selection, true);
       for (const id of selection.theme_ids) fd.append("theme_ids",id);
       if (selection.theme_suggestion) fd.set("theme_suggestion",selection.theme_suggestion);
       fd.set("concept_description", form.concept_description.trim());
       fd.set("media_type", form.media_type);
+      if (form.media_type === "PROJECT") appendProject(fd, form.project);
       if (form.media_type === "VIDEO") {
         fd.set("youtube_url", form.youtube_url.trim());
       } else {
@@ -439,7 +464,7 @@ export function MyArtworksStudio({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <ReviewBell key={user.id} authorId={user.id} />
+            {user.role !== "ADMIN" && <ReviewBell key={user.id} authorId={user.id} />}
             <GalleryThemeToggle />
             <Link
               href="/ranking"
@@ -463,21 +488,9 @@ export function MyArtworksStudio({
       </header>
 
       <main className="mx-auto max-w-[1160px] px-5 pt-8 pb-20 sm:px-8">
-        {/* Page Heading + Active Event Banner */}
-        <div className="flex flex-col justify-between gap-4 border-b border-[#e7e7e9] pb-6 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[#0d0c22]">
-              Tác phẩm của bạn
-            </h1>
-            <p className="mt-1 text-[14px] text-[#6e6d7a]">
-              Nộp tác phẩm đơn, bộ sưu tập hoặc video YouTube theo sự kiện đang mở. Mã QR sẽ
-              được cấp tự động ngay khi Admin hoặc Giáo viên duyệt bài.
-            </p>
-          </div>
-          <div className="text-[12.5px] text-[#6e6d7a]">
-            Đang đăng nhập: <strong className="text-[#0d0c22]">{user.email}</strong>
-          </div>
-        </div>
+        <h1 className="border-b border-[#e7e7e9] pb-4 text-[28px] font-bold tracking-[-0.025em] text-[#0d0c22]">
+          Tác phẩm của bạn
+        </h1>
 
         {/* Active Events Notice */}
         {initialEventId && !requestedEvent && activeEvents.length > 0 && (
@@ -537,7 +550,9 @@ export function MyArtworksStudio({
               const isPublished = art.status === "PUBLISHED";
               const isPending = art.status === "PENDING";
               const isRejected = art.status === "REJECTED";
-              const canEdit = isPending || isRejected;
+              const canEdit = (isPending || isRejected) && (!art.event_id || activeEvents.some(e => e.id === art.event_id));
+              const exhibition = initialEvents.find(e => e.id === art.event_id);
+              const waiting = exhibition && (clientNowMs === null ? exhibition.phase === "UPCOMING" : clientNowMs < Date.parse(exhibition.starts_at));
 
               return (
                 <article
@@ -552,10 +567,10 @@ export function MyArtworksStudio({
                       alt={art.title}
                       className="h-full w-full object-cover"
                     />
-                    {(art.images?.length ?? 0) > 1 && (
+                    {(art.project || (art.images?.length ?? 0) > 1) && (
                       <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#0d0c22]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
                         <Images className="h-3 w-3" />
-                        Bộ sưu tập · {art.images!.length} ảnh
+                        {art.project ? PROJECT_LABELS[art.project.kind] : "Bộ sưu tập"} · {art.images?.length || 1} ảnh
                       </span>
                     )}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -608,6 +623,10 @@ export function MyArtworksStudio({
                       </p>
 
                       <p className="mt-1 text-xs text-[#524b63]">{themes.filter(t=>art.theme_ids.includes(t.id)).map(t=>t.name).join(" · ")}</p>
+                      {art.project && <details className="mt-2 text-xs">
+                        <summary className="cursor-pointer py-1 font-medium text-[#524b63]">Thông tin dự án</summary>
+                        <ProjectInfo art={art} />
+                      </details>}
                       {art.theme_suggestion && <p className="mt-1 text-xs text-amber-800">Đề xuất: {art.theme_suggestion}</p>}
                       {isPublished && (
                         <div className="mt-3 flex items-center justify-between rounded-xl bg-[#faf9fb] px-3 py-2 text-[12px]">
@@ -644,7 +663,9 @@ export function MyArtworksStudio({
 
                     {/* Footer actions */}
                     <div className="mt-4 flex items-center gap-2 border-t border-[#f3f3f6] pt-3">
-                      {isPublished && art.qr_token && (
+                      {isPublished && waiting && <span className="text-xs text-[#6e6d7a]">Trưng bày từ {new Date(exhibition.starts_at).toLocaleString("vi-VN")}</span>}
+                      {!canEdit && (isPending || isRejected) && <span className="text-xs text-[#6e6d7a]">Ngoài thời gian nhận bài</span>}
+                      {isPublished && !waiting && art.qr_token && (
                         <>
                           <button
                             type="button"
@@ -727,7 +748,7 @@ export function MyArtworksStudio({
                   id="submission-dialog-title"
                   className="truncate text-[16px] font-bold tracking-[-0.015em] text-[#0d0c22]"
                 >
-                  {editingArtwork
+                  {form.media_type === "PROJECT" ? (editingArtwork ? "Chỉnh sửa dự án" : "Nộp dự án") : editingArtwork
                     ? "Chỉnh sửa tác phẩm"
                     : "Nộp tác phẩm mới"}
                 </h2>
@@ -754,10 +775,42 @@ export function MyArtworksStudio({
                     <strong>Lý do từ chối</strong> — {editingArtwork.rejection_reason}
                   </p>
                 )}
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,416px)_minmax(0,1fr)] lg:items-start lg:gap-6">
-                  {/* Left Column: Media (Format tabs + Image/Collection/Video) */}
+                <div className={`mb-4 grid min-w-0 grid-cols-1 items-end gap-3 ${departments.length ? `sm:grid-cols-2 ${submissionColumns}` : ""}`}>
+                  {/* Event Selector */}
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="submission-event"
+                      className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[12.5px] font-semibold text-[#0d0c22]"
+                    >
+                      Sự kiện *
+                      {selectedEvent && (
+                        <span className="text-[11.5px] font-medium text-[#6e6d7a]">
+                          Hạn nộp {new Date(selectedEvent.submission_ends_at).toLocaleString("vi-VN", {
+                            day: "2-digit", month: "2-digit", year: "numeric",
+                            hour: "2-digit", minute: "2-digit",
+                          })}
+                        </span>
+                      )}
+                    </label>
+                    <GalleryCombobox id="submission-event" label="Sự kiện" required className="max-w-full"
+                      value={form.event_id} onChange={event_id => setForm(f => ({ ...f, event_id,
+                        ...changeDepartment(departments, themes, activeEvents.find(ev => ev.id === event_id)?.department_ids, f.department_id, f)
+                      }))}
+                      options={activeEvents.length
+                        ? activeEvents.map(ev => ({ value: ev.id, label: ev.name }))
+                        : [{ value: "", label: "Hiện không có sự kiện đang mở", disabled: true }]}/>
+                  </div>
+
+                  <DepartmentPicker items={departments} scope={selectedEvent?.department_ids} value={form.department_id}
+                    onChange={id => {
+                      setFormError(null);
+                      setForm(f => ({ ...f, ...changeDepartment(departments, themes, selectedEvent?.department_ids, id, f) }));
+                    }} />
+                </div>
+                <div className={`grid grid-cols-1 gap-5 lg:items-start ${submissionColumns}`}>
+                  {/* Media and project details */}
                   <div className="min-w-0 space-y-3 lg:[&_[data-dropzone]]:min-h-72">
-                    <FormatPicker
+                    <FormatPicker allowed={allowed}
                       value={form.media_type}
                       onChange={(media_type) => {
                         setFormError(null);
@@ -765,6 +818,9 @@ export function MyArtworksStudio({
                       }}
                     />
 
+                    {editingArtwork?.project && form.media_type !== "PROJECT" && <p className="text-sm text-amber-800">Khi đổi hình thức và lưu, thông tin dự án và thành viên sẽ bị xóa.</p>}
+                    {form.media_type === "PROJECT" && <ProjectFields value={form.project}
+                      onChange={project => setForm(f => ({...f,project}))} />}
                     {form.media_type === "VIDEO" ? (
                       <div className="space-y-2.5">
                         <div className="space-y-1">
@@ -841,36 +897,13 @@ export function MyArtworksStudio({
 
                   {/* Right Column: Form Details */}
                   <div className="min-w-0 space-y-3">
-                    {/* Event Selector */}
-                    <div>
-                      <label
-                        htmlFor="submission-event"
-                        className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[12.5px] font-semibold text-[#0d0c22]"
-                      >
-                        Sự kiện *
-                        {selectedEvent && (
-                          <span className="text-[11.5px] font-medium text-[#6e6d7a]">
-                            Hạn nộp {new Date(selectedEvent.ends_at).toLocaleString("vi-VN", {
-                              day: "2-digit", month: "2-digit", year: "numeric",
-                              hour: "2-digit", minute: "2-digit",
-                            })}
-                          </span>
-                        )}
-                      </label>
-                      <GalleryCombobox id="submission-event" label="Sự kiện" required
-                        value={form.event_id} onChange={event_id => setForm(f => ({ ...f, event_id }))}
-                        options={activeEvents.length
-                          ? activeEvents.map(ev => ({ value: ev.id, label: ev.name }))
-                          : [{ value: "", label: "Hiện không có sự kiện đang mở", disabled: true }]}/>
-                    </div>
-
                     {/* Title */}
                     <div>
                       <label
                         htmlFor="submission-title"
                         className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
                       >
-                        {form.media_type === "COLLECTION"
+                        {form.media_type === "PROJECT" ? "Tên dự án" : form.media_type === "COLLECTION"
                           ? "Tên bộ sưu tập"
                           : "Tên tác phẩm"}{" "}
                         *
@@ -883,7 +916,7 @@ export function MyArtworksStudio({
                         onChange={(e) =>
                           setForm((f) => ({ ...f, title: e.target.value }))
                         }
-                        placeholder="VD: Form & Noise — Áp phích Risograph"
+                        placeholder={form.media_type === "PROJECT" ? "Ví dụ: Thư viện số TDC" : "VD: Form & Noise — Áp phích Risograph"}
                         className="h-9.5 w-full rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 text-[13px] text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
                       />
                     </div>
@@ -891,8 +924,7 @@ export function MyArtworksStudio({
                     {/* Theme Picker */}
                     <div className="min-w-0">
                       <ThemePicker
-                        themes={themes}
-                        allowOther={true}
+                        themes={themes.filter(t => appliesToDepartment(t,form.department_id))} allowOther={true}
                         value={form.selection}
                         onChange={(selection) =>
                           setForm((f) => ({ ...f, selection }))
@@ -906,7 +938,7 @@ export function MyArtworksStudio({
                         htmlFor="submission-concept"
                         className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
                       >
-                        Mô tả ý tưởng *
+                        {form.media_type === "PROJECT" ? "Mô tả dự án *" : "Mô tả ý tưởng *"}
                       </label>
                       <textarea
                         id="submission-concept"
@@ -919,7 +951,7 @@ export function MyArtworksStudio({
                             concept_description: e.target.value,
                           }))
                         }
-                        placeholder="Giới thiệu ngắn gọn về ý tưởng, thông điệp và kỹ thuật thể hiện của tác phẩm..."
+                        placeholder={form.media_type === "PROJECT" ? "Dự án dành cho ai, giúp giải quyết vấn đề gì?" : "Giới thiệu ngắn gọn về ý tưởng, thông điệp và kỹ thuật thể hiện của tác phẩm..."}
                         className="w-full resize-y rounded-xl border border-[#e7e7e9] bg-[#faf9fb] px-3 py-2 text-[13px] leading-snug text-[#0d0c22] outline-none transition-colors placeholder:text-[#766d8f] focus:border-[#0d0c22] focus:bg-white"
                       />
                     </div>
@@ -930,7 +962,7 @@ export function MyArtworksStudio({
                           htmlFor="submission-author-name"
                           className="mb-1 block text-[12.5px] font-semibold text-[#0d0c22]"
                         >
-                          Họ và tên sinh viên *
+                          {form.media_type === "PROJECT" ? "Người đại diện" : "Họ và tên sinh viên"} *
                         </label>
                         <input
                           id="submission-author-name"
@@ -960,6 +992,7 @@ export function MyArtworksStudio({
                           type="text"
                           required
                           value={form.student_id}
+                          onBlur={()=>setForm(f=>({...f,student_id:normalizeStudentId(f.student_id)}))}
                           onChange={(e) =>
                             setForm((f) => ({
                               ...f,
@@ -971,6 +1004,8 @@ export function MyArtworksStudio({
                         />
                       </div>
                     </div>
+                    {form.media_type === "PROJECT" && <ProjectMembers value={form.project}
+                      onChange={project => setForm(f => ({...f,project}))} />}
                   </div>
                 </div>
               </div>
@@ -1001,7 +1036,7 @@ export function MyArtworksStudio({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || activeEvents.length === 0}
+                    disabled={isSubmitting || !selectedEvent || !!issue}
                     className="inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full bg-[#0d0c22] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a3546] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isSubmitting && (
@@ -1011,7 +1046,7 @@ export function MyArtworksStudio({
                       />
                     )}
                     <span>
-                      {editingArtwork ? "Gửi duyệt lại" : "Nộp tác phẩm"}
+                      {editingArtwork ? "Gửi duyệt lại" : form.media_type === "PROJECT" ? "Nộp dự án" : "Nộp tác phẩm"}
                     </span>
                   </button>
                 </div>

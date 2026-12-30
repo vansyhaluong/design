@@ -1,3 +1,4 @@
+import { reviewerEvent } from "@/lib/reviewer-scope";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { canReviewArtworks, getCurrentUser } from "@/lib/auth";
@@ -8,6 +9,7 @@ interface RouteContext {
 }
 
 interface QrBatchArtworkRow {
+  departments: {name:string} | {name:string}[] | null;
   id: string;
   title: string;
   slug: string;
@@ -16,6 +18,7 @@ interface QrBatchArtworkRow {
   cover_image_url: string | null;
   status: string;
   media_type: string | null;
+  project_kind: string | null;
   exhibit_code: string | null;
   exhibit_location_note: string | null;
   qr_token: string | null;
@@ -44,26 +47,28 @@ export async function POST(_request: Request, context: RouteContext) {
 
   const { data: event, error: eventErr } = await admin
     .from("events")
-    .select("id, code, name, description, starts_at, ends_at")
+    .select("id, is_published, department_ids, code, name, description, starts_at, ends_at").eq("is_published", true)
     .eq("id", id)
     .maybeSingle();
 
   if (eventErr) {
     return NextResponse.json({ error: eventErr.message }, { status: 500 });
   }
-  if (!event) {
+  if (!event || !reviewerEvent(user,event)) {
     return NextResponse.json(
       { error: "Không tìm thấy sự kiện." },
       { status: 404 }
     );
   }
 
-  const { data: rows, error: artworksErr } = await admin
+  const queue = admin
     .from("artworks")
     .select(
-      "id, title, slug, author_name, class_name, cover_image_url, status, media_type, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at"
+      "id, title, slug, author_name, class_name, departments(name), cover_image_url, status, media_type, project_kind:project->>kind, exhibit_code, exhibit_location_note, qr_token, vote_count, created_at"
     )
-    .eq("event_id", id)
+    .eq("event_id", id);
+  if (user.role==="TEACHER") queue.in("department_id",user.teacher_department_ids ?? []);
+  const { data: rows, error: artworksErr } = await queue
     .order("exhibit_code", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
 
@@ -86,6 +91,8 @@ export async function POST(_request: Request, context: RouteContext) {
     const { error: updateErr } = await admin
       .from("artworks")
       .update({ qr_token: newToken })
+      .setHeader("x-artwork-review-role", user.role)
+      .setHeader("x-teacher-id",user.id)
       .eq("id", item.id);
 
     if (updateErr) {

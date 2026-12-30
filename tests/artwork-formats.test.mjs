@@ -10,6 +10,14 @@ function plan(mode, items) {
 }
 const photos = Array.from({ length: 9 }, (_, i) => ({ kind: "new", key: "n" + i }));
 
+test("empty image lists report the requirement for each format", () => {
+  assert.throws(() => plan("IMAGE", []), { message: "Vui lòng chọn ảnh tác phẩm." });
+  assert.throws(() => plan("COLLECTION", []), { message: "Bộ sưu tập cần ít nhất 2 ảnh." });
+  assert.throws(() => plan("PROJECT", []), { message: "Dự án cần ít nhất một ảnh giao diện." });
+  // Omitting the plan on an edit keeps the original image.
+  assert.equal(plan("IMAGE"), null);
+});
+
 test("one image and collections have different limits", () => {
   assert.equal(plan("IMAGE", photos.slice(0, 1)).length, 1);
   assert.throws(() => plan("IMAGE", photos.slice(0, 2)));

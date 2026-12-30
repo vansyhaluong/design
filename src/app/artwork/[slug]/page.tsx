@@ -16,7 +16,7 @@ interface ArtworkDetailPageProps {
 export const metadata: Metadata = {
   title: "Chi tiết tác phẩm — Trường Cao Đẳng Công Nghệ Thủ Đức",
   description:
-    "Xem chi tiết và bình chọn tác phẩm thiết kế đồ họa của sinh viên Khoa Công nghệ Thông tin, Trường Cao Đẳng Công Nghệ Thủ Đức.",
+    "Xem và bình chọn tác phẩm đồ họa, website và ứng dụng của sinh viên Trường Cao đẳng Công nghệ Thủ Đức.",
 };
 
 async function ArtworkDetailStream({

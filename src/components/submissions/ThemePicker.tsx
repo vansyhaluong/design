@@ -2,9 +2,8 @@
 
 import { useId, useMemo } from "react";
 import { AlertCircle, Check, Plus, Sparkles } from "lucide-react";
-import { themeKey, type Theme, type ThemeSelection } from "@/lib/themes";
+import { MAX_THEMES, themeKey, type Theme, type ThemeSelection } from "@/lib/themes";
 
-const MAX_THEMES = 3;
 const MAX_SUGGESTION_LENGTH = 80;
 
 export interface ThemePickerProps {

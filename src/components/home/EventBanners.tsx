@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { receiving, lifecycleLabel } from "@/lib/events";
 import { submissionLink } from "@/lib/submission-link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useClientNow } from "@/hooks/useClientNow";
@@ -18,74 +18,67 @@ interface Props {
 }
 
 export function EventBanners({ events, onSelect }: Props) {
-  const router = useRouter();
-  useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel("tdc-events");
-    channel.onmessage = () => router.refresh();
-    return () => channel.close();
-  }, [router]);
-
-  const now = useClientNow(events.some(e => e.banner_enabled) ? 1000 : undefined);
+  const now = useClientNow(1000);
   const [failed, setFailed] = useState<string[]>([]);
   const [selected, setSelected] = useState("");
   const [paused, setPaused] = useState(false);
   const [details, setDetails] = useState<ExhibitionEvent | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const slides = visibleBanners(events, now ?? 0, failed);
+  const stage = useRef<HTMLDivElement>(null);
+  const banners = visibleBanners(events, now ?? 0, failed);
+  // The permanent first slide also sets the height at every breakpoint.
+  const slides = [{ id: "", event: null }, ...banners.map(event => ({ id: event.id, event }))];
   const index = Math.max(0, slides.findIndex(e => e.id === selected));
-  const current = slides[index];
+  const current = slides[index].event;
   const next = slides[(index + 1) % slides.length]?.id;
   const previous = slides[(index + slides.length - 1) % slides.length]?.id;
 
   useEffect(() => {
-    if (!next || next === current?.id || paused || details) return;
+    if (slides.length < 2 || paused || details) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const timer = window.setInterval(() => {
-      if (!motion.matches && !document.hidden) setSelected(next);
+      if (!motion.matches && !document.hidden && !stage.current?.contains(document.activeElement)) setSelected(next);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [next, current?.id, paused, details]);
+  }, [next, slides.length, paused, details]);
 
   useEffect(() => {
     if (details) dialog.current?.showModal();
   }, [details]);
 
-  if (!current && !details) return <ExhibitionBanner />;
-
   return (
     <>
-      {current ? (
-        <section className={styles.stage} aria-label="Sự kiện nổi bật">
-          <h1 className="sr-only">Triển lãm đồ họa sinh viên</h1>
-          <button type="button" className={styles.open} aria-haspopup="dialog"
-            aria-label={"Xem sự kiện " + current.name} onClick={() => setDetails(current)}>
-            {slides.map(event => (
-              <span key={event.image_url + event.id} className={styles.slide}
-                aria-hidden="true" data-active={event.id === current.id}>
-                <Image src={event.image_url} fill alt="" unoptimized className={styles.blur} />
-                <Image src={event.image_url} fill alt="" unoptimized
-                  loading={event.id === current.id ? "eager" : "lazy"}
-                  className={styles.image}
-                  onLoad={e => {
-                    const img = e.currentTarget;
-                    img.dataset.wide = String(img.naturalWidth > img.naturalHeight);
-                  }}
-                  onError={() => setFailed(old => [...old, event.image_url])} />
-              </span>
-            ))}
-          </button>
-          {slides.length > 1 && (
-            <div className={styles.controls}>
-              <button type="button" aria-label="Sự kiện trước" onClick={() => setSelected(previous)}><ChevronLeft size={17} /></button>
-              <span>{index + 1} / {slides.length}</span>
-              <button type="button" aria-label="Sự kiện tiếp theo" onClick={() => setSelected(next)}><ChevronRight size={17} /></button>
-              <button type="button" className={styles.pause} aria-label={paused ? "Tiếp tục trình chiếu" : "Tạm dừng trình chiếu"}
-                onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>
-            </div>
-          )}
-        </section>
-      ) : <ExhibitionBanner />}
+      <section className={styles.carousel} aria-label="Triển lãm và sự kiện" aria-roledescription="Trình chiếu">
+        <div className={styles.stage} ref={stage}>
+          <div className={styles.slide} data-active={!current} inert={!!current}>
+            <ExhibitionBanner canSubmit={events.some(event => receiving(event, now))} paused={paused || !!current} />
+          </div>
+          {banners.map((event,i) => (
+            <button key={event.image_url + event.id} type="button" className={styles.slide}
+              data-active={event.id === current?.id} inert={event.id !== current?.id}
+              aria-haspopup="dialog" aria-label={"Xem sự kiện " + event.name} onClick={() => setDetails(event)}>
+              <Image src={event.image_url} fill alt="" unoptimized className={styles.blur} />
+              <Image src={event.image_url} fill alt="" unoptimized
+                loading={i === 0 || event.id === current?.id ? "eager" : "lazy"}
+                className={styles.image}
+                onLoad={e => {
+                  const img = e.currentTarget;
+                  img.dataset.wide = String(img.naturalWidth > img.naturalHeight);
+                }}
+                onError={() => setFailed(old => [...old, event.image_url])} />
+            </button>
+          ))}
+        </div>
+        <div className={styles.controls} data-single={!banners.length}>
+          {!!banners.length && <>
+            <button type="button" aria-label="Banner trước" onClick={() => setSelected(previous)}><ChevronLeft size={17} /></button>
+            <span>{index + 1} / {slides.length}</span>
+            <button type="button" aria-label="Banner tiếp theo" onClick={() => setSelected(next)}><ChevronRight size={17} /></button>
+          </>}
+          <button type="button" className={styles.pause} aria-label={paused ? "Tiếp tục trình chiếu" : "Tạm dừng trình chiếu"}
+            onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>
+        </div>
+      </section>
       {details && (
         <dialog ref={dialog} aria-labelledby="event-title" className={styles.dialog}
           onClose={() => setDetails(null)}
@@ -98,13 +91,16 @@ export function EventBanners({ events, onSelect }: Props) {
             <div className={styles.content}>
               <h2 id="event-title">{details.name}</h2>
               <p className={styles.time}><CalendarDays size={16} />{formatEventTimeRange(details.starts_at, details.ends_at)}</p>
+              <p>{lifecycleLabel(details, now)}</p>
+              <p>Nhận bài · {formatEventTimeRange(details.submission_starts_at,details.submission_ends_at)}</p>
+              <p>Bình chọn · {formatEventTimeRange(details.voting_starts_at,details.voting_ends_at)}</p>
               {details.description && <p className="whitespace-pre-line">{details.description}</p>}
               <div className={styles.actions}>
-                <button type="button" className={styles.action} onClick={() => {
+                {now !== null && now >= Date.parse(details.starts_at) && <button type="button" className={styles.action} onClick={() => {
                   dialog.current?.close();
                   onSelect(details.id);
-                }}>Xem tác phẩm <ArrowRight size={17} /></button>
-                {now !== null && Date.parse(details.starts_at) <= now && now < Date.parse(details.ends_at) && (
+                }}>Xem tác phẩm <ArrowRight size={17} /></button>}
+                {receiving(details, now) && (
                   <Link className={styles.submit} href={submissionLink(details.id)} prefetch={false}>
                     Nộp tác phẩm
                   </Link>

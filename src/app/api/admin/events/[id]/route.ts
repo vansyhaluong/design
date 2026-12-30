@@ -32,6 +32,7 @@ export async function DELETE(
   try {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("events").delete().eq("id", id).select("image_url").single();
+    if (error?.code === "23503") return NextResponse.json({ error: "Không thể xóa sự kiện đã có tác phẩm hoặc lịch sử chốt số liệu." }, { status: 409 });
     if (error?.message === "AWARD_LOCKED") return NextResponse.json({ error: "Không thể xóa sự kiện đã công bố giải" }, { status: 409 });
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

@@ -1,3 +1,8 @@
+import { readProject } from "@/lib/project";
+import { listDepartments } from "@/lib/department-data";
+import { submissionError } from "@/lib/departments";
+import { eventWriteError } from "@/lib/events";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -12,7 +17,7 @@ import {
   mapJoinedArtworkRow,
   type JoinedArtworkRow,
 } from "@/lib/artwork-mapper";
-import { enrichEventWithPhase, getEventPhase } from "@/lib/events";
+import { EVENT_SELECT, enrichEventWithPhase, getEventPhase } from "@/lib/events";
 import { fetchYouTubeVideoInfo } from "@/lib/youtube";
 import {
   attachArtworkImages,
@@ -46,9 +51,7 @@ export async function GET() {
         .order("created_at", { ascending: false }),
       admin
         .from("events")
-        .select(
-          "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at"
-        )
+        .select(EVENT_SELECT).eq("is_published", true)
         .order("starts_at", { ascending: false }),
       listThemes(false),
     ]);
@@ -106,7 +109,9 @@ export async function POST(request: Request) {
     const eventId = String(formData.get("event_id") ?? "").trim();
     const title = String(formData.get("title") ?? "").trim();
     const authorName = String(formData.get("author_name") ?? "").trim();
-    const studentId = String(formData.get("student_id") ?? "").trim() || null;
+    const studentId = normalizeStudentId(formData.get("student_id"));
+    const idError = studentIdError(studentId);
+    if (idError) return NextResponse.json({error:idError},{status:400});
     const className = String(formData.get("class_name") ?? "").trim() || null;
     const selection = await validateThemes(formData, true);
     const conceptDescription =
@@ -141,7 +146,7 @@ export async function POST(request: Request) {
     // Verify event exists and is currently ACTIVE
     const { data: eventRow, error: eventErr } = await admin
       .from("events")
-      .select("id, name, starts_at, ends_at")
+      .select("id, name, department_ids, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -152,7 +157,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const phase = getEventPhase(eventRow.starts_at, eventRow.ends_at);
+    const phase = getEventPhase(eventRow.submission_starts_at, eventRow.submission_ends_at);
     if (phase === "UPCOMING") {
       return NextResponse.json(
         { error: `Sự kiện "${eventRow.name}" chưa bắt đầu nhận tác phẩm.` },
@@ -167,6 +172,11 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const project = readProject(formData);
+    const departmentId = String(formData.get("department_id") ?? "");
+    const issue = submissionError(await listDepartments(), eventRow.department_ids, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
 
     // Ensure submitter profile exists before FK insert
     await admin.from("profiles").upsert(
@@ -200,7 +210,7 @@ export async function POST(request: Request) {
       const plan = readImagePlan(formData);
       if (!plan) {
         return NextResponse.json(
-          { error: "Vui lòng chọn ít nhất một ảnh cho tác phẩm hoặc bộ sưu tập." },
+          { error: "Vui lòng chọn ảnh tác phẩm." },
           { status: 400 }
         );
       }
@@ -230,8 +240,10 @@ export async function POST(request: Request) {
         class_name: className,
         ...selection,
         event_id: eventId,
+        department_id: departmentId || null,
         submitted_by: user.id,
         concept_description: conceptDescription,
+        project,
         media_type: mediaType,
         youtube_url: youtubeUrl,
         youtube_video_id: youtubeVideoId,
@@ -258,7 +270,7 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json(
-        { error: error?.message || "Không thể gửi tác phẩm. Vui lòng thử lại." },
+        { error: eventWriteError(error?.message) || "Không thể gửi tác phẩm. Vui lòng thử lại." },
         { status: 500 }
       );
     }

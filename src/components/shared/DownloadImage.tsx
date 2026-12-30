@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, FolderArchive, ImageIcon, Loader2, X } from "lucide-react";
+import { Download, ExternalLink, FolderArchive, ImageIcon, Loader2, X } from "lucide-react";
 import { createStoreZipBlob, type ZipEntryInput } from "@/lib/store-zip";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
@@ -10,6 +10,13 @@ type Props = {
   index: number;
   className?: string;
 };
+
+function trackDownload(id: string, kind: "IMAGE" | "ZIP") {
+  void fetch("/api/downloads", {
+    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, kind }),
+  }).catch(() => undefined);
+}
 
 function imageFile(src: string, name: string) {
   const local = src.startsWith("/images/");
@@ -27,28 +34,42 @@ function imageFile(src: string, name: string) {
 
 export function DownloadImage({ artwork, index, className = "right-2.5" }: Props) {
   if (artwork.mediaType === "VIDEO") return null;
+  const style = `download-action absolute top-2.5 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-md ring-1 ring-black/5 transition-[opacity,background-color,color] duration-150 hover:bg-white hover:text-[#ea4c89] motion-reduce:transition-none md:size-9 focus-visible:outline-2 focus-visible:outline-[#ea4c89] ${className}`;
+  const { project } = artwork;
+  if (project) {
+    if (!project.url) return null;
+    const label = project.kind === "WEBSITE" ? "Mở website" : "Xem ứng dụng";
+    return (
+      <a href={project.url} target="_blank" rel="noopener noreferrer nofollow ugc"
+        className={style} title={label} aria-label={`${label} (mở trong tab mới)`}
+        onClick={event => event.stopPropagation()}>
+        <ExternalLink size={16} aria-hidden="true" />
+      </a>
+    );
+  }
+
   const images = artwork.images ?? [];
   const name = (artwork.slug || artwork.id).replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 100);
-  const style = `download-action absolute top-2.5 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#0d0c22] shadow-md ring-1 ring-black/5 transition-[opacity,background-color,color] duration-150 hover:bg-white hover:text-[#ea4c89] motion-reduce:transition-none md:size-9 focus-visible:outline-2 focus-visible:outline-[#ea4c89] ${className}`;
   const icon = <Download className="h-4 w-4 shrink-0" aria-hidden="true" />;
 
   if (images.length < 2) {
     const file = imageFile(images[0]?.imageUrl || artwork.imageUrl, name);
     return file && (
-      <a href={file.href} download={file.filename} aria-label="Tải ảnh" title="Tải ảnh" className={style}>
+      <a href={file.href} download={file.filename} onClick={() => trackDownload(artwork.id, "IMAGE")} aria-label="Tải ảnh" title="Tải ảnh" className={style}>
         {icon}
       </a>
     );
   }
 
   return (
-    <CollectionDownload key={artwork.id} name={name} images={images} index={index} className={style}>
+    <CollectionDownload key={artwork.id} id={artwork.id} name={name} images={images} index={index} className={style}>
       {icon}
     </CollectionDownload>
   );
 }
 
-function CollectionDownload({ name, images, index, className, children }: {
+function CollectionDownload({ id, name, images, index, className, children }: {
+  id: string;
   name: string;
   images: NonNullable<GalleryArtwork["images"]>;
   index: number;
@@ -97,6 +118,7 @@ function CollectionDownload({ name, images, index, className, children }: {
       link.download = `${name}.zip`;
       document.body.appendChild(link);
       link.click();
+      trackDownload(id, "ZIP");
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       close();
@@ -128,7 +150,7 @@ function CollectionDownload({ name, images, index, className, children }: {
             </button>
           </div>
           {current && (
-            <a className={option} href={current.href} download={current.filename} onClick={close}>
+            <a className={option} href={current.href} download={current.filename} onClick={() => { trackDownload(id, "IMAGE"); close(); }}>
               <ImageIcon size={18} className="shrink-0 text-[#ea4c89]" />
               Tải ảnh đang xem
               <span className="ml-auto text-xs text-[#6e6d7a]">{position + 1}/{images.length}</span>

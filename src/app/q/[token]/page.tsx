@@ -1,3 +1,4 @@
+import { isOnDisplay } from "@/lib/events";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -24,7 +25,7 @@ async function QrResolver({ params }: { params: Promise<{ token: string }> }) {
   const admin = createSupabaseAdminClient();
   const { data } = await admin
     .from("artworks")
-    .select("slug, title, status, author_name")
+    .select("slug, title, status, author_name, project_kind:project->>kind, event_id, events(is_published, starts_at)")
     .eq("qr_token", decodedToken)
     .maybeSingle();
 
@@ -37,13 +38,17 @@ async function QrResolver({ params }: { params: Promise<{ token: string }> }) {
     );
   }
 
+  const event = Array.isArray(data.events) ? data.events[0] : data.events;
+  if (data.event_id && !isOnDisplay(event)) {
+    return <QrStatusCard title="Chưa mở trưng bày" description="Vui lòng quay lại khi triển lãm khai mạc." pending />;
+  }
   if (data.status === "PUBLISHED") {
     redirect(`/artwork/${encodeURIComponent(data.slug)}`);
   }
 
   return (
     <QrStatusCard
-      title="Tác phẩm đang chờ duyệt"
+      title={data.project_kind ? "Dự án chưa được công bố" : "Tác phẩm đang chờ duyệt"}
       description={`"${data.title}" (${data.author_name}) hiện chưa được Ban tổ chức duyệt hiển thị công khai. Vui lòng quay lại sau.`}
       pending
     />

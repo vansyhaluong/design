@@ -5,7 +5,6 @@
   container-type: inline-size;
   isolation: isolate;
   overflow: hidden;
-  margin-bottom: 24px;
   background: white;
   color: #272727;
 }
@@ -132,25 +131,6 @@
   .submit:hover { translate: 0 -2px; box-shadow: 0 7px 20px #55002040; }
 }
 
-.control {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  cursor: pointer;
-}
-
-.control:hover,
-.control:focus-visible {
-  color: white;
-  background: #bf0054;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .gallery > div::before {
     content: "";
@@ -185,9 +165,6 @@
   10%, 40% { opacity: 1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .control { display: none; }
-}
 
 @container (width > 600px) {
   /* Trim the margins around the lettering without scaling the type. */
@@ -233,8 +210,4 @@
     background-size: 202cqw 96.28cqw;
   }
 
-  .control {
-    right: 4px;
-    bottom: 4px;
-  }
 }

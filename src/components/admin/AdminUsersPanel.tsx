@@ -1,20 +1,30 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import type { Department } from "@/lib/departments";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { GraduationCap, Loader2, Search, ShieldCheck, User } from "lucide-react";
 import type { Profile, UserRole } from "@/types/database";
 
 interface AdminUsersPanelProps {
+  departments: Department[];
   users: Profile[];
   onUsersChange: (next: Profile[]) => void;
   onNotify: (msg: string, tone?: "ok" | "error") => void;
 }
 
 export function AdminUsersPanel({
-  users,
+  users, departments,
   onUsersChange,
   onNotify,
 }: AdminUsersPanelProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [target,setTarget] = useState<Profile | null>(null);
+  useEffect(()=>{
+    if (target) dialog.current?.showModal();
+  },[target]);
+  const [ids,setIds] = useState<string[]>([]);
+  const [failure,setFailure] = useState("");
+  const available = departments.filter(d=>d.active);
   const [query, setQuery] = useState("");
   const [updatingIds, setUpdatingIds] = useState<Record<string, boolean>>({});
 
@@ -29,30 +39,29 @@ export function AdminUsersPanel({
   }, [users, query]);
 
   async function handleRoleChange(user: Profile, nextRole: "VOTER" | "TEACHER") {
+    setFailure("");
     setUpdatingIds((prev) => ({ ...prev, [user.id]: true }));
     try {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, role: nextRole }),
+        body: JSON.stringify({ userId: user.id, role: nextRole, departmentIds: nextRole==="TEACHER" ? ids : [] }),
       });
       const json = (await res.json()) as { user?: Profile; error?: string };
       if (!res.ok || !json.user) {
         throw new Error(json.error || "Cập nhật quyền thất bại.");
       }
+      dialog.current?.close();
       onUsersChange(
         users.map((item) => (item.id === user.id ? json.user! : item))
       );
       onNotify(
         nextRole === "TEACHER"
-          ? `Đã cấp quyền Giáo viên cho ${user.email}`
+          ? `Đã cập nhật phân công cho ${user.email}`
           : `Đã gỡ quyền Giáo viên của ${user.email}`
       );
     } catch (err) {
-      onNotify(
-        err instanceof Error ? err.message : "Không thể cập nhật quyền.",
-        "error"
-      );
+      setFailure(err instanceof Error ? err.message : "Không thể cập nhật quyền.");
     } finally {
       setUpdatingIds((prev) => {
         const next = { ...prev };
@@ -92,8 +101,7 @@ export function AdminUsersPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mt-0.5 text-[13px] text-[#6e6d7a]">
-            Tài khoản được cấp quyền Giáo viên sẽ truy cập được khu vực duyệt
-            tác phẩm và gán vị trí trưng bày.
+            Giáo viên chỉ xem và xét duyệt bài trong các khoa được phân công.
           </p>
         </div>
 
@@ -154,7 +162,11 @@ export function AdminUsersPanel({
                       </div>
                     </td>
 
-                    <td className="md:px-5 md:py-3.5">{renderRoleBadge(user.role)}</td>
+                    <td className="md:px-5 md:py-3.5">{renderRoleBadge(user.role)}
+                      {isTeacher && <p className="mt-1 max-w-64 wrap-anywhere text-xs text-[var(--subtle)]">
+                        {departments.filter(d=>user.teacher_department_ids?.includes(d.id)).map(d=>d.name).join(" · ") || "Chưa phân công"}
+                      </p>}
+                    </td>
 
                     <td className="ml-auto text-right md:px-5 md:py-3.5">
                       {isAdmin ? (
@@ -165,12 +177,11 @@ export function AdminUsersPanel({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            handleRoleChange(
-                              user,
-                              isTeacher ? "VOTER" : "TEACHER"
-                            )
-                          }
+                          onClick={() => {
+                            setTarget(user);
+                            setIds(available.filter(d=>user.teacher_department_ids?.includes(d.id)).map(d=>d.id));
+                            setFailure("");
+                          }}
                           className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
                             isTeacher
                               ? "border border-[#e7e7e9] bg-white text-[#524b63] hover:bg-rose-50 hover:text-rose-600"
@@ -181,7 +192,7 @@ export function AdminUsersPanel({
                             <Loader2 className="h-3 w-3 animate-spin" />
                           )}
                           <span>
-                            {isTeacher ? "Gỡ quyền Giáo viên" : "Cấp quyền Giáo viên"}
+                            {isTeacher ? "Sửa phân công" : "Cấp quyền Giáo viên"}
                           </span>
                         </button>
                       )}
@@ -205,6 +216,31 @@ export function AdminUsersPanel({
           </table>
         </div>
       </div>
+      <dialog ref={dialog} onClose={()=>setTarget(null)} aria-labelledby="assignment-title"
+        onCancel={e=>{if(target && updatingIds[target.id]) e.preventDefault()}}
+        className="m-auto max-h-[90dvh] w-[min(92vw,440px)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--surface)] p-5 text-[var(--title)] shadow-xl backdrop:bg-black/45">
+        {target && <fieldset disabled={!!updatingIds[target.id]} className="min-w-0 space-y-4 text-sm">
+          <h2 id="assignment-title" className="text-lg font-semibold">Phân công giáo viên</h2>
+          <p className="break-all text-[var(--subtle)]">{[target.full_name,target.email].filter(Boolean).join(" · ")}</p>
+          <fieldset className="space-y-2">
+            <legend className="mb-1 font-medium">Khoa phụ trách</legend>
+            {available.map(d=><label key={d.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--edge)] p-3 has-checked:border-[#ea4c89] has-checked:bg-[#ea4c89]/10">
+              <input type="checkbox" className="size-4 shrink-0 accent-[#ea4c89]" checked={ids.includes(d.id)}
+                onChange={e=>setIds(e.target.checked ? [...ids,d.id] : ids.filter(id=>id!==d.id))}/>
+              <span className="min-w-0 wrap-anywhere">{d.name}</span>
+            </label>)}
+            {!available.length && <p>Hãy bật ít nhất một khoa để phân công</p>}
+          </fieldset>
+          {failure && <p role="alert" className="text-[var(--accent)]">{failure}</p>}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {target.role==="TEACHER" && <button type="button" className="mr-auto py-2 text-[var(--accent)]" onClick={()=>{
+              if (window.confirm("Gỡ quyền giáo viên và tất cả khoa phụ trách của "+target.email+"?")) void handleRoleChange(target,"VOTER");
+            }}>Gỡ quyền</button>}
+            <button className="rounded-full border border-[#e7e7e9] px-4 py-2" onClick={()=>dialog.current?.close()}>Hủy</button>
+            <button disabled={!ids.length} className="rounded-full bg-[#0d0c22] px-4 py-2 text-white disabled:opacity-50" onClick={()=>handleRoleChange(target,"TEACHER")}>{updatingIds[target.id]?"Đang lưu…":"Lưu"}</button>
+          </div>
+        </fieldset>}
+      </dialog>
     </div>
   );
 }

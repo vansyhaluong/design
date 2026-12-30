@@ -30,6 +30,7 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  teacher_department_ids?: string[];
   created_at: string;
 }
 
@@ -39,6 +40,7 @@ export interface AuthUser {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  teacher_department_ids?: string[];
 }
 
 export interface Course {
@@ -49,15 +51,25 @@ export interface Course {
 }
 
 export interface ExhibitionEvent {
+  department_ids?: string[] | null;
+  report_standings?: import("@/lib/awards").Results["standings"] | null;
   prizes?: import("@/lib/awards").Prize[] | null;
   award_results?: import("@/lib/awards").Results | null;
   award_revision?: number;
   image_url?: string | null;
   banner_enabled?: boolean;
+  homepage_artworks?: boolean | null;
   id: string;
   code: string;
   name: string;
   description: string | null;
+  is_published: boolean;
+  submission_starts_at: string;
+  submission_ends_at: string;
+  voting_starts_at: string;
+  voting_ends_at: string;
+  submissionPhase?: EventPhase;
+  votingPhase?: EventPhase;
   starts_at: string;
   ends_at: string;
   created_by: string | null;
@@ -77,6 +89,7 @@ export interface ArtworkReview {
 }
 
 export interface AdminArtworkRecord {
+  project?: import("@/lib/project").Project | null;
   reviews?: ArtworkReview[];
   theme_ids: string[];
   theme_suggestion: string | null;
@@ -88,6 +101,7 @@ export interface AdminArtworkRecord {
   class_name: string | null;
   course_id: string | null;
   course_name: string | null;
+  department_id?: string | null;
   event_id: string | null;
   event_code: string | null;
   event_name: string | null;

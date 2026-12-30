@@ -1,3 +1,8 @@
+import { readProject } from "@/lib/project";
+import { listDepartments } from "@/lib/department-data";
+import { submissionError } from "@/lib/departments";
+import { eventWriteError } from "@/lib/events";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { validateThemes } from "@/lib/theme-server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -76,9 +81,18 @@ export async function PATCH(
     const formData = await request.formData();
     const eventId =
       String(formData.get("event_id") ?? existing.event_id ?? "").trim();
+    if (existing.event_id && eventId !== existing.event_id) {
+      const {data: original} = await admin.from("events")
+        .select("submission_starts_at,submission_ends_at").eq("id", existing.event_id).eq("is_published",true).maybeSingle();
+      if (!original || getEventPhase(original.submission_starts_at, original.submission_ends_at) !== "ACTIVE") {
+        return NextResponse.json({ error: "Sự kiện cũ đã đóng nhận bài. Vui lòng tạo bài nộp mới." }, { status: 409 });
+      }
+    }
     const title = String(formData.get("title") ?? "").trim();
     const authorName = String(formData.get("author_name") ?? "").trim();
-    const studentId = String(formData.get("student_id") ?? "").trim() || null;
+    const studentId = normalizeStudentId(formData.get("student_id"));
+    const idError = studentIdError(studentId);
+    if (idError) return NextResponse.json({error:idError},{status:400});
     const className = String(formData.get("class_name") ?? "").trim() || null;
     const selection = await validateThemes(formData, true);
     const conceptDescription =
@@ -98,7 +112,7 @@ export async function PATCH(
 
     const { data: eventRow } = await admin
       .from("events")
-      .select("id, name, starts_at, ends_at")
+      .select("id, name, department_ids, submission_starts_at, submission_ends_at").eq("is_published", true)
       .eq("id", eventId)
       .maybeSingle();
 
@@ -109,7 +123,7 @@ export async function PATCH(
       );
     }
 
-    if (getEventPhase(eventRow.starts_at, eventRow.ends_at) !== "ACTIVE") {
+    if (getEventPhase(eventRow.submission_starts_at, eventRow.submission_ends_at) !== "ACTIVE") {
       return NextResponse.json(
         {
           error: `Sự kiện "${eventRow.name}" hiện không còn trong thời gian nhận tác phẩm.`,
@@ -118,12 +132,18 @@ export async function PATCH(
       );
     }
 
+    const departmentId = String(formData.get("department_id") ?? "");
+    const issue = submissionError(await listDepartments(), eventRow.department_ids, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
+
     const updatePayload: Record<string, unknown> = {
+      project: readProject(formData),
       title,
       author_name: authorName,
       student_id: studentId,
       ...(formData.has("class_name") ? { class_name: className } : {}),
       event_id: eventId,
+      department_id: departmentId || null,
       concept_description: conceptDescription,
       media_type: mediaType,
       status: "PENDING",
@@ -164,6 +184,9 @@ export async function PATCH(
 
       const plan = readImagePlan(formData);
       if (!plan) {
+        if (departmentId && ((await fetchImagesForArtworks([id])).get(id)?.length ?? 0) > 1) {
+          return NextResponse.json({error:"Vui lòng xác nhận lại danh sách ảnh của bộ sưu tập."}, {status:400});
+        }
         if (existing.media_type === "VIDEO") {
           return NextResponse.json(
             {
@@ -206,7 +229,7 @@ export async function PATCH(
 
     if (error || !data) {
       return NextResponse.json(
-        { error: error?.message || "Cập nhật bài nộp thất bại." },
+        { error: eventWriteError(error?.message) || "Cập nhật bài nộp thất bại." },
         { status: 500 }
       );
     }

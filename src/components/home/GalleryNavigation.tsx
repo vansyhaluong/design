@@ -7,7 +7,8 @@ import {
   CalendarDays, Check, ChevronDown, ImageIcon, Images,
   LayoutGrid, MapPin, Menu, Search, UserRound, X,
 } from "lucide-react";
-import { formatEventTimeRange, getEventPhaseLabel } from "@/lib/events";
+import { useClientNow } from "@/hooks/useClientNow";
+import { formatEventTimeRange, lifecycleLabel, receiving } from "@/lib/events";
 import type { ExhibitionEvent } from "@/types/database";
 import type { SidebarNavId } from "./ExhibitionGalleryHome";
 import styles from "./GalleryNavigation.module.css";
@@ -42,6 +43,7 @@ export function GalleryNavigation({
   rankingUrl,
   active, onSelect, events, selectedEventId, onEvent, query, onQuery,
 }: Props) {
+  const now = useClientNow(15000);
   const [panel, setPanel] = useState<Panel | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -127,9 +129,9 @@ export function GalleryNavigation({
                             src={event.image_url.replace(/\/cover\.webp$/, "/thumb.webp")} />
                         )}
                         <span>
-                          {event.phase && <small>{getEventPhaseLabel(event.phase)}</small>}
+                          {event.phase && <small>{lifecycleLabel(event,now)}</small>}
                           {event.name}
-                          <time>{formatEventTimeRange(event.starts_at, event.ends_at)}</time>
+                          <time>{receiving(event,now) ? formatEventTimeRange(event.submission_starts_at,event.submission_ends_at) : formatEventTimeRange(event.starts_at, event.ends_at)}</time>
                         </span>
                         {selectedEventId === event.id && <Check size={16} />}
                       </button>

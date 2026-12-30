@@ -7,7 +7,7 @@ import type {
 } from "@/types/database";
 
 const ARTWORK_FIELDS =
-  "id, slug, title, author_name, student_id, class_name, theme_ids, theme_suggestion, course_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
+  "id, slug, project, title, author_name, student_id, class_name, theme_ids, theme_suggestion, course_id, department_id, event_id, submitted_by, concept_description, media_type, youtube_url, youtube_video_id, youtube_duration_sec, cover_image_url, cover_thumb_url, cover_storage_path, status, exhibit_mode, exhibit_code, exhibit_location_note, qr_token, reviewed_at, rejection_reason, vote_count, created_at, updated_at, courses(name), events(id, code, name, starts_at, ends_at)";
 
 // Reviewer names can contain email addresses. Only expose decisions to the author.
 export const AUTHOR_ARTWORK_SELECT = ARTWORK_FIELDS +
@@ -27,6 +27,7 @@ export function reviewHistory(row: {
 }
 
 export interface JoinedArtworkRow {
+  project?: AdminArtworkRecord["project"];
   approvals?: ArtworkReview[];
   rejections?: ArtworkReview[];
   id: string;
@@ -38,6 +39,7 @@ export interface JoinedArtworkRow {
   theme_ids: string[];
   theme_suggestion: string | null;
   course_id: string | null;
+  department_id?: string | null;
   event_id: string | null;
   submitted_by: string | null;
   concept_description: string | null;
@@ -91,6 +93,7 @@ export function mapJoinedArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
     reviews: row.approvals || row.rejections ? reviewHistory(row) : undefined,
     id: row.id,
     slug: row.slug,
+    project: row.project ?? null,
     title: row.title,
     author_name: row.author_name,
     student_id: row.student_id,
@@ -99,6 +102,7 @@ export function mapJoinedArtworkRow(row: JoinedArtworkRow): AdminArtworkRecord {
     theme_suggestion: row.theme_suggestion,
     course_id: row.course_id,
     course_name: courseName,
+    department_id: row.department_id,
     event_id: row.event_id,
     event_code: eventObj?.code ?? null,
     event_name: eventObj?.name ?? null,

@@ -1,11 +1,31 @@
 import type { EventPhase, ExhibitionEvent } from "@/types/database";
 
 export const EVENT_SELECT =
-  "id, code, name, description, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, prizes, award_results, award_revision";
+  "id, code, name, department_ids, description, is_published, submission_starts_at, submission_ends_at, voting_starts_at, voting_ends_at, starts_at, ends_at, created_by, created_at, updated_at, image_url, banner_enabled, homepage_artworks, prizes, award_results, award_revision, report_standings";
+
+export function showsHomepageArtworks(event: ExhibitionEvent, now: number | null) {
+  const phase = now === null ? event.phase : getEventPhase(event.starts_at, event.ends_at, now);
+  return event.is_published && (phase === "ACTIVE"
+    ? event.homepage_artworks !== false
+    : phase === "ENDED" && event.homepage_artworks === true);
+}
+
+// An explicit selection opens the archive, never a draft or a future exhibition.
+export function homepageArtworks<T extends { eventId?: string | null }>(
+  works: T[], events: ExhibitionEvent[], selectedId: string, now: number | null
+) {
+  const all = selectedId === "ALL";
+  const visible = new Set(events.filter(event => {
+    if (all) return showsHomepageArtworks(event, now);
+    return event.id === selectedId && event.is_published &&
+      (now === null ? event.phase === "ACTIVE" || event.phase === "ENDED" : isOnDisplay(event, now));
+  }).map(event => event.id));
+  return works.filter(work => work.eventId ? visible.has(work.eventId) : all);
+}
 
 export function visibleBanners(events: ExhibitionEvent[], now: number, failed: string[]) {
   return events.filter((event): event is ExhibitionEvent & { image_url: string } =>
-    Boolean(event.banner_enabled && event.image_url && !failed.includes(event.image_url)
+    Boolean(event.is_published !== false && event.banner_enabled && event.image_url && !failed.includes(event.image_url)
       && Date.parse(event.ends_at) > now)
   );
 }
@@ -32,29 +52,44 @@ export function getEventPhase(
   }
 
   if (nowMs < startMs) return "UPCOMING";
-  if (nowMs > endMs) return "ENDED";
+  if (nowMs >= endMs) return "ENDED";
   return "ACTIVE";
 }
 
-export function isEventOpenForAction(
-  event?: { starts_at?: string | null; ends_at?: string | null } | null,
-  now?: Date | number | null
-): boolean {
-  if (!event || !event.starts_at || !event.ends_at) {
-    return true;
-  }
-  return getEventPhase(event.starts_at, event.ends_at, now) === "ACTIVE";
+export const scheduleKeys = [
+  "starts_at", "ends_at", "submission_starts_at", "submission_ends_at", "voting_starts_at", "voting_ends_at",
+] as const;
+
+export function validateSchedule(schedule: Pick<ExhibitionEvent, typeof scheduleKeys[number]>) {
+  const [start, end, receive, deadline, vote, close] = scheduleKeys.map(key => Date.parse(schedule[key]));
+  if (!(start < end)) return "Thời gian kết thúc triển lãm phải sau thời gian bắt đầu.";
+  if (!(receive < deadline && deadline <= end)) return "Hạn nhận bài phải sau giờ mở nhận bài và không muộn hơn lúc kết thúc triển lãm.";
+  if (!(start <= vote && vote < close && close <= end)) return "Khoảng bình chọn phải nằm trong thời gian triển lãm.";
+  if (deadline > close) return "Hạn nhận bài không được muộn hơn giờ đóng bình chọn.";
+  return null;
 }
 
-export function getEventPhaseLabel(phase: EventPhase): string {
-  switch (phase) {
-    case "UPCOMING":
-      return "Sắp diễn ra";
-    case "ACTIVE":
-      return "Đang diễn ra";
-    case "ENDED":
-      return "Đã kết thúc";
-  }
+export function receiving(event: ExhibitionEvent, now: number | null) {
+  return event.is_published && (now === null ? event.submissionPhase :
+    getEventPhase(event.submission_starts_at, event.submission_ends_at, now)) === "ACTIVE";
+}
+
+export function lifecycleLabel(event: ExhibitionEvent, now: number | null) {
+  if (!event.is_published) return "Bản nháp";
+  if (event.award_results) return "Đã công bố giải";
+  if (event.report_standings) return "Đã chốt số liệu";
+  const phase = now === null ? event.phase : getEventPhase(event.starts_at, event.ends_at, now);
+  if (phase === "ENDED") return "Đã kết thúc";
+  const vote = now === null ? event.votingPhase : getEventPhase(event.voting_starts_at,event.voting_ends_at,now);
+  if (receiving(event, now)) return vote === "ACTIVE" ? "Nhận bài và bình chọn" : "Đang nhận bài";
+  if (vote === "ACTIVE") return "Đang bình chọn";
+  if (phase === "ACTIVE") return vote === "ENDED" ? "Đã đóng bình chọn" : "Đang trưng bày";
+  const submission = now === null ? event.submissionPhase : getEventPhase(event.submission_starts_at,event.submission_ends_at,now);
+  return submission === "ENDED" ? "Đang xét duyệt" : "Sắp diễn ra";
+}
+
+export function isOnDisplay(event: {is_published: boolean; starts_at: string} | null | undefined, now = Date.now()) {
+  return !!event?.is_published && Date.parse(event.starts_at) <= now;
 }
 
 export function formatEventTimeRange(startsAt: string, endsAt: string): string {
@@ -78,6 +113,8 @@ export function formatEventTimeRange(startsAt: string, endsAt: string): string {
 export function enrichEventWithPhase(event: ExhibitionEvent): ExhibitionEvent {
   return {
     ...event,
+    submissionPhase: getEventPhase(event.submission_starts_at, event.submission_ends_at),
+    votingPhase: getEventPhase(event.voting_starts_at, event.voting_ends_at),
     phase: getEventPhase(event.starts_at, event.ends_at),
   };
 }
@@ -102,17 +139,32 @@ export function resolveRankingEvent(events: ExhibitionEvent[], requested: string
 export function rankingStatus(event: ExhibitionEvent | null, now: number | null) {
   if (!event) return "Tổng hợp";
   if (event.award_results) return "Đã công bố giải";
-  if (now !== null && Date.parse(event.starts_at) <= now) {
-    const minutes = Math.ceil((Date.parse(event.ends_at) - now) / 60000);
+  if (event.report_standings) return "Đã chốt số liệu";
+  const start = event.voting_starts_at ?? event.starts_at;
+  const end = event.voting_ends_at ?? event.ends_at;
+  if (now !== null && now >= Date.parse(event.ends_at)) return "Đã kết thúc";
+  if (now !== null && Date.parse(start) <= now) {
+    const minutes = Math.ceil((Date.parse(end) - now) / 60000);
     if (minutes > 0 && minutes <= 48 * 60) {
       const hours = Math.floor(minutes / 60);
       return hours ? `Còn ${hours} giờ ${minutes % 60} phút` : `Còn ${minutes} phút`;
     }
   }
-  const phase = now === null ? event.phase : getEventPhase(event.starts_at, event.ends_at, now);
+  const phase = now === null ? event.votingPhase : getEventPhase(start, end, now);
   return rankingPhaseLabel(phase);
 }
 
 export function rankingPhaseLabel(phase?: EventPhase) {
-  return phase === "ENDED" ? "Đã kết thúc" : phase === "UPCOMING" ? "Chưa mở bình chọn" : "Đang bình chọn";
+  return phase === "ENDED" ? "Đã đóng bình chọn" : phase === "UPCOMING" ? "Chưa mở bình chọn" : "Đang bình chọn";
+}
+
+export function eventWriteError(message?: string) {
+  switch (message) {
+    case "REVIEW_CLOSED": return "Đã đóng bình chọn, không thể duyệt thêm tác phẩm.";
+    case "SUBMISSION_CLOSED": return "Sự kiện hiện không nhận bài.";
+    case "VOTING_CLOSED": return "Sự kiện hiện không mở bình chọn.";
+    case "EVENT_DRAFT": return "Sự kiện chưa công khai.";
+    case "AWARD_LOCKED": return "Kết quả giải thưởng đã được chốt.";
+    default: return message;
+  }
 }

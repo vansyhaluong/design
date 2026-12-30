@@ -1,3 +1,8 @@
+import { reviewerEvent, mayReview } from "@/lib/reviewer-scope";
+import { readProject } from "@/lib/project";
+import { listDepartments, adminDepartmentError } from "@/lib/department-data";
+import { eventWriteError } from "@/lib/events";
+import { normalizeStudentId, studentIdError } from "@/lib/author-identity";
 import { listThemes, validateThemes } from "@/lib/theme-server";
 import { listExhibitLocations, validateLocation } from "@/lib/exhibit-locations";
 import { NextResponse } from "next/server";
@@ -29,8 +34,9 @@ import type {
 } from "@/types/database";
 
 export async function GET() {
+  let actor;
   try {
-    await requireReviewer({ throwError: true });
+    actor = await requireReviewer({ throwError: true });
   } catch {
     return NextResponse.json(
       { error: "Không có quyền truy cập khu vực quản trị." },
@@ -40,17 +46,17 @@ export async function GET() {
 
   try {
     const admin = createSupabaseAdminClient();
-    const [artworksRes, themes, eventsRes, locations] = await Promise.all([
-      admin
-        .from("artworks")
-        .select(REVIEW_QUEUE_SELECT)
-        .order("created_at", { ascending: false }),
+    const queue = admin.from("artworks").select(REVIEW_QUEUE_SELECT);
+    if (actor.role === "TEACHER") queue.in("department_id",actor.teacher_department_ids ?? []);
+    const [artworksRes, themes, eventsRes, locations, departments] = await Promise.all([
+      queue.order("created_at", { ascending: false }),
       listThemes(true),
       admin
         .from("events")
         .select(EVENT_SELECT)
         .order("starts_at", { ascending: false }),
       listExhibitLocations(),
+      listDepartments(),
     ]);
 
     if (artworksRes.error) {
@@ -64,7 +70,7 @@ export async function GET() {
       (artworksRes.data ?? []) as unknown as JoinedArtworkRow[]
     ).map(mapJoinedArtworkRow);
 
-    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).map(
+    const events = ((eventsRes.data ?? []) as ExhibitionEvent[]).filter(event => reviewerEvent(actor,event)).map(
       enrichEventWithPhase
     );
 
@@ -73,6 +79,7 @@ export async function GET() {
       themes,
       events,
       locations,
+      departments: departments.filter(d=>mayReview(actor,d.id)),
     });
   } catch (err) {
     return NextResponse.json(
@@ -102,7 +109,9 @@ export async function POST(request: Request) {
     const title = String(formData.get("title") ?? "").trim();
     const authorName = String(formData.get("author_name") ?? "").trim();
     const className = String(formData.get("class_name") ?? "").trim() || null;
-    const studentId = String(formData.get("student_id") ?? "").trim() || null;
+    const studentId = normalizeStudentId(formData.get("student_id"));
+    const idError = studentIdError(studentId);
+    if (idError) return NextResponse.json({error:idError},{status:400});
     const selection = await validateThemes(formData, false);
     const eventId = String(formData.get("event_id") ?? "").trim() || null;
     const conceptDescription =
@@ -145,6 +154,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const project = readProject(formData);
+    const departmentId = String(formData.get("department_id") ?? "");
+    if (!mayReview(actor,departmentId)) return NextResponse.json({error:"Bạn không phụ trách khoa này."},{status:403});
+    const issue = await adminDepartmentError(eventId, departmentId, rawMediaType);
+    if (issue) return NextResponse.json({ error: issue }, { status: 400 });
 
     let collection: StoredCollectionImage[] | null = null;
     let coverImageUrl = "";
@@ -195,8 +210,10 @@ export async function POST(request: Request) {
         class_name: className,
         ...selection,
         event_id: eventId,
+        department_id: departmentId || null,
         submitted_by: actor.id,
         concept_description: conceptDescription,
+        project,
         media_type: mediaType,
         youtube_url: youtubeUrl,
         youtube_video_id: youtubeVideoId,
@@ -214,13 +231,14 @@ export async function POST(request: Request) {
         vote_count: 0,
       })
       .setHeader("x-artwork-review-role", actor.role)
+      .setHeader("x-teacher-id",actor.id)
       .select(ARTWORK_ADMIN_SELECT)
       .single();
 
     if (error || !data) {
       await Promise.all((collection ?? []).map(img => removeArtworkStorageFiles(img.storage_path)));
       return NextResponse.json(
-        { error: error?.message || "Không thể lưu tác phẩm vào cơ sở dữ liệu." },
+        { error: eventWriteError(error?.message) || "Không thể lưu tác phẩm vào cơ sở dữ liệu." },
         { status: 500 }
       );
     }

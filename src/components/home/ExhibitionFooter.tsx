@@ -78,8 +78,7 @@ export function ExhibitionFooter({
             </button>
 
             <p className="mt-4 text-[13.5px] leading-6 text-[#524b63]">
-              Không gian trưng bày và bình chọn trực tuyến các đồ án thiết kế đồ
-              họa của sinh viên Khoa Công nghệ Thông tin.
+              Không gian trưng bày và bình chọn trực tuyến các tác phẩm, dự án của sinh viên TDC.
             </p>
 
             <p className="mt-3.5 text-[13px] leading-5 text-[#524b63]">
@@ -178,15 +177,6 @@ export function ExhibitionFooter({
                   className="inline-flex min-h-8 cursor-pointer items-center text-left transition-colors duration-150 hover:text-[#0d0c22]"
                 >
                   Top bình chọn
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onJumpToSection("students-heading")}
-                  className="inline-flex min-h-8 cursor-pointer items-center text-left transition-colors duration-150 hover:text-[#0d0c22]"
-                >
-                  Gương mặt tác giả
                 </button>
               </li>
               <li>

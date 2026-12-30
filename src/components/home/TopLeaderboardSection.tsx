@@ -1,15 +1,16 @@
 "use client";
 
 import { EventAwards } from "@/components/shared/EventAwards";
-import { CollectionBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
+import { authorCredit } from "@/lib/public-project";
+import { ArtworkFormatBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
 
 import { rankingStatus } from "@/lib/events";
-import { rankedEntries, rankingHref } from "@/lib/ranking";
+import { eventStandings, rankedEntries, rankingHref } from "@/lib/ranking";
 import type { ExhibitionEvent } from "@/types/database";
 import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Heart } from "lucide-react";
+import { Heart } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface TopLeaderboardSectionProps {
@@ -32,10 +33,11 @@ export function TopLeaderboardSection({
   onSelectArtwork,
 }: TopLeaderboardSectionProps) {
   const eventId = event?.id ?? "ALL";
+  const snapshot = eventStandings(event);
   const topRanked = useMemo(() =>
-    rankedEntries(artworks, eventId, getDisplayVotes, event?.award_results).slice(0, 5)
+    rankedEntries(artworks, eventId, getDisplayVotes, snapshot).slice(0, 5)
       .map(entry => ({ ...entry, isLiked: Boolean(likedIds[entry.artwork.id]) })),
-    [artworks, eventId, likedIds, getDisplayVotes, event?.award_results]);
+    [artworks, eventId, likedIds, getDisplayVotes, snapshot]);
   if (!event && !topRanked.length) return null;
 
   const leader = topRanked[0];
@@ -60,10 +62,9 @@ export function TopLeaderboardSection({
           {event && <EventAwards event={event} artworks={artworks}/>}
           <Link
             href={rankingHref(eventId)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#0d0c22] hover:text-white"
+            className="inline-flex items-center rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#0d0c22] hover:text-white"
           >
-            <span>Xem không gian 3D</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            Bảng xếp hạng
           </Link>
         </div>
       </div>
@@ -116,12 +117,12 @@ export function TopLeaderboardSection({
           {/* Bottom Editorial Info + Quick Vote */}
           <div className="relative z-10 flex items-end justify-between gap-3 p-4 sm:p-5">
             <div className="min-w-0">
-              <CollectionBadge artwork={leader.artwork} overlay />
+              <ArtworkFormatBadge artwork={leader.artwork} overlay />
               <p className="truncate text-[16px] font-semibold tracking-[-0.015em] text-white">
                 {leader.artwork.title}
               </p>
               <div className="mt-1 flex items-center gap-1.5 text-[12px] font-normal text-white/80">
-                <span className="truncate">{leader.artwork.studentName}</span>
+                <span className="truncate">{authorCredit(leader.artwork)}</span>
                 {leader.artwork.studentClass && (
                   <>
                     <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-white/35" />
@@ -198,12 +199,12 @@ export function TopLeaderboardSection({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <CollectionBadge artwork={entry.artwork} />
+                  <ArtworkFormatBadge artwork={entry.artwork} />
                   <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[#0d0c22] transition-colors group-hover:text-[#0d0c22]">
                     {entry.artwork.title}
                   </p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[12px] font-normal text-[#98959f]">
-                    <span className="truncate">{entry.artwork.studentName}</span>
+                    <span className="truncate">{authorCredit(entry.artwork)}</span>
                     {entry.artwork.studentClass && (
                       <>
                         <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-[#d5d3dc]" />

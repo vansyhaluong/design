@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, GalleryHorizontalEnd, Images, MapPin, Shapes, Trophy, Users } from "lucide-react";
+import { FileDown, GraduationCap } from "lucide-react";
+import { CalendarDays, GalleryHorizontalEnd, Images, LayoutDashboard, MapPin, Shapes, Trophy, Users } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarHeader, SidebarMenu, SidebarMenuItem, useSidebar,
@@ -11,9 +12,12 @@ import type { AuthUser } from "@/types/database";
 import styles from "./AdminWorkspace.module.css";
 
 export const sections = {
+  OVERVIEW: { label: "Tổng quan", icon: LayoutDashboard },
+  REPORTS: { label: "Báo cáo", icon: FileDown },
   ARTWORKS: { label: "Tác phẩm", icon: Images },
   THEMES: { label: "Chủ đề", icon: Shapes },
   EVENTS: { label: "Sự kiện", icon: CalendarDays },
+  DEPARTMENTS: { label: "Quản lý khoa", icon: GraduationCap },
   LOCATIONS: { label: "Nơi trưng bày", icon: MapPin },
   USERS: { label: "Phân quyền", icon: Users },
 };
