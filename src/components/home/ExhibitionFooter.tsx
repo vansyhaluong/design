@@ -180,15 +180,6 @@ export function ExhibitionFooter({
                 </button>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onJumpToSection("students-heading")}
-                  className="inline-flex min-h-8 cursor-pointer items-center text-left transition-colors duration-150 hover:text-[#0d0c22]"
-                >
-                  Gương mặt tác giả
-                </button>
-              </li>
-              <li>
                 <Link
                   href={rankingUrl}
                   className="inline-flex min-h-8 items-center font-medium text-[#0d0c22] transition-colors duration-150 hover:text-[#ea4c89]"

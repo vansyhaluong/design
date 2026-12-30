@@ -1,6 +1,9 @@
 "use client";
 
 import { useExhibitionOpening } from "@/hooks/useExhibitionOpening";
+import { useGallerySearch, useGalleryOverview, useLinkedCard, type InitialGallery } from "@/hooks/useGallerySearch";
+import { galleryPageSize } from "@/lib/artwork-search";
+import { gallerySearchKey, localGallerySearch } from "@/lib/gallery-search";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -20,15 +23,15 @@ import {
   galleryThemes, type PublicTheme,
   matchesExhibitionTheme,
 } from "@/lib/gallery-bento";
-import { authorCredit, projectLabel } from "@/lib/public-project";
+import { authorCredit } from "@/lib/public-project";
 import { collectionSize } from "@/components/shared/ArtworkVote";
 import { ProjectCard } from "./ProjectCard";
 import { DownloadImage } from "@/components/shared/DownloadImage";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
-import { StudentSpotlightSection } from "@/components/home/StudentSpotlightSection";
 import { ExhibitionKineticRibbon } from "@/components/home/ExhibitionKineticRibbon";
 import { ExhibitionFooter } from "@/components/home/ExhibitionFooter";
+import { ExhibitionAssistant } from "./ExhibitionAssistant";
 import { EventBanners } from "@/components/home/EventBanners";
 import { GriflanScrollStage } from "@/components/home/GriflanScrollStage";
 import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
@@ -41,6 +44,7 @@ export type SidebarNavId =
   | "locations";
 
 interface ExhibitionGalleryHomeProps {
+  initial?: InitialGallery;
   artworks: GalleryArtwork[];
   themeCatalog?: PublicTheme[];
   departments?: {id:string; name:string}[];
@@ -95,7 +99,7 @@ export function LinkedExhibitionGallery(props: ExhibitionGalleryHomeProps) {
 
 export function ExhibitionGalleryHome({
   artworkParam,
-  artworks: allArtworks,
+  artworks: source, initial,
   themeCatalog, departments = [],
   events = [],
   profileSlot,
@@ -106,21 +110,41 @@ export function ExhibitionGalleryHome({
   const [selectedEventId, setSelectedEventId] = useState<string>("ALL");
   const now = useClientNow(15000);
   useExhibitionOpening(events, now);
-  const artworks = useMemo(() => homepageArtworks(allArtworks, events, selectedEventId, now),
-    [allArtworks, events, selectedEventId, now]);
   const rankingEvent = selectedEventId === "ALL"
     ? resolveRankingEvent(events.filter(event => showsHomepageArtworks(event, now)), null, now)
     : events.find(event => event.id === selectedEventId) ?? null;
   const rankingUrl = rankingHref(rankingEvent?.id);
   const [departmentId, setDepartmentId] = useState("");
+  const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
+  const [selectedChip, setSelectedChip] = useState<string | null>(null);
+  const scope = new URLSearchParams();
+  if (selectedEventId !== "ALL") scope.set("eventId",selectedEventId);
+  if (departmentId) scope.set("departmentId",departmentId);
+  if (selectedYear !== "Tất cả") scope.set("year",selectedYear);
+  if (activeNav === "people") scope.set("people","1");
+  const {overview,refresh} = useGalleryOverview(scope.toString(),initial);
+  const searchKey = gallerySearchKey(searchQuery, {
+    eventId: selectedEventId, departmentId, year: selectedYear,
+    themeId: selectedThemeId ?? undefined, albums: activeNav === "albums",
+    author: activeNav === "people" && selectedChip || undefined,
+    location: activeNav === "locations" && selectedChip || undefined,
+  });
+  const { page, pending, error, busy, loadMore, retry, fallback } = useGallerySearch(
+    searchKey, initial, !!searchQuery.trim()
+  );
+  const allArtworks = useMemo(() => {
+    if (!initial) return source;
+    const cards = [...source,...(page?.items ?? fallback ?? []),...(overview?.highlights ?? [])];
+    return [...new Map(cards.map(a=>[a.id,a])).values()];
+  },[initial,source,page,overview,fallback]);
+  const artworks = useMemo(() => homepageArtworks(allArtworks, events, selectedEventId, now),
+    [allArtworks, events, selectedEventId, now]);
   const scopedWorks = useMemo(() => artworks.filter(a =>
     (!departmentId || a.departmentId === departmentId) &&
     (selectedYear === "Tất cả" || a.year === selectedYear)
   ), [artworks, departmentId, selectedYear]);
-  const themes = useMemo(() => galleryThemes(themeCatalog ?? [], scopedWorks, departmentId),
-    [themeCatalog, scopedWorks, departmentId]);
-  const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
-  const [selectedChip, setSelectedChip] = useState<string | null>(null);
+  const themes = useMemo(() => overview?.themes ?? galleryThemes(themeCatalog ?? [], scopedWorks, departmentId),
+    [themeCatalog, scopedWorks, departmentId, overview]);
 
   const {
     likedIds,
@@ -191,11 +215,11 @@ export function ExhibitionGalleryHome({
   }
 
   const availableYears = useMemo(() => {
-    const years = Array.from(new Set(artworks.map((a) => a.year))).sort((a, b) =>
+    const years = overview?.years ?? Array.from(new Set(artworks.map((a) => a.year))).sort((a, b) =>
       b.localeCompare(a)
     );
     return ["Tất cả", ...years];
-  }, [artworks]);
+  }, [artworks,overview]);
 
   const activeTheme = useMemo(
     () => themes.find((t) => t.id === selectedThemeId) ?? null,
@@ -203,6 +227,8 @@ export function ExhibitionGalleryHome({
   );
 
   const secondaryGroups = useMemo(() => {
+    if (overview && activeNav === "people") return overview.people;
+    if (overview && activeNav === "locations") return overview.locations;
     if (activeNav === "people") {
       const groups = new Map<string, GalleryArtwork>();
       const names = new Set<string>();
@@ -222,11 +248,9 @@ export function ExhibitionGalleryHome({
       return Array.from(new Set(scopedWorks.map((a) => a.location)), key => ({key,label:key}));
     }
     return [];
-  }, [activeNav, scopedWorks]);
+  }, [activeNav, scopedWorks,overview]);
 
-  const filteredArtworks = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-
+  const eligible = useMemo(() => {
     return scopedWorks.filter((item) => {
       if (activeNav === "albums") {
         if (!item.isRealDbRecord || !collectionSize(item)) return false;
@@ -241,44 +265,33 @@ export function ExhibitionGalleryHome({
         if (activeNav === "locations" && item.location !== selectedChip) return false;
       }
 
-      if (!normalizedQuery) return true;
-
-      return (
-        item.title.toLowerCase().includes(normalizedQuery) ||
-        (activeNav === "albums" && item.images?.some(image => image.title?.toLowerCase().includes(normalizedQuery))) ||
-        item.studentName.toLowerCase().includes(normalizedQuery) ||
-        (item.project && (projectLabel(item.project.kind).toLowerCase().includes(normalizedQuery) ||
-          (item.project.kind === "APP" && "ứng dụng".includes(normalizedQuery)) ||
-          item.project.teammates.some(name => name.toLowerCase().includes(normalizedQuery)))) ||
-        themes.some(t => matchesExhibitionTheme(item,t) && t.label.toLowerCase().includes(normalizedQuery)) ||
-        item.category.toLowerCase().includes(normalizedQuery) ||
-        item.album.toLowerCase().includes(normalizedQuery) ||
-        item.location.toLowerCase().includes(normalizedQuery) ||
-        (item.eventName ?? "").toLowerCase().includes(normalizedQuery)
-      );
+      return true;
     });
-  }, [
-    scopedWorks,
-    searchQuery,
-    activeNav,
-    selectedChip,
-    activeTheme,
-    themes,
-  ]);
+  }, [scopedWorks, activeNav, selectedChip, activeTheme]);
 
+  const filteredArtworks = useMemo(() => {
+    if (pending) return [];
+    if (page) return homepageArtworks(page.items,events,selectedEventId,now);
+    if (!searchQuery.trim()) return eligible;
+    return localGallerySearch(eligible, searchQuery, activeNav === "albums", themes);
+  }, [eligible, page, pending, searchQuery, activeNav, themes,events,selectedEventId,now]);
+
+  const shown = filteredArtworks.length;
+  const total = page?.nextCursor ? page.total : shown;
+  const showProgress = !!page && (!!page.nextCursor || shown > galleryPageSize);
   const projectsOnly = filteredArtworks.every(item => !!item.project);
   const useGridLayout = projectsOnly || filteredArtworks.length <= 4;
-
-  const activeArtworkIndex = useMemo(() => {
-    if (activeArtworkId) return artworks.findIndex((a) => a.id === activeArtworkId);
-    if (!artworkParam) return -1;
-    return artworks.findIndex((a) => a.slug === artworkParam || a.id === artworkParam);
-  }, [activeArtworkId, artworkParam, artworks]);
-
-  const activeArtwork = activeArtworkIndex >= 0 ? artworks[activeArtworkIndex]
-    : artworkParam && !activeArtworkId
-      ? allArtworks.find(a => a.slug === artworkParam || a.id === artworkParam) ?? null
-      : null;
+  // CSS columns rebalance all preceding cards on append. Keep each masonry
+  // batch independent so the current row stays in view as the next page arrives.
+  const batches = useGridLayout ? [filteredArtworks] :
+    Array.from({length: Math.ceil(filteredArtworks.length / galleryPageSize)}, (_,i) =>
+      filteredArtworks.slice(i*galleryPageSize,(i+1)*galleryPageSize));
+  const navigation = activeArtworkId && !filteredArtworks.some(a=>a.id===activeArtworkId) ? artworks : filteredArtworks;
+  const activeArtworkIndex = navigation.findIndex(a=>activeArtworkId ? a.id===activeArtworkId :
+    a.slug===artworkParam || a.id===artworkParam);
+  const known = allArtworks.find(a=>activeArtworkId ? a.id===activeArtworkId : a.slug===artworkParam || a.id===artworkParam);
+  const linked = useLinkedCard(initial && !known ? activeArtworkId ?? artworkParam : null);
+  const activeArtwork = known ?? linked ?? null;
 
   function handleSelectNav(id: SidebarNavId, eventId = "ALL") {
     setActiveNav(id);
@@ -300,7 +313,7 @@ export function ExhibitionGalleryHome({
   }
 
   function handleToggleLike(id: string) {
-    void toggleVote(id);
+    void toggleVote(id).then(saved => { if (saved && initial) refresh(); });
   }
 
   const sectionHeading = useMemo(() => {
@@ -319,8 +332,8 @@ export function ExhibitionGalleryHome({
   }, [activeNav, activeTheme]);
 
   const totalVotes = useMemo(
-    () => artworks.reduce((sum, item) => sum + getDisplayVotes(item), 0),
-    [artworks, getDisplayVotes]
+    () => overview?.votes ?? artworks.reduce((sum, item) => sum + getDisplayVotes(item), 0),
+    [artworks, getDisplayVotes,overview]
   );
 
   const showThemesRow = themes.length > 0 &&
@@ -338,24 +351,8 @@ export function ExhibitionGalleryHome({
   const ThemesHeading = isGalleryHome ? "h2" : "h1";
   const showDiscoverySections = isGalleryHome && !activeTheme && !departmentId && artworks.length > 0;
   const archive = selectedEventId === "ALL" && !artworks.length && isGalleryHome && !departmentId
-    ? events.find(event => event.is_published && allArtworks.some(a => a.eventId === event.id))
+    ? events.find(event => event.is_published && (overview ? event.id===overview.archiveId : allArtworks.some(a => a.eventId === event.id)))
     : undefined;
-
-  function handleSelectStudentFromSpotlight(authorGroup: string) {
-    setActiveNav("people");
-    setSelectedThemeId(null);
-    setSelectedYear("Tất cả");
-    setSelectedChip(authorGroup);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function handleViewAllStudents() {
-    setActiveNav("people");
-    setSelectedThemeId(null);
-    setSelectedYear("Tất cả");
-    setSelectedChip(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
 
   function handleSelectThemeFromFooter(themeId: string) {
     setActiveNav("photos");
@@ -453,7 +450,11 @@ export function ExhibitionGalleryHome({
               selectedEventId={selectedEventId}
               onEvent={handleSelectEvent}
               query={searchQuery}
-              onQuery={setSearchQuery}
+              onQuery={(value) => {
+                setSearchQuery(value);
+                // The banner and showcase collapse when a search starts. Keep results in view.
+                if (value.trim()) window.scrollTo({ top: 0, behavior: "instant" });
+              }}
             />
             {profileSlot}
           </div>
@@ -532,7 +533,7 @@ export function ExhibitionGalleryHome({
               >
                 {themes.map((theme, themeIdx) => {
                   const isSelected = selectedThemeId === theme.id;
-                  const matchCount = scopedWorks.filter((art) =>
+                  const matchCount = overview?.themes.find(t=>t.id===theme.id)?.count ?? scopedWorks.filter((art) =>
                     matchesExhibitionTheme(art, theme)
                   ).length;
 
@@ -605,7 +606,7 @@ export function ExhibitionGalleryHome({
             className={showThemesRow ? "mt-9" : "mt-7"}
           >
             <div className="mb-3.5 flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4">
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <h2
                   id="photos-heading"
                   className="scroll-mt-24 text-[20px] font-bold tracking-[-0.015em] text-[#0d0c22]"
@@ -613,8 +614,8 @@ export function ExhibitionGalleryHome({
                   {sectionHeading}
                 </h2>
                 {searchQuery.trim() && (
-                  <span className="text-[12.5px] font-normal text-[#98959f]">
-                    ({filteredArtworks.length} kết quả)
+                  <span role="status" className="text-[12.5px] font-normal text-[#7b7194]">
+                    {pending ? "Đang tìm…" : `(${page?.total ?? filteredArtworks.length} kết quả)`}
                   </span>
                 )}
               </div>
@@ -694,13 +695,20 @@ export function ExhibitionGalleryHome({
             )}
 
             {/* Natural 5-Column Organic Masonry Gallery (Cosmos / Savee inspired) */}
-            {filteredArtworks.length > 0 ? (
-              <div
+            {pending ? (
+              <div aria-hidden className="grid grid-cols-2 gap-4 py-2 sm:grid-cols-3 lg:grid-cols-5">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <div key={i} className={`aspect-[4/3] rounded-2xl bg-[#f3f3f6] motion-safe:animate-pulse ${i > 2 ? "hidden lg:block" : i === 2 ? "hidden sm:block" : ""}`} />
+                ))}
+              </div>
+            ) : filteredArtworks.length > 0 ? (
+              batches.map(batch => (
+              <div key={batch[0].id}
                 className={projectsOnly
                   ? "grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10 xl:gap-12"
                   : getMasonryColumnsClass(filteredArtworks.length)}
               >
-                {filteredArtworks.map((item) => {
+                {batch.map((item) => {
                   const displayVotes = getDisplayVotes(item);
                   if (item.project) {
                     return (
@@ -804,6 +812,7 @@ export function ExhibitionGalleryHome({
                   );
                 })}
               </div>
+              ))
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl bg-[#faf9fb] px-6 py-16 text-center">
                 <p className="text-[14.5px] font-medium text-[#0d0c22]">
@@ -838,9 +847,28 @@ export function ExhibitionGalleryHome({
                 </button>
               </div>
             )}
+            {(showProgress || error) && (
+              <div className="mt-7 flex flex-col items-center gap-2" aria-live="polite">
+                {error && <p role="status" className="text-center text-sm text-[#6e6d7a]">
+                  {page ? "Chưa tải được trang tiếp theo" : "Mất kết nối · Chỉ hiển thị tác phẩm đã tải"}
+                </p>}
+                {(page?.nextCursor || error) && (
+                  <button type="button" disabled={busy}
+                    onClick={() => page ? void loadMore() : retry()}
+                    className="min-h-11 w-full cursor-pointer rounded-full border border-[#e7e7e9] bg-white px-6 py-2.5 text-sm font-medium text-[#0d0c22] transition-colors hover:bg-[#f3f3f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] disabled:cursor-wait sm:w-auto">
+                    {busy ? "Đang tải…" : error ? "Thử lại" : "Xem thêm tác phẩm"}
+                  </button>
+                )}
+                {showProgress && (
+                  <p className="text-center text-[13px] tabular-nums text-[#6e6d7a]">
+                    Đã hiển thị {shown}{total !== null && total >= shown ? "/" + total : ""} tác phẩm
+                  </p>
+                )}
+              </div>
+            )}
           </section>
 
-          {/* Section 3 & 4: Top Bình chọn & Gương mặt Tác giả */}
+          {/* Top bình chọn */}
           {showDiscoverySections && (
             <>
               <TopLeaderboardSection
@@ -856,14 +884,6 @@ export function ExhibitionGalleryHome({
                 }}
               />
 
-              <StudentSpotlightSection
-                artworks={artworks}
-                getDisplayVotes={getDisplayVotes}
-                onSelectStudent={handleSelectStudentFromSpotlight}
-                onSelectArtwork={(id) => setActiveArtworkId(id)}
-                onViewAllStudents={handleViewAllStudents}
-              />
-
               <ExhibitionKineticRibbon
                 artworks={artworks}
                 onSelectArtwork={(id) => setActiveArtworkId(id)}
@@ -877,7 +897,7 @@ export function ExhibitionGalleryHome({
       <ExhibitionFooter
         rankingUrl={rankingUrl}
         themes={themes}
-        artworksCount={artworks.length}
+        artworksCount={overview?.count ?? artworks.length}
         totalVotes={totalVotes}
         onSelectTheme={handleSelectThemeFromFooter}
         onSelectLocation={handleSelectLocationFromFooter}
@@ -885,6 +905,11 @@ export function ExhibitionGalleryHome({
         onResetToAllWorks={handleResetToAllWorks}
       />
 
+      {!activeArtwork && <ExhibitionAssistant themeId={selectedThemeId ?? undefined} paged={!!initial} works={artworks} archive={allArtworks}
+        eventId={selectedEventId === "ALL" ? undefined : selectedEventId}
+        departments={departments} departmentId={departmentId || undefined}
+        year={selectedYear === "Tất cả" ? undefined : selectedYear}
+        themes={themeCatalog ?? []} events={events} ranking={rankingEvent} votes={getDisplayVotes} />}
       <ArtworkLightbox
         artwork={activeArtwork}
         initialImageIndex={initialImageIndex}
@@ -899,19 +924,20 @@ export function ExhibitionGalleryHome({
         onPrev={() => {
           if (activeArtworkIndex > 0) {
             clearVoteError();
-            setActiveArtworkId(artworks[activeArtworkIndex - 1].id);
+            setInitialImageIndex(0);
+            setActiveArtworkId(navigation[activeArtworkIndex - 1].id);
           }
         }}
-        onNext={() => {
-          if (activeArtworkIndex >= 0 && activeArtworkIndex < artworks.length - 1) {
-            clearVoteError();
-            setActiveArtworkId(artworks[activeArtworkIndex + 1].id);
-          }
+        onNext={async () => {
+          if (activeArtworkIndex < 0) return;
+          const next = navigation[activeArtworkIndex+1] ?? (navigation === filteredArtworks && await loadMore());
+          if (!next) return;
+          clearVoteError();
+          setInitialImageIndex(0);
+          setActiveArtworkId(current=>current===activeArtworkId ? next.id : current);
         }}
         hasPrev={activeArtworkIndex > 0}
-        hasNext={
-          activeArtworkIndex >= 0 && activeArtworkIndex < artworks.length - 1
-        }
+        hasNext={activeArtworkIndex >= 0 && (activeArtworkIndex < navigation.length - 1 || (navigation === filteredArtworks && !!page?.nextCursor))}
       />
     </div>
   );

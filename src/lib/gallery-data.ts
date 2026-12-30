@@ -38,6 +38,7 @@ export interface GalleryArtwork {
   category: string;
   album: string;
   location: string;
+  displayLocation?: string | null;
   imageUrl: string;
   year: string;
   dateGroup: DateGroupKey;
@@ -275,7 +276,7 @@ export const CURATED_ARTWORKS: GalleryArtwork[] = [
   },
 ];
 
-interface DbArtworkRow {
+export interface DbArtworkRow {
   project: Project | null;
   departments: {name:string} | {name:string}[] | null;
   department_id: string | null;
@@ -395,86 +396,89 @@ export async function getHomeGalleryArtworks(): Promise<GalleryArtwork[]> {
     } catch (imageError) {
       console.error("[artwork_images]", imageError);
     }
-    const oneDayMs = 24 * 60 * 60 * 1000;
-
     const authorGroups = publicAuthorGroups(rows);
-    return rows.map((row, index) => {
-      const createdDate = new Date(row.created_at);
-      const diffMs = Math.max(0, now - createdDate.getTime());
-      const dateGroup: DateGroupKey =
-        diffMs < oneDayMs
-          ? "Hôm nay"
-          : diffMs < oneDayMs * 2
-            ? "Hôm qua"
-            : "Tuần trước";
-
-      const formattedDate =
-        dateGroup === "Hôm nay"
-          ? "Hôm nay"
-          : `${String(createdDate.getDate()).padStart(2, "0")} Thg ${createdDate.getMonth() + 1}, ${createdDate.getFullYear()}`;
-
-      const project = publicProject(row.project);
-      const department = Array.isArray(row.departments) ? row.departments[0] : row.departments;
-      const departmentName = department?.name?.trim() || null;
-      const courseName = Array.isArray(row.courses)
-        ? row.courses[0]?.name
-        : row.courses?.name;
-
-      const eventObj = Array.isArray(row.events)
-        ? (row.events[0] ?? null)
-        : (row.events ?? null);
-
-      return {
-        id: row.id,
-        title: row.title,
-        slug: row.slug,
-        project,
-        departmentId: row.department_id,
-        departmentName,
-        themeIds: row.theme_ids,
-        description:
-          row.concept_description ||
-          "Tác phẩm tham gia triển lãm sinh viên TDC.",
-        studentName: row.author_name,
-        authorGroup: authorGroups.get(row.id),
-        studentClass: row.class_name?.trim() ?? "",
-        category: departmentName || courseName || "Triển lãm sinh viên",
-        album: eventObj?.name || courseName || "Bộ sưu tập 2026",
-        location:
-          row.exhibit_location_note ||
-          (project ? "Triển lãm trực tuyến" : index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
-        imageUrl: row.cover_image_url,
-        year: String(createdDate.getFullYear()),
-        dateGroup,
-        dateLabel: formattedDate,
-        votesCount: row.vote_count ?? 0,
-        viewsCount: 0,
-        featuredLabel: index < 5 ? formattedDate : undefined,
-        glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
-        aspect: project ? (project.kind === "APP" ? "portrait" : "wide") : DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
-        mediaType: row.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
-        youtubeUrl: row.youtube_url,
-        youtubeVideoId: row.youtube_video_id,
-        youtubeDurationSec: row.youtube_duration_sec,
-        eventId: row.event_id,
-        eventCode: eventObj?.code ?? null,
-        eventName: eventObj?.name ?? null,
-        eventStartsAt: eventObj?.voting_starts_at ?? null,
-        eventEndsAt: eventObj?.voting_ends_at ?? null,
-        qrToken: row.qr_token,
-        exhibitCode: row.exhibit_code,
-        isRealDbRecord: true,
-        images: (imagesByArtwork.get(row.id) ?? []).map((image) => ({
-          imageUrl: image.image_url,
-          thumbUrl: image.thumb_url,
-          title: image.title,
-          caption: image.caption,
-        })),
-      };
-    });
+    return rows.map((row, index) => galleryCard(row, index, imagesByArtwork.get(row.id), authorGroups.get(row.id), now));
   } catch {
     return CURATED_ARTWORKS;
   }
+}
+
+export function galleryCard(
+  row: DbArtworkRow,
+  index: number,
+  images: ArtworkImage[] = [],
+  authorGroup?: string,
+  now = Date.now(),
+): GalleryArtwork {
+  const oneDayMs = 24 * 60 * 60 * 1000;
+
+  const createdDate = new Date(row.created_at);
+  const diffMs = Math.max(0, now - createdDate.getTime());
+  const dateGroup: DateGroupKey =
+    diffMs < oneDayMs ? "Hôm nay" : diffMs < oneDayMs * 2 ? "Hôm qua" : "Tuần trước";
+
+  const formattedDate =
+    dateGroup === "Hôm nay"
+      ? "Hôm nay"
+      : `${String(createdDate.getDate()).padStart(2, "0")} Thg ${createdDate.getMonth() + 1}, ${createdDate.getFullYear()}`;
+
+  const project = publicProject(row.project);
+  const department = Array.isArray(row.departments) ? row.departments[0] : row.departments;
+  const departmentName = department?.name?.trim() || null;
+  const courseName = Array.isArray(row.courses) ? row.courses[0]?.name : row.courses?.name;
+
+  const eventObj = Array.isArray(row.events) ? (row.events[0] ?? null) : (row.events ?? null);
+
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    project,
+    departmentId: row.department_id,
+    departmentName,
+    themeIds: row.theme_ids,
+    description: row.concept_description || "Tác phẩm tham gia triển lãm sinh viên TDC.",
+    studentName: row.author_name,
+    authorGroup,
+    studentClass: row.class_name?.trim() ?? "",
+    category: departmentName || courseName || "Triển lãm sinh viên",
+    album: eventObj?.name || courseName || "Bộ sưu tập 2026",
+    displayLocation: row.exhibit_location_note,
+    location:
+      row.exhibit_location_note ||
+      (project ? "Triển lãm trực tuyến" : index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
+    imageUrl: row.cover_image_url,
+    year: String(createdDate.getFullYear()),
+    dateGroup,
+    dateLabel: formattedDate,
+    votesCount: row.vote_count ?? 0,
+    viewsCount: 0,
+    featuredLabel: index < 5 ? formattedDate : undefined,
+    glowColor: DEFAULT_GLOWS[index % DEFAULT_GLOWS.length],
+    aspect: project
+      ? project.kind === "APP"
+        ? "portrait"
+        : "wide"
+      : DEFAULT_ASPECTS[index % DEFAULT_ASPECTS.length],
+    mediaType: row.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
+    youtubeUrl: row.youtube_url,
+    youtubeVideoId: row.youtube_video_id,
+    youtubeDurationSec: row.youtube_duration_sec,
+    eventId: row.event_id,
+    eventCode: eventObj?.code ?? null,
+    eventName: eventObj?.name ?? null,
+    eventStartsAt: eventObj?.voting_starts_at ?? null,
+    eventEndsAt: eventObj?.voting_ends_at ?? null,
+    qrToken: row.qr_token,
+    exhibitCode: row.exhibit_code,
+    isRealDbRecord: true,
+    images: images.map((image) => ({
+      imageUrl: image.image_url,
+      thumbUrl: image.thumb_url,
+      title: image.title,
+      caption: image.caption,
+    })),
+  };
 }
 
 export async function getPublicArtworkBySlug(slug: string): Promise<{

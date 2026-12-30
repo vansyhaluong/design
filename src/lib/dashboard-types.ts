@@ -14,7 +14,7 @@ export type DashboardProps = {
   onMetric: (metric: Metric) => void;
 };
 export type DashboardReport = Omit<DashboardData, "top"> & {
-  departments: { name: string; artworks: number; authors: number }[];
+  departmentUnavailable: boolean;
   finalized?: boolean;
   leaders: Record<Metric, DashboardData["top"]>;
 };

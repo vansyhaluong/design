@@ -85,10 +85,12 @@ function ReviewDetails({ stats, close }: { stats: ReviewStats; close: () => void
             </div>
           )}
         </div>
-        <footer className={styles.note}>
-          <Info size={14} aria-hidden="true"/>
-          <span>{stats.partial ? "Chỉ tính lượt đã ghi nhận. Dấu — biểu thị thiếu dữ liệu." : "Mỗi lần duyệt hoặc từ chối được tính là một lượt xử lý."}</span>
-        </footer>
+        {stats.partial && (
+          <footer className={styles.note}>
+            <Info size={14} aria-hidden="true"/>
+            <span>Dấu — biểu thị thiếu dữ liệu.</span>
+          </footer>
+        )}
       </div>
     </dialog>
   );
@@ -156,7 +158,7 @@ export function ReviewStatsCard({ stats }: { stats: ReviewStats }) {
         )}
       </div>
       {stats.partial && !missing && (
-        <p className={styles.note}><Info size={14} aria-hidden="true"/>Chỉ tính các lượt đã ghi nhận. Dấu — biểu thị thiếu dữ liệu.</p>
+        <p className={styles.note}><Info size={14} aria-hidden="true"/>Dấu — biểu thị thiếu dữ liệu.</p>
       )}
       {open && <ReviewDetails stats={stats} close={() => setOpen(false)}/>}
     </section>

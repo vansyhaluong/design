@@ -22,7 +22,7 @@ export interface ExhibitionTheme {
 
 export type PublicTheme = Pick<Theme, "id" | "name" | "covers" | "department_ids">;
 
-export function galleryThemes(themes: PublicTheme[], artworks: GalleryArtwork[], departmentId?: string): ExhibitionTheme[] {
+export function galleryThemes(themes: PublicTheme[], artworks: Pick<GalleryArtwork, 'id' | 'imageUrl' | 'themeIds' | 'mediaType'>[], departmentId?: string): ExhibitionTheme[] {
   const library = new Map(artworks.map(a => [a.id, a.imageUrl]));
   return themes.flatMap(theme => {
     const members = artworks.filter(a => a.themeIds?.includes(theme.id));

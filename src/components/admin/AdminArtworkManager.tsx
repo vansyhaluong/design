@@ -875,7 +875,7 @@ export function AdminArtworkManager({
             )}
           </header>
           <div className={styles.workspace}>
-        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={publicEvents} />}
+        {isAdmin && activeTab === "OVERVIEW" && <AdminDashboard events={publicEvents} departments={departments} />}
         {isAdmin && activeTab === "REPORTS" && <AdminReports events={publicEvents} />}
 
         {/* =============================================================== */}

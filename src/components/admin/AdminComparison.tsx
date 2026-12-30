@@ -40,12 +40,6 @@ export function AdminComparison({ events }: { events: ExhibitionEvent[] }) {
           onChange={e=>setMatched(e.target.checked)}/> So sánh cùng thời lượng từ lúc khai mạc
       </label> : <p className="text-sm text-[var(--subtle)]">Chỉ tính thay đổi khi cả hai kỳ đã khai mạc</p>}
       <Report key={query+now} query={query} metric={metric} onMetric={setMetric}/>
-      <details className="text-xs leading-5 text-[var(--subtle)]">
-        <summary className="cursor-pointer">Cách so sánh</summary>
-        <p>Thay đổi tính từ kỳ thứ nhất sang kỳ thứ hai. Dấu gạch ngang biểu thị thiếu dữ liệu hoặc kỳ gốc bằng 0.</p>
-        <p>Mỗi ngày tính từ giờ khai mạc trong 24 giờ, phần ngày cuối tính một ngày. Chế độ cùng thời lượng dùng khoảng ngắn hơn tính đến hiện tại hoặc khi kết thúc.</p>
-        <p>Chỉ tính bài công khai đã duyệt trước khi hết khoảng so sánh. Tác giả được nhóm theo MSSV, bài cũ thiếu MSSV được nhóm theo họ tên. Kỳ đã chốt giữ cách tính khi chốt. Bình chọn và lượt tải tính trong khoảng diễn ra từng kỳ. Lượt tải chỉ có tổng nếu đã ghi nhận từ đầu kỳ.</p>
-      </details>
     </div>
   );
 }

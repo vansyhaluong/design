@@ -1,7 +1,7 @@
 // Preserve timestamps for partial-period comparisons and calendar filters.
 // No voter IDs or user profiles are needed for these aggregations.
 const works = `
- select a.id,a.event_id,(select name from public.departments where id=a.department_id) department,a.title,a.slug,a.author_name, a.status,
+ select a.id,a.event_id,a.department_id,a.title,a.slug,a.author_name, a.status,
    coalesce('id:' || nullif(upper(regexp_replace(a.student_id,'[[:space:]]+','','g')),''),
      'name:' || nullif(lower(trim(regexp_replace(normalize(a.author_name,NFC),'[[:space:]]+',' ','g'))),'')) author_key,
    coalesce(a.reviewed_at,a.created_at) published_at, coalesce(a.cover_thumb_url,a.cover_image_url) image,
@@ -14,17 +14,17 @@ const actions = `
  select artwork_id,created_at,kind::text from public.artwork_interactions where kind in ('IMAGE','ZIP')`;
 
 export const history = `
-  select 'n'||n.id id,w.title,w.author_name actor,
+  select 'n'||n.id id,w.id artwork_id,w.title,w.author_name actor,
     case n.kind when 'NEW' then 'Đã nộp' else 'Đã nộp lại' end as action,n.created_at as at
   from public.review_notifications n join works w on w.id=n.artwork_id
   union all
-  select 'a'||a.id,w.title,a.approver_name,'Đã duyệt',a.approved_at
+  select 'a'||a.id,w.id,w.title,a.approver_name,'Đã duyệt',a.approved_at
   from public.artwork_approvals a join works w on w.id=a.artwork_id
   union all
-  select 'r'||r.id,w.title,r.reviewer_name,'Đã từ chối',r.rejected_at
+  select 'r'||r.id,w.id,w.title,r.reviewer_name,'Đã từ chối',r.rejected_at
   from public.artwork_rejections r join works w on w.id=r.artwork_id
   union all
-  select x.action||e.id,e.name,'Sự kiện',x.action,x.at
+  select x.action||e.id,null::uuid,e.name,'Sự kiện',x.action,x.at
   from public.events e cross join lateral (values ('Mở nhận bài',e.submission_starts_at),('Đóng nhận bài',e.submission_ends_at),
     ('Khai mạc',e.starts_at),('Kết thúc',e.ends_at),
     ('Mở bình chọn',e.voting_starts_at),('Đóng bình chọn',e.voting_ends_at)) x(action,at)
@@ -51,7 +51,7 @@ export function reportSources(comparison:boolean) {
     (a.event_id ${scope} and not exists(select 1 from archives s where s.event_id=a.event_id))
     union all
     select w.* from archives s cross join lateral jsonb_to_recordset(nullif(s.facts->'works','null')) w(
-      id uuid,event_id uuid,department text,title text,slug text,author_name text,status text,author_key text,
+      id uuid,event_id uuid,department_id uuid,title text,slug text,author_name text,status text,author_key text,
       published_at timestamptz,image text,theme_names text[])
   ), source_actions as (
     select i.*,w.event_id from (${actions}) i join source_works w on w.id=i.artwork_id

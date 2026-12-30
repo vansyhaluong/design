@@ -1,3 +1,4 @@
+import { AssistantSessionProvider } from "@/components/home/AssistantSession";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
@@ -83,7 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <Header />
         </Suspense>
-        {children}
+        <AssistantSessionProvider>{children}</AssistantSessionProvider>
       </body>
     </html>
   );

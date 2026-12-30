@@ -10,14 +10,11 @@ with bounds as (
   select $2::date::timestamp at time zone 'Asia/Ho_Chi_Minh' as start_at,
          ($3::date + 1)::timestamp at time zone 'Asia/Ho_Chi_Minh' as end_at
 ), ${reportSources(false)}, works as (
-  select * from source_works
+  select * from source_works where $4::uuid is null or department_id=$4
 ), published as (
   select * from works where status='PUBLISHED'
 ), inventory as (
   select * from published,bounds where (start_at is null or published_at>=start_at) and published_at<end_at
-), departments as (
-  select coalesce(department,'Chưa ghi nhận khoa') name, count(*) artworks, count(distinct author_key) authors
-  from inventory group by 1 order by 2 desc,1
 ), themes as (
   select coalesce(t.name,'Chưa phân loại') as name, count(distinct i.id) as count
   from inventory i left join lateral unnest(i.theme_names) t(name) on true
@@ -50,43 +47,50 @@ with bounds as (
   select * from live_history where not exists(select 1 from archives)
   union all
   select h.* from archives s cross join lateral jsonb_to_recordset(nullif(s.facts->'activity','null'))
-    h(id text,title text,actor text,action text,at timestamptz)
+    h(id text,artwork_id uuid,title text,actor text,action text,at timestamptz)
 ), recent as (
   select id,title,actor,action,at from history,bounds where (start_at is null or at>=start_at)
-    and at<end_at order by at desc,id limit 7
+    and at<end_at and ($4::uuid is null or artwork_id in (select id from works))
+    order by at desc,id limit 7
 )
 select json_build_object(
   'finalized',exists(select 1 from archives),
   'totals',coalesce((select json_build_object('artworks',period->'artworks','authors',period->'authors',
     'votes',period->'votes','downloads',period->'downloads') from archives,bounds
-    where start_at is null and end_at>=(period->>'endsAt')::timestamptz),
+    where $4::uuid is null and start_at is null and end_at>=(period->>'endsAt')::timestamptz),
     json_build_object('artworks',(select count(*) from inventory),
     'authors',(select count(distinct author_key) from inventory),
     'votes',coalesce((select sum(votes) from scores),0),
     'downloads',coalesce((select sum(downloads) from scores),0))),
   'series',array(select row_to_json(s) from series s),
-  'departments',array(select row_to_json(d) from departments d),
+  'departmentUnavailable',$4::uuid is not null and exists(
+    select 1 from archives where facts->'works'->0 is not null and not (facts->'works'->0 ? 'department_id')
+  ),
   'themes',array(select row_to_json(t) from themes t),
   'activity',array(select row_to_json(h) from recent h),
   'leaders',json_build_object(
     'votes',array(select row_to_json(r) from ranked r where votes>0 order by votes desc,id limit 5),
     'downloads',array(select row_to_json(r) from ranked r where downloads>0 order by downloads desc,id limit 5))
 ) as report,
+case when $4::uuid is not null then array(select id from works) end as work_ids,
 case when exists(select 1 from archives) then
   (select coalesce(snapshot_data->'report'->'reviews',
      jsonb_build_object('legacy',snapshot_data->'report'->'works'))
    from public.event_report_snapshots where event_id=$1 and reopened_at is null)
 else jsonb_build_object('rows',(${reviewRowsSql})) end as review_source`;
 
-export async function dashboardReport(event: string | null, from: string | null, to: string) {
+export async function dashboardReport(event: string | null, from: string | null, to: string, department: string | null = null) {
   type Source = { rows: ReviewRow[]; stats?: ReviewSource["stats"] }
     | {legacy: Parameters<typeof legacyReviewRows>[0]};
-  const [{report,review_source:source}] = await query<{
-    report: Omit<DashboardReport,"reviews">; review_source:Source;
-  }>(reportSql, [event,from,to]);
-  const reviews="legacy" in source
-    ? summarizeReviews(legacyReviewRows(source.legacy),from,to,true).stats
-    : source.stats && !from && source.rows.every(row=>row.day<=to && row.entries.every(action=>action.day<=to))
-      ? source.stats : summarizeReviews(source.rows,from,to).stats;
+  const [{report,review_source:source,work_ids}] = await query<{
+    report: Omit<DashboardReport,"reviews">; review_source:Source; work_ids:string[] | null;
+  }>(reportSql, [event,from,to,department]);
+  const ids = work_ids ? new Set(work_ids) : null;
+  const legacy = "legacy" in source;
+  const rows = legacy ? legacyReviewRows(source.legacy) : source.rows;
+  const reviews = !ids && !legacy && source.stats && !from &&
+    rows.every(row=>row.day<=to && row.entries.every(action=>action.day<=to))
+      ? source.stats
+      : summarizeReviews(ids ? rows.filter(row=>ids.has(row.id)) : rows, from, to, legacy).stats;
   return {...report,reviews};
 }

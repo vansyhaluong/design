@@ -101,6 +101,7 @@ export function useArtworkVoting(artworks: GalleryArtwork[]) {
         }
         if (typeof json.voteCount === "number") {
           setVoteCounts((prev) => ({ ...prev, [artworkId]: json.voteCount! }));
+          return true;
         }
       } catch {
         setVoteErrorMsg("Lỗi kết nối khi lưu bình chọn. Vui lòng thử lại.");

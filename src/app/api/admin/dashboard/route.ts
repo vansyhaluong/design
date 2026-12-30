@@ -12,14 +12,15 @@ export async function GET(request: Request) {
   if (user?.role !== "ADMIN") return new Response(null, { status: 403 });
   const params = new URL(request.url).searchParams;
   const event = params.get("event");
+  const department = params.get("department");
   const from = params.get("from");
   const to = params.get("to") ?? "";
-  if ((event !== null && !/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(event))
+  if ([event,department].some(id => id !== null && !/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id))
     || !validDay(to) || (from !== null && (!validDay(from) || from > to))) {
     return new Response(null, { status: 400 });
   }
   try {
-    return Response.json(await dashboardReport(event, from, to), {
+    return Response.json(await dashboardReport(event, from, to, department), {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch {

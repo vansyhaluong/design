@@ -10,7 +10,7 @@ import type { ExhibitionEvent } from "@/types/database";
 import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Heart } from "lucide-react";
+import { Heart } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
 interface TopLeaderboardSectionProps {
@@ -61,10 +61,9 @@ export function TopLeaderboardSection({
           {event && <EventAwards event={event} artworks={artworks}/>}
           <Link
             href={rankingHref(eventId)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#0d0c22] hover:text-white"
+            className="inline-flex items-center rounded-full bg-[#f3f3f6] px-3 py-1 text-[12px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#0d0c22] hover:text-white"
           >
-            <span>Xem không gian 3D</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            Bảng xếp hạng
           </Link>
         </div>
       </div>
