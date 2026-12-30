@@ -11,9 +11,10 @@ type Props = {
   onOpen: () => void;
   inGrid: boolean;
   projectsOnly: boolean;
+  lead?: boolean;
 };
 
-export function ProjectCard({ item, project, displayVotes, onOpen, inGrid, projectsOnly }: Props) {
+export function ProjectCard({ item, project, displayVotes, onOpen, inGrid, projectsOnly, lead }: Props) {
   const isApp = project.kind === "APP";
   const previews = isApp
     ? [...new Map([item, ...(item.images ?? [])].map(image => [image.imageUrl, image])).values()].slice(0, 3)
@@ -36,7 +37,7 @@ export function ProjectCard({ item, project, displayVotes, onOpen, inGrid, proje
         <span className="flex aspect-[3/2] w-full justify-center gap-[3%] overflow-hidden rounded bg-[#f3f3f6] p-[6%]">
           {previews.map(image => (
             <span key={image.imageUrl} className={`relative min-w-0 transition-transform duration-300 group-hover:scale-[1.035] motion-reduce:transition-none ${isApp ? "aspect-[1/2]" : "w-full"}`}>
-              <GalleryPreview image={image} alt="" className="object-contain" sizes={sizes} />
+              <GalleryPreview image={image} alt="" className="object-contain" sizes={sizes} lead={lead} />
             </span>
           ))}
         </span>

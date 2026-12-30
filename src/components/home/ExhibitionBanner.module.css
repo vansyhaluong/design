@@ -101,6 +101,22 @@
   --delay: 8s;
 }
 
+/* Use pre-encoded variants without changing the poster mask or animation. */
+@supports (background-image: image-set(url("a.avif") type("image/avif"))) {
+  .intro {
+    --poster: image-set(url("/images/exhibition/poster.avif") type("image/avif"), url("/images/exhibition/poster.webp"));
+  }
+  .geometry {
+    --slide: image-set(url("/images/exhibition/mondrian.avif") type("image/avif"), url("/images/exhibition/mondrian.webp"));
+  }
+  .ribbon {
+    --slide: image-set(url("/images/exhibition/mobius.avif") type("image/avif"), url("/images/exhibition/mobius.webp"));
+  }
+  .landscape {
+    --slide: image-set(url("/images/exhibition/wave.avif") type("image/avif"), url("/images/exhibition/wave.webp"));
+  }
+}
+
 .submit {
   position: absolute;
   z-index: 1;

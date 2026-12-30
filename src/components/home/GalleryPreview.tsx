@@ -22,18 +22,22 @@ type Props = {
   sizes: string;
   className: string;
   priority?: boolean;
+  lead?: boolean;
 };
 
-export function GalleryPreview({ image, alt, ...props }: Props) {
+export function GalleryPreview({ image, alt, lead, sizes, ...props }: Props) {
   const [failed, setFailed] = useState<string>();
   const thumb = image.thumbUrl?.trim();
   const useThumb = thumb && thumb !== image.imageUrl && thumb !== failed;
   return (
     <Image
       {...props}
+      loading={lead ? "eager" : undefined}
+      fetchPriority={lead ? "high" : undefined}
       fill
       alt={alt}
       src={useThumb ? thumb : image.imageUrl}
+      sizes={lead ? sizes.replace(/^auto, /, "") : sizes}
       onError={useThumb ? () => setFailed(thumb) : undefined}
     />
   );
