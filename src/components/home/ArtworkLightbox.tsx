@@ -10,6 +10,7 @@ import { DownloadImage } from "@/components/shared/DownloadImage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -167,6 +168,16 @@ export function ArtworkLightbox({
   const eventPhase = votePhase(artwork, clientNowMs);
 
   const isVoteClosed = eventPhase !== "ACTIVE";
+  const detailLink = (
+    <Link
+      href={`/artwork/${encodeURIComponent(artwork.slug)}`}
+      prefetch={false}
+      className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#f3f3f6] px-3 text-[13px] font-semibold text-[#0d0c22] transition-colors hover:bg-[#e8e7ee] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89]"
+    >
+      Xem chi tiết
+      <ArrowRight aria-hidden className="size-4 text-[#ea4c89]" />
+    </Link>
+  );
   const durationLabel = formatVideoDuration(artwork.youtubeDurationSec);
   const watchOnYouTubeUrl =
     artwork.youtubeUrl ||
@@ -175,7 +186,7 @@ export function ArtworkLightbox({
       : null);
 
   // =========================================================================
-  // VIDEO MODE — YOUTUBE-STYLE SINGLE WATCH CARD (UNIFIED LIGHT THEME)
+  // VIDEO MODE
   // =========================================================================
   if (isVideo && artwork.youtubeVideoId) {
     const embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
@@ -191,7 +202,7 @@ export function ArtworkLightbox({
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/48 p-2.5 backdrop-blur-xs sm:p-5 md:p-7"
+        className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/48 p-2.5 backdrop-blur-xs sm:p-4 md:p-6"
       >
         {/* External Desktop Prev / Next Arrows */}
         {hasPrev && (
@@ -216,21 +227,28 @@ export function ArtworkLightbox({
           </button>
         )}
 
-        {/* Unified Light YouTube Watch Card */}
-        <div className="relative flex max-h-[92dvh] w-full max-w-[880px] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_80px_rgba(13,12,34,0.24)]">
-          {/* Top Minimal Bar: Category + Compact Nav & Close */}
-          <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-6 sm:pt-4 sm:pb-3">
-            <span className="truncate text-[13px] font-semibold text-[#6e6d7a]">
-              {artwork.category}
-            </span>
+        {/* Reserve the header and keep the full 16:9 player visible in landscape. */}
+        <div className="relative flex max-h-[92dvh] w-full max-w-[min(832px,calc((92dvh_-_84px)*16/9))] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_80px_rgba(13,12,34,0.24)] ring-1 ring-[#e7e7e9]">
+          {/* Compact Header: Title + Nav & Close */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#e7e7e9] px-3 py-2.5 sm:gap-3 sm:px-5">
+            <h2
+              id="lightbox-artwork-title"
+              className="max-h-[25dvh] min-w-0 flex-1 overflow-y-auto wrap-anywhere text-left text-[16px] font-bold leading-[1.3] tracking-[-0.02em] text-[#0d0c22] sm:text-[18px] landscape:[@media(max-height:600px)]:max-h-[3lh] landscape:[@media(max-height:600px)]:text-[14px]"
+            >
+              {artwork.title}
+            </h2>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              {/* Short landscape screens fit the player but not the author row. */}
+              <div className="hidden landscape:[@media(max-height:600px)]:flex">
+                {detailLink}
+              </div>
               {hasPrev && (
                 <button
                   type="button"
                   onClick={onPrev}
                   aria-label="Tác phẩm trước"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] xl:hidden"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] xl:hidden"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -240,7 +258,7 @@ export function ArtworkLightbox({
                   type="button"
                   onClick={onNext}
                   aria-label="Tác phẩm tiếp theo"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] xl:hidden"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] xl:hidden"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -258,9 +276,9 @@ export function ArtworkLightbox({
           </div>
 
           {/* Scrollable Watch Body */}
-          <div className="min-w-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-5 sm:px-6 sm:pb-6">
-            {/* 16:9 Rounded Video Player */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#f3f3f6] ring-1 ring-black/[0.06]">
+          <div className="min-w-0 flex-1 overflow-y-auto overscroll-y-contain">
+            {/* Full-Bleed 16:9 Video Player */}
+            <div className="relative aspect-video w-full overflow-hidden bg-[#f3f3f6]">
               {isPlayingVideo ? (
                 <iframe
                   key={artwork.youtubeVideoId}
@@ -310,144 +328,151 @@ export function ArtworkLightbox({
               )}
             </div>
 
-            {/* Video Title Directly Below Player (YouTube Watch Hierarchy) */}
-            <h2
-              id="lightbox-artwork-title"
-              className="mt-3 text-[17.5px] font-bold leading-[1.3] tracking-[-0.02em] text-[#0d0c22] sm:mt-3.5 sm:text-[21px]"
-            >
-              {artwork.title}
-            </h2>
+            {/* Compact Info & Actions Below Player */}
+            <div className="min-w-0 px-3.5 py-3 sm:px-5">
+              {/* Author Row + Action Pills */}
+              <div className="flex min-w-0 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
+                {/* Author Avatar + Name & Subline + Detail Link */}
+                <div className="flex min-w-0 items-center justify-between gap-2 md:justify-start md:gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                    <div
+                      aria-hidden="true"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f3f3f6] text-[12px] font-bold text-[#0d0c22] ring-1 ring-black/[0.06] sm:h-9 sm:w-9 sm:text-[12.5px]"
+                    >
+                      {authorInitials}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold leading-tight text-[#0d0c22]">
+                        {artwork.studentName}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] leading-tight text-[#6e6d7a]">
+                        {artwork.studentClass && (
+                          <span className="break-words">{artwork.studentClass}</span>
+                        )}
+                        {artwork.studentClass && (
+                          <span
+                            aria-hidden="true"
+                            className="h-3 w-px shrink-0 bg-[#d5d3dc]"
+                          />
+                        )}
+                        <span className="break-words">{artwork.category}</span>
+                      </div>
+                    </div>
+                  </div>
 
-            {/* Author Channel Row + Action Pills (YouTube Watch Action Bar) */}
-            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              {/* Author Avatar + Name & Subline */}
-              <div className="flex min-w-0 items-center gap-3">
-                <div
-                  aria-hidden="true"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3f3f6] text-[13px] font-bold text-[#0d0c22] ring-1 ring-black/[0.06]"
-                >
-                  {authorInitials}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[14.5px] font-semibold leading-tight text-[#0d0c22]">
-                    {artwork.studentName}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-[#6e6d7a]">
-                    {artwork.studentClass && <span>{artwork.studentClass}</span>}
-                    {artwork.studentClass && (
-                      <span
-                        aria-hidden="true"
-                        className="h-3 w-px bg-[#d5d3dc]"
-                      />
-                    )}
-                    <span className="truncate">{artwork.category}</span>
+                  <div className="shrink-0 landscape:[@media(max-height:600px)]:hidden">
+                    {detailLink}
                   </div>
                 </div>
-              </div>
 
-              {/* Action Pills: Vote + Watch on YouTube */}
-              <div className="flex w-full items-center gap-2 sm:w-auto">
-                <button
-                  type="button"
-                  disabled={isVoteClosed || isVoting}
-                  onClick={() => onToggleLike(artwork.id)}
-                  aria-pressed={isLiked}
-                  className={`inline-flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:transform-none sm:flex-initial ${
-                    isVoteClosed
-                      ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
-                      : isLiked
-                        ? "cursor-pointer bg-[#be2860] text-white hover:bg-[#a62154] active:scale-[0.98]"
-                        : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
-                  } disabled:opacity-75`}
-                >
-                  {isVoting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Heart
-                      className={`h-4 w-4 shrink-0 ${
-                        isVoteClosed
-                          ? "text-[#6e6d7a]"
-                          : isLiked
-                            ? "fill-white text-white"
-                            : "fill-[#ea4c89] text-[#ea4c89]"
-                      }`}
-                    />
-                  )}
-                  <span>
-                    {voteLabel(artwork, isLiked, eventPhase)}
-                  </span>
-                  <span
-                    className={`h-3.5 w-px ${
-                      isVoteClosed ? "bg-[#d5d3dc]" : "bg-white/25"
-                    }`}
-                  />
-                  <span>{displayVotes}</span>
-                </button>
-
-                {watchOnYouTubeUrl && (
-                  <a
-                    href={watchOnYouTubeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#f3f3f6] px-4 text-[13px] font-semibold text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89]"
+                {/* Action Pills: Vote + Watch on YouTube */}
+                <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
+                  <button
+                    type="button"
+                    disabled={isVoteClosed || isVoting}
+                    onClick={() => onToggleLike(artwork.id)}
+                    aria-pressed={isLiked}
+                    className={`inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-center text-[13.5px] font-semibold leading-tight tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:transform-none sm:min-h-9 sm:px-4 md:flex-initial ${
+                      isVoteClosed
+                        ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
+                        : isLiked
+                          ? "cursor-pointer bg-[#be2860] text-white hover:bg-[#a62154] active:scale-[0.98]"
+                          : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
+                    } disabled:opacity-75`}
                   >
-                    <span>YouTube</span>
-                    <ExternalLink className="h-3.5 w-3.5 text-[#6e6d7a]" />
-                  </a>
-                )}
-              </div>
-            </div>
+                    <span className="inline-flex min-w-0 items-center justify-center gap-1.5">
+                      {isVoting ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      ) : (
+                        <Heart
+                          className={`h-4 w-4 shrink-0 ${
+                            isVoteClosed
+                              ? "text-[#6e6d7a]"
+                              : isLiked
+                                ? "fill-white text-white"
+                                : "fill-[#ea4c89] text-[#ea4c89]"
+                          }`}
+                        />
+                      )}
+                      <span className="min-w-0 break-words">
+                        {voteLabel(artwork, isLiked, eventPhase)}
+                      </span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-2">
+                      <span
+                        className={`h-3.5 w-px shrink-0 ${
+                          isVoteClosed ? "bg-[#d5d3dc]" : "bg-white/25"
+                        }`}
+                      />
+                      <span>{displayVotes}</span>
+                    </span>
+                  </button>
 
-            {voteErrorMsg && (
-              <p className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2 text-[13px] font-medium text-rose-700">
-                {voteErrorMsg}
-              </p>
-            )}
-
-            {/* YouTube-Style Soft Description Card */}
-            <div className="mt-3.5 rounded-[12px] bg-[#f3f3f6] px-4 py-3.5">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] font-semibold text-[#0d0c22]">
-                {artwork.eventName && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[#ea4c89]" />
-                    <span>{artwork.eventName}</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-[#6e6d7a]" />
-                  <span>
-                    {artwork.location}
-                    {artwork.exhibitCode ? ` (${artwork.exhibitCode})` : ""}
-                  </span>
-                </span>
-                {durationLabel && (
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <Clock className="h-3.5 w-3.5 text-[#6e6d7a]" />
-                    <span>{durationLabel}</span>
-                  </span>
-                )}
-                {isLiked && !isVoteClosed && (
-                  <span className="text-[#ea4c89]">
-                    Cảm ơn bạn đã ủng hộ
-                  </span>
-                )}
-                {eventPhase === "ENDED" && (
-                  <span className="text-[#6e6d7a]">
-                    Sự kiện đã kết thúc bình chọn
-                  </span>
-                )}
-                {eventPhase === "UPCOMING" && (
-                  <span className="text-[#524b63]">
-                    Sự kiện sắp mở bình chọn
-                  </span>
-                )}
+                  {watchOnYouTubeUrl && (
+                    <a
+                      href={watchOnYouTubeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#f3f3f6] px-3.5 text-[13px] font-semibold text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ea4c89] sm:min-h-9"
+                    >
+                      <span>YouTube</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-[#6e6d7a]" />
+                    </a>
+                  )}
+                </div>
               </div>
 
-              {artwork.description && (
-                <p className="mt-2 text-[13.5px] leading-[1.6] text-[#3a3546]">
-                  {artwork.description}
+              {voteErrorMsg && (
+                <p className="mt-2.5 rounded-xl bg-[#fdedf3] px-3 py-1.5 text-[13px] font-medium text-[#922955]">
+                  {voteErrorMsg}
                 </p>
               )}
+
+              {/* Compact Flat Metadata & Description */}
+              <div className="mt-2.5 border-t border-[#e7e7e9] pt-2.5">
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] font-medium text-[#524b63]">
+                  {artwork.eventName && (
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-[#0d0c22]">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
+                      <span className="break-words">{artwork.eventName}</span>
+                    </span>
+                  )}
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6e6d7a]" />
+                    <span className="break-words">
+                      {artwork.location}
+                      {artwork.exhibitCode ? ` (${artwork.exhibitCode})` : ""}
+                    </span>
+                  </span>
+                  {isPlayingVideo && durationLabel && (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums text-[#0d0c22]">
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#6e6d7a]" />
+                      <span>{durationLabel}</span>
+                    </span>
+                  )}
+                  {isLiked && !isVoteClosed && (
+                    <span className="font-semibold text-[#ea4c89]">
+                      Cảm ơn bạn đã ủng hộ
+                    </span>
+                  )}
+                  {eventPhase === "ENDED" && (
+                    <span className="text-[#6e6d7a]">
+                      Sự kiện đã kết thúc bình chọn
+                    </span>
+                  )}
+                  {eventPhase === "UPCOMING" && (
+                    <span className="text-[#524b63]">
+                      Sự kiện sắp mở bình chọn
+                    </span>
+                  )}
+                </div>
+
+                {artwork.description && (
+                  <p className="mt-1.5 wrap-anywhere text-[13px] leading-[1.55] text-[#3a3546]">
+                    {artwork.description}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -496,7 +521,7 @@ export function ArtworkLightbox({
       )}
 
       {voteErrorMsg && (
-        <p className="rounded-lg bg-rose-50 px-3 py-1.5 text-[12.5px] font-medium text-rose-700">
+        <p className="rounded-lg bg-[#fdedf3] px-3 py-1.5 text-[12.5px] font-medium text-[#922955]">
           {voteErrorMsg}
         </p>
       )}
@@ -509,7 +534,7 @@ export function ArtworkLightbox({
       disabled={isVoteClosed || isVoting}
       onClick={() => onToggleLike(artwork.id)}
       aria-pressed={isLiked}
-      className={`flex h-11 w-full items-center justify-center gap-2 rounded-full px-3 text-[14px] sm:px-5 font-semibold tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+      className={`flex min-h-10 w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-[14px] font-semibold leading-tight tabular-nums transition-[background-color,color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] motion-reduce:transition-none motion-reduce:transform-none sm:min-h-11 sm:px-5 ${
         isVoteClosed
           ? "cursor-not-allowed bg-[#f3f3f6] text-[#6e6d7a]"
           : isLiked
@@ -517,28 +542,32 @@ export function ArtworkLightbox({
             : "cursor-pointer bg-[#0d0c22] text-white hover:bg-[#3a3546] active:scale-[0.98]"
       } disabled:opacity-75`}
     >
-      {isVoting ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        <Heart
-          className={`h-4 w-4 shrink-0 ${
-            isVoteClosed
-              ? "text-[#6e6d7a]"
-              : isLiked
-                ? "fill-white text-white"
-                : "fill-[#ea4c89] text-[#ea4c89]"
+      <span className="inline-flex min-w-0 items-center justify-center gap-2">
+        {isVoting ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+        ) : (
+          <Heart
+            className={`h-4 w-4 shrink-0 ${
+              isVoteClosed
+                ? "text-[#6e6d7a]"
+                : isLiked
+                  ? "fill-white text-white"
+                  : "fill-[#ea4c89] text-[#ea4c89]"
+            }`}
+          />
+        )}
+        <span className="min-w-0 break-words">
+          {voteLabel(artwork, isLiked, eventPhase)}
+        </span>
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-2">
+        <span
+          className={`h-3.5 w-px shrink-0 ${
+            isVoteClosed ? "bg-[#d5d3dc]" : "bg-white/25"
           }`}
         />
-      )}
-      <span>
-        {voteLabel(artwork, isLiked, eventPhase)}
+        <span>{displayVotes}</span>
       </span>
-      <span
-        className={`h-3.5 w-px ${
-          isVoteClosed ? "bg-[#d5d3dc]" : "bg-white/25"
-        }`}
-      />
-      <span>{displayVotes}</span>
     </button>
   );
 
@@ -550,15 +579,20 @@ export function ArtworkLightbox({
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2.5 backdrop-blur-xs sm:p-6 md:p-8"
+      className="gallery-controls gallery-surface fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2.5 backdrop-blur-xs sm:p-5 md:p-6"
     >
-      <div className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.28)] md:flex-row">
-        {/* Mobile Pinned Top Bar (Category + Prev/Next + Close — Never overlaps image) */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#e7e7e9] bg-white px-4 py-2.5 md:hidden">
-          <span className="inline-flex min-w-0 items-center gap-1.5 truncate rounded-full bg-[#f3f3f6] px-2.5 py-1 text-[12px] font-semibold text-[#0d0c22]">
-            <Sparkles className="h-3 w-3 shrink-0 text-[#ea4c89]" />
-            <span className="truncate">{artwork.category}</span>
-          </span>
+      <div
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.28)] ring-1 ring-[#e7e7e9] md:grid md:grid-rows-[auto_minmax(0,1fr)_auto] ${
+          artwork.project?.kind === "APP"
+            ? "max-w-[752px] md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px]"
+            : artwork.project?.kind === "WEBSITE"
+              ? "max-w-5xl md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_328px]"
+              : "max-w-[860px] md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_328px]"
+        }`}
+      >
+        {/* Header: Pinned top bar on mobile; anchored above info panel on desktop */}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-[#e7e7e9] bg-white px-2.5 py-2 sm:gap-2 sm:px-4 md:col-start-2 md:row-start-1 md:border-l md:px-4 md:py-2.5 lg:px-5">
+          {detailLink}
 
           <div className="flex shrink-0 items-center gap-1.5">
             {(hasMultipleImages || hasPrev) && (
@@ -566,7 +600,7 @@ export function ArtworkLightbox({
                 type="button"
                 onClick={() => move(-1)}
                 aria-label={hasMultipleImages ? "Ảnh trước" : "Tác phẩm trước"}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] md:hidden"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -576,51 +610,66 @@ export function ArtworkLightbox({
                 type="button"
                 onClick={() => move(1)}
                 aria-label={hasMultipleImages ? "Ảnh tiếp theo" : "Tác phẩm tiếp theo"}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] md:hidden"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             )}
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Đóng xem trước"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors hover:bg-[#e8e7ee]"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f3f3f6] text-[#0d0c22] transition-colors duration-150 hover:bg-[#e8e7ee] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <button
-          ref={closeButtonRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Đóng xem trước"
-          className="hidden md:flex absolute top-3.5 right-3.5 z-20 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm backdrop-blur-xs transition-colors duration-150 hover:bg-[#f3f3f6]"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        {/* Scrollable Content Region on Mobile; 2-Column Split on Desktop */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain md:flex-row md:overflow-hidden">
+        {/* Single Scroll Region on Mobile; dissolves into CSS grid cells on desktop */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain md:contents">
           {/* Image Stage */}
-          <div className="relative flex shrink-0 items-center justify-center bg-[#faf9fb] p-3.5 sm:p-6 min-w-0 md:flex-1 md:overflow-y-auto md:p-8">
-            <div className="my-auto flex min-w-0 w-full max-w-[540px] flex-col">
-            <CollectionFrame label={artwork.project ? "Ảnh giao diện" : undefined} images={collectionImages} index={imageIndex}
-                onSelect={index => setImageCursor({ artworkId: artwork.id, index })}>
-                <div className="download-stage relative h-[250px] w-full sm:h-[340px] md:h-[min(48dvh,480px)]">
-              <Image
-                src={activeImage?.imageUrl || artwork.imageUrl}
-                alt={activeImage?.title || artwork.title}
-                fill
-                sizes="(max-width: 768px) 92vw, 600px"
-                className="rounded-lg object-contain"
-                priority
-              />
-              <DownloadImage artwork={artwork} index={imageIndex} />
-            </div>
-            </CollectionFrame>
+          <div className="relative flex min-w-0 shrink-0 justify-center border-b border-[#e7e7e9] bg-[#faf9fb] p-3 text-[#0d0c22] sm:p-4 md:col-start-1 md:row-start-1 md:row-span-3 md:min-h-0 md:overflow-y-auto md:overscroll-y-contain md:border-b-0 md:p-4">
+            <div className="my-auto flex w-full min-w-0 flex-col">
+              <CollectionFrame
+                label={artwork.project ? "Ảnh giao diện" : undefined}
+                images={collectionImages}
+                index={imageIndex}
+                onSelect={index => setImageCursor({ artworkId: artwork.id, index })}
+              >
+                <div
+                  className={`download-stage relative w-full ${
+                    artwork.project?.kind === "APP"
+                      ? hasMultipleImages
+                        ? "h-[min(46dvh,340px)] sm:h-[min(50dvh,380px)] md:h-[min(56dvh,450px)]"
+                        : "h-[min(56dvh,420px)] sm:h-[min(60dvh,460px)] md:h-[min(66dvh,560px)]"
+                      : artwork.project?.kind === "WEBSITE"
+                        ? hasMultipleImages
+                          ? "h-[230px] sm:h-[300px] md:h-[min(48dvh,390px)]"
+                          : "h-[240px] sm:h-[320px] md:h-[min(54dvh,440px)]"
+                        : hasMultipleImages
+                          ? "h-[240px] sm:h-[320px] md:h-[min(52dvh,420px)]"
+                          : "h-[260px] sm:h-[360px] md:h-[min(64dvh,520px)]"
+                  }`}
+                >
+                  <Image
+                    src={activeImage?.imageUrl || artwork.imageUrl}
+                    alt={activeImage?.title || artwork.title}
+                    fill
+                    sizes={
+                      artwork.project?.kind === "APP"
+                        ? "(max-width: 768px) 92vw, 432px"
+                        : artwork.project?.kind === "WEBSITE"
+                          ? "(max-width: 768px) 92vw, 696px"
+                          : "(max-width: 768px) 92vw, 532px"
+                    }
+                    className="rounded-lg object-contain"
+                    priority
+                  />
+                  <DownloadImage artwork={artwork} index={imageIndex} />
+                </div>
+              </CollectionFrame>
             </div>
 
             {(hasMultipleImages || hasPrev) && (
@@ -628,7 +677,7 @@ export function ArtworkLightbox({
                 type="button"
                 onClick={() => move(-1)}
                 aria-label={hasMultipleImages ? "Ảnh trước" : "Tác phẩm trước"}
-                className="hidden md:flex absolute top-1/2 left-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
+                className="hidden md:flex absolute top-1/2 left-2.5 h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm ring-1 ring-[#e7e7e9] backdrop-blur-xs transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] motion-reduce:transition-none"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -639,7 +688,7 @@ export function ArtworkLightbox({
                 type="button"
                 onClick={() => move(1)}
                 aria-label={hasMultipleImages ? "Ảnh tiếp theo" : "Tác phẩm tiếp theo"}
-                className="hidden md:flex absolute top-1/2 right-3 -translate-y-1/2 h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white motion-reduce:transition-none"
+                className="hidden md:flex absolute top-1/2 right-2.5 h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0d0c22] shadow-sm ring-1 ring-[#e7e7e9] backdrop-blur-xs transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] motion-reduce:transition-none"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -647,36 +696,37 @@ export function ArtworkLightbox({
           </div>
 
           {/* Details Panel */}
-          <div className="flex w-full flex-col justify-between bg-white md:w-[350px] md:shrink-0 md:border-l md:border-[#f3f3f6]">
-            <div className="space-y-4 p-4 sm:p-6 md:flex-1 md:space-y-5 md:overflow-y-auto md:overscroll-y-contain">
-              {/* Desktop Category & Date Row */}
-              <div className="hidden flex-wrap items-center gap-2 pr-8 md:flex">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#f3f3f6] px-2.5 py-1 text-[13px] font-medium text-[#0d0c22]">
-                  <Sparkles className="h-3 w-3 text-[#ea4c89]" />
-                  {artwork.category}
+          <div className="min-w-0 space-y-3.5 border-[#e7e7e9] bg-white px-3.5 py-3.5 sm:px-5 sm:py-4 md:col-start-2 md:row-start-2 md:min-h-0 md:overflow-y-auto md:overscroll-y-contain md:border-l md:px-4 md:py-3.5 lg:px-5">
+            <div className="min-w-0">
+              <ArtworkFormatBadge artwork={artwork} />
+              <h2
+                id="lightbox-artwork-title"
+                className="not-first:mt-1.5 wrap-anywhere text-[18px] font-bold leading-snug tracking-[-0.02em] text-[#0d0c22] sm:text-[19px]"
+              >
+                {artwork.title}
+              </h2>
+              {artwork.description && (
+                <p className="mt-1.5 wrap-anywhere text-[13.5px] leading-relaxed text-[#6e6d7a]">
+                  {artwork.description}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-[#e7e7e9] bg-[#f3f3f6]/60 p-3 text-[12.5px]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#e7e7e9] pb-2">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold text-[#0d0c22] ring-1 ring-[#e7e7e9]">
+                  <Sparkles className="h-3 w-3 shrink-0 text-[#ea4c89]" />
+                  <span className="break-words">{artwork.category}</span>
                 </span>
-                <span className="text-[13px] text-[#6e6d7a]">
+                <span className="text-[12px] text-[#6e6d7a]">
                   {artwork.dateLabel}
                 </span>
               </div>
 
-              <div>
-                <ArtworkFormatBadge artwork={artwork} />
-                <h2
-                  id="lightbox-artwork-title"
-                  className="not-first:mt-2 text-[18px] font-bold leading-snug tracking-[-0.02em] text-[#0d0c22] sm:text-[20px]"
-                >
-                  {artwork.title}
-                </h2>
-                <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6d7a] sm:mt-2.5 sm:text-[14px]">
-                  {artwork.description}
-                </p>
-              </div>
-
-              <div className="space-y-2.5 rounded-xl bg-[#faf9fb] p-3.5 text-[13px]">
-                <div className="flex items-center gap-2 text-[#0d0c22]">
-                  <UserRound className="h-4 w-4 shrink-0 text-[#6e6d7a]" />
-                  <span className="truncate font-medium">
+              <div className="flex items-start gap-2 text-[#0d0c22]">
+                <UserRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6e6d7a]" />
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="break-words font-medium">
                     {artwork.studentName}{!!artwork.project?.teammates.length && " · Đại diện"}
                   </span>
                   {artwork.studentClass && (
@@ -685,48 +735,38 @@ export function ArtworkLightbox({
                         aria-hidden="true"
                         className="h-3 w-px shrink-0 bg-[#d5d3dc]"
                       />
-                      <span className="shrink-0 text-[12.5px] text-[#6e6d7a]">
+                      <span className="text-[12px] text-[#6e6d7a]">
                         {artwork.studentClass}
                       </span>
                     </>
                   )}
                 </div>
+              </div>
 
-                <ProjectOverview project={artwork.project} />
-                {artwork.project && <Link href={`/artwork/${encodeURIComponent(artwork.slug)}`}
-                  className="inline-flex min-h-9 items-center gap-1 font-medium text-[#524b63] underline underline-offset-4">
-                  Xem chi tiết dự án
-                </Link>}
-                {artwork.eventName && (
-                  <div className="flex items-center gap-2 text-[#524b63]">
-                    <Clock className="h-4 w-4 shrink-0 text-[#ea4c89]" />
-                    <span className="truncate font-medium">
-                      {artwork.eventName}
-                    </span>
-                  </div>
-                )}
+              <ProjectOverview project={artwork.project} />
 
-                <div className="flex items-center gap-2 text-[#6e6d7a]">
-                  <MapPin className="h-4 w-4 shrink-0 text-[#6e6d7a]" />
-                  <span className="truncate">
-                    {artwork.location}
-                    {artwork.exhibitCode ? ` (${artwork.exhibitCode})` : ""}
+              {artwork.eventName && (
+                <div className="flex items-start gap-2 text-[#524b63]">
+                  <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ea4c89]" />
+                  <span className="min-w-0 break-words font-medium">
+                    {artwork.eventName}
                   </span>
                 </div>
-              </div>
-            </div>
+              )}
 
-            {/* Desktop Anchored Vote Footer */}
-            <div className="hidden shrink-0 space-y-2.5 border-t border-[#e7e7e9] bg-white px-6 py-4 md:block">
-              {voteStatusLine}
-              {voteActionButton}
-              <VoteScopeNote artwork={artwork} />
+              <div className="flex items-start gap-2 text-[#6e6d7a]">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6e6d7a]" />
+                <span className="min-w-0 break-words">
+                  {artwork.location}
+                  {artwork.exhibitCode ? ` (${artwork.exhibitCode})` : ""}
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Mobile Pinned Bottom Vote Bar — Always reachable, never clipped */}
-        <div className="shrink-0 space-y-2 border-t border-[#e7e7e9] bg-white px-4 py-3 md:hidden">
+        {/* Footer: Pinned bottom bar on mobile; anchored below info panel on desktop */}
+        <div className="shrink-0 space-y-2 border-t border-[#e7e7e9] bg-white px-3.5 py-2.5 sm:px-5 sm:py-3 md:col-start-2 md:row-start-3 md:border-l md:px-4 md:py-3 lg:px-5">
           {voteStatusLine}
           {voteActionButton}
           <VoteScopeNote artwork={artwork} />

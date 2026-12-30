@@ -15,6 +15,7 @@ import "@/components/shared/GalleryTheme.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
+  preload: false,
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
@@ -28,6 +29,7 @@ const geist = Geist({
 
 const brandCalligraphy = Dancing_Script({
   variable: "--font-brand-calligraphy",
+  preload: false,
   subsets: ["latin", "vietnamese"],
   weight: ["600", "700"],
   display: "swap",
@@ -42,6 +44,7 @@ const monaSans = Mona_Sans({
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
+  preload: false,
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600"],
   display: "swap",
@@ -49,6 +52,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 const brandScript = Pacifico({
   variable: "--font-brand-script",
+  preload: false,
   subsets: ["latin", "vietnamese"],
   weight: "400",
   display: "swap",

@@ -92,6 +92,27 @@ function getMasonryColumnsClass(count: number): string {
   return "columns-2 sm:columns-3 lg:columns-5 gap-x-5 xl:gap-x-6";
 }
 
+// The first card is eager in the HTML. CSS balances the other columns by
+// height, so their leading cards can only be identified after layout.
+function prioritizeFirstRow(batch: HTMLDivElement | null) {
+  if (!batch) return;
+  const update = () => {
+    const cards = Array.from(batch.children).slice(0, galleryPageSize);
+    const top = cards[0]?.getBoundingClientRect().top;
+    const firstRow = cards.map(card => Math.abs(card.getBoundingClientRect().top - top) < 2);
+    cards.forEach((card, index) => {
+      if (index === 0) return;
+      for (const image of card.querySelectorAll("img")) {
+        image.fetchPriority = firstRow[index] ? "high" : "auto";
+        image.loading = firstRow[index] ? "eager" : "lazy";
+      }
+    });
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(batch);
+  return () => observer.disconnect();
+}
+
 // Keep the static Suspense fallback independent of the request URL.
 export function LinkedExhibitionGallery(props: ExhibitionGalleryHomeProps) {
   const details = useGalleryDetails(props.initial);
@@ -462,12 +483,6 @@ export function ExhibitionGalleryHome({
                 <span className="school-name hidden whitespace-nowrap text-[17px] text-[#0d0c22] lg:block xl:w-[326px] xl:text-[19px] xl:leading-6">
                   Trường Cao Đẳng Công Nghệ Thủ Đức
                 </span>
-                <span className="brand-subtitle mt-0.5 block truncate text-[10.5px] font-medium text-[#6e6d7a] lg:hidden">
-                  Triển lãm
-                </span>
-                <span className="brand-subtitle mt-0.5 hidden truncate text-[11px] font-medium text-[#6e6d7a] lg:block">
-                  Triển lãm sinh viên
-                </span>
               </span>
             </button>
 
@@ -733,19 +748,21 @@ export function ExhibitionGalleryHome({
                 <GallerySkeleton />
               </>
             ) : filteredArtworks.length > 0 ? (
-              batches.map(batch => (
+              batches.map((batch, batchIndex) => (
               <div key={batch[0].id}
+                ref={batchIndex === 0 ? prioritizeFirstRow : undefined}
                 className={projectsOnly
                   ? "grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10 xl:gap-12"
                   : getMasonryColumnsClass(filteredArtworks.length)}
               >
-                {batch.map((item) => {
+                {batch.map((item, index) => {
+                  const lead = batchIndex === 0 && index === 0;
                   const displayVotes = getDisplayVotes(item);
                   if (item.project) {
                     return (
                       <ProjectCard key={item.id} item={item} project={item.project}
                         displayVotes={displayVotes} onOpen={() => openArtwork(item.id)}
-                        inGrid={useGridLayout} projectsOnly={projectsOnly} />
+                        inGrid={useGridLayout} projectsOnly={projectsOnly} lead={lead} />
                     );
                   }
                   const isVideo = item.mediaType === "VIDEO";
@@ -770,6 +787,7 @@ export function ExhibitionGalleryHome({
                         >
                           <GalleryPreview
                             image={item}
+                            lead={lead}
                             alt={item.title}
                             sizes={useGridLayout ? gridSizes : masonrySizes}
                             className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
