@@ -8,6 +8,7 @@ import type { GalleryPage } from "./gallery-search";
 import { publicAuthorGroups } from "./author-identity";
 import { galleryThemes, type PublicTheme } from "./gallery-bento";
 import type { ExhibitionEvent } from "@/types/database";
+import { eventStandings } from "./ranking";
 import { resolveRankingEvent, showsHomepageArtworks, homepageArtworks } from "./events";
 
 const publicRows = `from public.artworks a left join public.events e on e.id=a.event_id
@@ -168,7 +169,7 @@ export async function galleryOverview(
           now,
         );
     const ranked = works.filter((w) => !ranking || w.eventId === ranking.id);
-    const standings = ranking?.award_results?.standings ?? ranking?.report_standings;
+    const standings = eventStandings(ranking);
     const visible = new Set(ranked.map((w) => w.id));
     const top = standings
       ? standings.filter((w) => visible.has(w.id))

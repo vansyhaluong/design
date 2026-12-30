@@ -7,6 +7,7 @@ import {
   type ImageText,
   type ImagePlanItem,
   MAX_COLLECTION_TOTAL_BYTES,
+  MAX_COLLECTION_TOTAL_MB,
 } from "@/lib/artwork-collection-limits";
 import type { ArtworkImage } from "@/types/database";
 
@@ -117,7 +118,7 @@ export async function materializeImagePlan(
     }
   }
   if (totalNewBytes > MAX_COLLECTION_TOTAL_BYTES) {
-    throw new Error("Tổng dung lượng ảnh tối đa là 60 MB.");
+    throw new Error(`Tổng dung lượng ảnh tối đa là ${MAX_COLLECTION_TOTAL_MB} MB.`);
   }
 
   const uploaded: StoredCollectionImage[] = [];

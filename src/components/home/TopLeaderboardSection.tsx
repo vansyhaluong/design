@@ -5,7 +5,7 @@ import { authorCredit } from "@/lib/public-project";
 import { ArtworkFormatBadge, quickVoteProps } from "@/components/shared/ArtworkVote";
 
 import { rankingStatus } from "@/lib/events";
-import { rankedEntries, rankingHref } from "@/lib/ranking";
+import { eventStandings, rankedEntries, rankingHref } from "@/lib/ranking";
 import type { ExhibitionEvent } from "@/types/database";
 import { useMemo } from "react";
 import Link from "next/link";
@@ -33,10 +33,11 @@ export function TopLeaderboardSection({
   onSelectArtwork,
 }: TopLeaderboardSectionProps) {
   const eventId = event?.id ?? "ALL";
+  const snapshot = eventStandings(event);
   const topRanked = useMemo(() =>
-    rankedEntries(artworks, eventId, getDisplayVotes, event?.award_results?.standings ?? event?.report_standings).slice(0, 5)
+    rankedEntries(artworks, eventId, getDisplayVotes, snapshot).slice(0, 5)
       .map(entry => ({ ...entry, isLiked: Boolean(likedIds[entry.artwork.id]) })),
-    [artworks, eventId, likedIds, getDisplayVotes, event?.award_results, event?.report_standings]);
+    [artworks, eventId, likedIds, getDisplayVotes, snapshot]);
   if (!event && !topRanked.length) return null;
 
   const leader = topRanked[0];

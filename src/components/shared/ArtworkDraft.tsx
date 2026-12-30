@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AdminArtworkRecord } from "@/types/database";
-import { MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_BYTES } from "@/lib/artwork-collection-limits";
+import {
+  MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_BYTES, MAX_COLLECTION_TOTAL_MB, MAX_IMAGE_BYTES, MAX_IMAGE_MB,
+} from "@/lib/artwork-collection-limits";
 import { ImageEditor, type Format } from "./ArtworkFormatViews";
 
 
@@ -53,12 +55,12 @@ export function useArtworkDraft(mode: Format, error: (msg: string | null) => voi
     const incoming = Array.from(files);
     const prior = single ? [] : items;
     if (single && incoming.length !== 1) return error("Tác phẩm đơn chỉ nhận 1 ảnh.");
-    if (incoming.length + prior.length > MAX_COLLECTION_IMAGES) return error("Mỗi bài nộp có tối đa 8 ảnh.");
-    if (incoming.some(f => !f.type.startsWith("image/") || !f.size || f.size > 15 * 1024 * 1024))
-      return error("Chọn tệp ảnh hợp lệ, tối đa 15 MB mỗi ảnh.");
+    if (incoming.length + prior.length > MAX_COLLECTION_IMAGES) return error(`Mỗi bài nộp có tối đa ${MAX_COLLECTION_IMAGES} ảnh.`);
+    if (incoming.some(f => !f.type.startsWith("image/") || !f.size || f.size > MAX_IMAGE_BYTES))
+      return error(`Chọn tệp ảnh hợp lệ, tối đa ${MAX_IMAGE_MB} MB mỗi ảnh.`);
     const total = prior.reduce((n,i) => n + (i.kind === "new" ? i.file.size : 0), 0);
     if (total + incoming.reduce((n,f) => n + f.size, 0) > MAX_COLLECTION_TOTAL_BYTES)
-      return error("Tổng dung lượng ảnh tối đa 60 MB.");
+      return error(`Tổng dung lượng ảnh tối đa ${MAX_COLLECTION_TOTAL_MB} MB.`);
     const additions = incoming.map(file => {
       const url = URL.createObjectURL(file);
       urls.current.add(url);

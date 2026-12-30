@@ -6,7 +6,7 @@ import { GalleryCombobox } from "@/components/shared/GalleryCombobox";
 import { EventAwards } from "@/components/shared/EventAwards";
 import { useSearchParams } from "next/navigation";
 import { rankingStatus, resolveRankingEvent } from "@/lib/events";
-import { rankedEntries, rankingHref } from "@/lib/ranking";
+import { eventStandings, rankedEntries, rankingHref } from "@/lib/ranking";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 import {
@@ -115,9 +115,9 @@ export function SpatialRankingExperience({
   );
 
   const [department,setDepartment] = useState("ALL");
-  const standings = useMemo(()=>rankedEntries(artworks, selectedEventId, getDisplayVotes,
-    selectedEvent?.award_results?.standings ?? selectedEvent?.report_standings),
-    [artworks, selectedEventId, getDisplayVotes, selectedEvent?.award_results, selectedEvent?.report_standings]);
+  const snapshot = eventStandings(selectedEvent);
+  const standings = useMemo(()=>rankedEntries(artworks, selectedEventId, getDisplayVotes, snapshot),
+    [artworks, selectedEventId, getDisplayVotes, snapshot]);
   const departmentOptions = [...new Map(standings.flatMap(({artwork:a}) =>
     a.departmentId && a.departmentName ? [[a.departmentId,a.departmentName] as const] : []
   ))].map(([value,label])=>({value,label}));
@@ -827,7 +827,7 @@ export function SpatialRankingExperience({
               {displayEntry.rank === 1 && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#ea4c89]" />
               )}
-              <span>{scope==="ALL" ? "Hạng" : "Hạng chung"} {String(displayEntry.rank).padStart(2, "0")} / {selectedEvent?.award_results?.standings.length ?? selectedEvent?.report_standings?.length ?? standings.length}</span>
+              <span>{scope==="ALL" ? "Hạng" : "Hạng chung"} {String(displayEntry.rank).padStart(2, "0")} / {snapshot?.length ?? standings.length}</span>
             </span>
             <ArtworkFormatBadge artwork={displayEntry.artwork} overlay={isDark} />
           </div>

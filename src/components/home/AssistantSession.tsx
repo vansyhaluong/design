@@ -9,8 +9,9 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import type { Answer } from "@/lib/assistant-conversation";
-import type { ChatContext } from "@/lib/exhibition-assistant";
+import { maxTurns } from "@/lib/assistant/config";
+import { findDisplayedWork } from "@/lib/assistant/context";
+import type { Answer, ChatContext } from "@/lib/assistant/types";
 
 type Session = {
   scope: string;
@@ -39,7 +40,7 @@ export function useAssistantSession(scope: string) {
     selectWork(id: string) {
       setSession((old) => {
         if (old.scope !== scope) return old;
-        const work = old.context.results?.find((item) => item.id === id);
+        const work = findDisplayedWork(old.context, id);
         if (!work) return old;
         return {
           ...old,
@@ -54,7 +55,12 @@ export function useAssistantSession(scope: string) {
       });
     },
     start(question: string) {
-      setSession((old) => ({ ...old, history: [...old.history.slice(-19), { question }] }));
+      // A visitor can send a question before the initial scope effect has committed.
+      setSession((old) => ({
+        scope,
+        context: old.scope === scope ? old.context : { ids: [] },
+        history: [...old.history.slice(1 - maxTurns), { question }],
+      }));
     },
     finish(question: string, { context: next, ...reply }: Answer) {
       setSession((old) => ({

@@ -27,7 +27,7 @@ import {
 
 export type Format = "IMAGE" | "COLLECTION" | "VIDEO" | "PROJECT";
 
-import { MAX_COLLECTION_IMAGES } from "@/lib/artwork-collection-limits";
+import { MAX_COLLECTION_IMAGES, MAX_COLLECTION_TOTAL_MB, MAX_IMAGE_MB } from "@/lib/artwork-collection-limits";
 const MAX_TITLE_LENGTH = 100;
 const MAX_CAPTION_LENGTH = 300;
 const ROW_DRAG_MIME = "application/x-artwork-image-index";
@@ -49,7 +49,7 @@ const FORMAT_OPTIONS: ReadonlyArray<{
   {
     value: "COLLECTION",
     label: "Bộ sưu tập",
-    hint: "2–8 ảnh",
+    hint: `2–${MAX_COLLECTION_IMAGES} ảnh`,
     Icon: Images,
   },
   {
@@ -507,7 +507,7 @@ export function ImageEditor({
                 Chọn hoặc kéo thả ảnh tác phẩm
               </span>
               <span className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6d7a]">
-                1 ảnh · JPG, PNG, WebP, AVIF · Tối đa 15MB
+                1 ảnh · JPG, PNG, WebP, AVIF · Tối đa {MAX_IMAGE_MB}MB
               </span>
             </button>
           </div>
@@ -547,7 +547,7 @@ export function ImageEditor({
                   {project ? "Chọn hoặc kéo thả ảnh giao diện" : "Chọn hoặc kéo thả ảnh cho bộ sưu tập"}
                 </span>
                 <span className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6d7a]">
-                  {project ? 1 : 2}–{MAX_COLLECTION_IMAGES} ảnh · Tối đa 15 MB mỗi ảnh, tổng 60 MB
+                  {project ? 1 : 2}–{MAX_COLLECTION_IMAGES} ảnh · Tối đa {MAX_IMAGE_MB} MB mỗi ảnh, tổng {MAX_COLLECTION_TOTAL_MB} MB
                 </span>
               </button>
             </div>

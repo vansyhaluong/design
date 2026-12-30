@@ -2,13 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseFilters } from "../src/lib/artwork-search.ts";
 import { searchQuery } from "../src/lib/artwork-search-sql.ts";
-import {
-  searchParams,
-  lookupWorks,
-  resultContext,
-  workFollowUp,
-  interpret,
-} from "../src/lib/exhibition-assistant.ts";
+import { loadProjectModule } from "./helpers/assistant.mjs";
+
+const { interpret } = await loadProjectModule("lib/assistant/intent.ts");
+const { searchParams, lookupWorks } = await loadProjectModule("lib/assistant/search.ts");
+const { resultContext, workFollowUp } = await loadProjectModule("lib/assistant/context.ts");
 
 const id = "01234567-89ab-cdef-0123-456789abcdef";
 const scope = { departments: [{ id, name: "Công nghệ thông tin" }], themes: [{ id, name: "Giáo dục" }] };

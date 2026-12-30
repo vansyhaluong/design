@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { GraduationCap, Pencil, Plus } from "lucide-react";
 import { FORM_LABELS, type Department } from "@/lib/departments";
+import { MAX_COLLECTION_IMAGES } from "@/lib/artwork-collection-limits";
 
 const primary = "inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0d0c22] px-4 text-[13px] font-semibold text-white disabled:opacity-50";
 const label = "text-[13px] font-semibold text-[#0d0c22]";
@@ -84,7 +85,7 @@ export function AdminDepartments({items, onSave}: {items: Department[]; onSave: 
                 onChange={() => setDraft({...draft, forms:toggle(draft.forms,key)})}/>{FORM_LABELS[key]}
             </label>)}
           </div>
-          <p className={muted}>Dự án công nghệ hỗ trợ Website và App với 1–8 ảnh giao diện</p>
+          <p className={muted}>Dự án công nghệ hỗ trợ Website và App với 1–{MAX_COLLECTION_IMAGES} ảnh giao diện</p>
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e7e7e9] pt-3">
           <label className={check}><input type="checkbox" className={input} checked={draft.active}

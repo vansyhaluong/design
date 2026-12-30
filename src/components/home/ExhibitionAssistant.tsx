@@ -15,9 +15,10 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { sensitive } from "@/lib/exhibition-assistant";
-import { answer, welcome, type Catalog } from "@/lib/assistant-conversation";
-import { useAssistantSession } from "./AssistantSession";
+import { maxQuestionLength } from "@/lib/assistant/config";
+import { welcome } from "@/lib/assistant/responses";
+import type { Catalog } from "@/lib/assistant/types";
+import { useExhibitionAssistant } from "@/hooks/useExhibitionAssistant";
 import styles from "./ExhibitionAssistant.module.css";
 
 const prompts = [
@@ -44,15 +45,12 @@ export function ExhibitionAssistant(catalog: Catalog) {
   const dialog = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { history, context, start, finish, selectWork } = useAssistantSession(
-    [catalog.eventId, catalog.departmentId, catalog.year, catalog.themeId].join("|"),
-  );
+  const { history, context, busy, selectWork, send } = useExhibitionAssistant(catalog);
   const [draft, setDraft] = useState("");
   const [showPrompts, setShowPrompts] = useState(false);
   const promptsVisible = history.length === 0 || showPrompts;
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPrompt = useRef<HTMLButtonElement>(null);
-  const busy = history.length > 0 && !history.at(-1)?.reply;
   useEffect(() => {
     const viewport = window.visualViewport;
     const panel = dialog.current;
@@ -78,26 +76,12 @@ export function ExhibitionAssistant(catalog: Catalog) {
     showLastReply(log.current);
   }, [history]);
 
-  async function ask(value: string) {
-    const question = value.trim();
-    if (!question || busy) return;
-    const privateData = sensitive(question);
-    const shown = privateData ? "Thông tin cá nhân đã được ẩn" : question;
+  function ask(value: string) {
+    if (!value.trim() || busy) return;
     setShowPrompts(false);
     if (value === draft) setDraft("");
-    start(shown);
     if (window.innerWidth > 600) input.current?.focus();
-    try {
-      const response = privateData
-        ? {
-            text: "Bạn không cần gửi thông tin cá nhân. Hãy nhập tên tác phẩm hoặc hỏi cách nộp bài.",
-            context,
-          }
-        : await answer(question, catalog, context);
-      finish(shown, response);
-    } catch {
-      finish(shown, { text: "Mình chưa tra cứu được lúc này. Bạn thử lại nhé.", context });
-    }
+    void send(value);
   }
 
   return (
@@ -238,7 +222,7 @@ export function ExhibitionAssistant(catalog: Catalog) {
             <input
               aria-label="Câu hỏi"
               placeholder="Hỏi về triển lãm…"
-              maxLength={300}
+              maxLength={maxQuestionLength}
               ref={input}
               onFocus={() => setShowPrompts(false)}
               value={draft}

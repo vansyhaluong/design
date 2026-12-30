@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { MAX_IMAGE_BYTES, MAX_IMAGE_MB } from "@/lib/artwork-collection-limits";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { REVIEW_HISTORY_SELECT, reviewHistory } from "@/lib/artwork-mapper";
 
@@ -17,7 +18,7 @@ export async function loadReviewHistory(id: string) {
 }
 
 export const ARTWORKS_BUCKET = "artworks";
-export const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15MB
+export { MAX_IMAGE_BYTES };
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -58,7 +59,7 @@ export async function uploadArtworkImageToStorage(
     throw new Error("Chỉ hỗ trợ ảnh định dạng JPG, PNG, WebP hoặc AVIF.");
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error("Dung lượng ảnh tối đa là 15MB.");
+    throw new Error(`Dung lượng ảnh tối đa là ${MAX_IMAGE_MB}MB.`);
   }
 
   const inputBuffer = Buffer.from(await file.arrayBuffer());

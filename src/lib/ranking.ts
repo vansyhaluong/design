@@ -1,5 +1,10 @@
 import type { Results } from "@/lib/awards";
 import type { GalleryArtwork } from "@/lib/gallery-data";
+import type { ExhibitionEvent } from "@/types/database";
+
+export function eventStandings(event?: Pick<ExhibitionEvent, "award_results" | "report_standings"> | null) {
+  return event?.award_results?.standings ?? event?.report_standings;
+}
 
 export function rankingHref(eventId?: string | null) {
   return "/ranking?event=" + encodeURIComponent(eventId || "ALL");

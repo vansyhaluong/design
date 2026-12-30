@@ -1,16 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import { loadProjectModule } from "./helpers/assistant.mjs";
 
-const hooks = registerHooks({
-  resolve(name, context, next) {
-    if (name.startsWith("@/lib/"))
-      return next(new URL("../src/" + name.slice(2) + ".ts", import.meta.url).href, context);
-    return next(name, context);
-  },
-});
-const { answer } = await import("../src/lib/assistant-conversation.ts");
-hooks.deregister();
+const { answer } = await loadProjectModule("lib/assistant/conversation.ts");
 
 const events = ["Khoảng Trống", "Triển lãm Đồ họa", "Bản nháp"].map((name, i) => ({
   id: "e" + i,
@@ -50,13 +42,17 @@ function chat(t, overrides = {}) {
     ...overrides,
   };
   let state = { ids: [] };
-  const calls = { ai: [], search: [], offline: false };
+  const calls = { ai: [], search: [], rank: [], offline: false };
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (url === "/api/exhibition-assistant") {
       calls.ai.push(JSON.parse(options.body));
       return new Response(null, { status: 204 });
     }
     const params = new URL(url, "https://example.org").searchParams;
+    if (url.startsWith("/api/artworks/rank?")) {
+      calls.rank.push(params.get("id"));
+      return calls.offline ? new Response(null, { status: 503 }) : Response.json({ rank: 14, votes: 0 });
+    }
     calls.search.push(Object.fromEntries(params));
     if (calls.offline) return new Response(null, { status: 503 });
     const offset = Number(params.get("offset"));
@@ -70,6 +66,81 @@ function chat(t, overrides = {}) {
   }
   return { ask, calls };
 }
+
+test("Ask for a project's event rank by number, title or follow-up without replacing the search", async (t) => {
+  const { ask, calls } = chat(t);
+  await ask("Khoa CNTT có những sản phẩm nào?");
+  assert.deepEqual(calls.search[0], { limit: "4", departmentId: "it" });
+  const reply = await ask("Sản phẩm số 2 đang xếp hạng bao nhiêu?");
+  assert.equal(reply.items.length, 1);
+  assert.equal(reply.items[0].work.id, "2");
+  assert.match(reply.text, /hạng 4\b/);
+  assert.match(reply.text, /Triển lãm Đồ họa/);
+  assert.equal((await ask("Còn cái thứ ba?")).items[0].work.id, "3");
+  const byName = await ask("Demo 1 đang xếp hạng bao nhiêu?");
+  assert.match(byName.text, /hạng 5\b/);
+  assert.equal((await ask("Đứng thứ mấy?")).items[0].work.id, "1");
+  assert.equal((await ask("Bao nhiêu phiếu?")).text, "4 lượt bình chọn");
+  assert.equal((await ask("Sản phẩm này trưng bày ở vị trí nào?")).text, "Phòng 1");
+  await ask("Xem thêm");
+  assert.match((await ask("Sản phẩm đầu tiên đang hạng mấy?")).text, /hạng 3\b/);
+  assert.match((await ask("Sản phẩm số 2 đang đứng thứ bao nhiêu?")).text, /hạng 4\b/);
+  assert.equal((await ask("Xem bảng xếp hạng")).items.length, 3);
+  assert.deepEqual(calls.ai, []);
+});
+
+test("Ambiguous ranking questions ask for the work and accept the name or number", async (t) => {
+  const { ask } = chat(t);
+  await ask("Tìm website");
+  assert.match((await ask("Nó đang xếp hạng bao nhiêu?")).text, /số mấy/);
+  assert.match((await ask("Demo 2")).text, /hạng 4\b/);
+  assert.match((await ask("Dự án chưa rõ đang xếp hạng mấy?")).text, /số mấy/);
+  assert.match((await ask("3")).text, /hạng 4\b/);
+});
+
+test("Paged results use the full event rank and do not guess when offline", async (t) => {
+  const { ask, calls } = chat(t, { paged: true, archive: works.slice(0, 1) });
+  await ask("Khoa CNTT có những sản phẩm nào?");
+  const reply = await ask("Sản phẩm số 3 đang đứng thứ mấy trong sự kiện này?");
+  assert.match(reply.text, /hạng 14 .*0 lượt bình chọn/);
+  assert.deepEqual(calls.rank, ["3"]);
+  calls.offline = true;
+  assert.match((await ask("Còn cái thứ hai?")).text, /chưa tra được/);
+  assert.deepEqual(calls.rank, ["3", "2"]);
+  assert.deepEqual(calls.ai, []);
+});
+
+test("Accented short titles are matched without confusing Mây with the question word mấy", async (t) => {
+  const { calls } = chat(t);
+  const cards = [
+    "[Mẫu] Mộc — Cửa hàng tranh in",
+    "[Mẫu] Mây — Lịch học cá nhân",
+    "Flow — Quản lý công việc nhóm",
+  ].map((title, i) => ({ ...works[i], title }));
+  let context = { ids: cards.map((w) => w.id), results: cards };
+  const catalog = {
+    works,
+    archive: works,
+    events,
+    ranking: events[0],
+    votes: (w) => w.votesCount,
+    themes: [],
+    departments: [],
+  };
+  for (const [q, id] of [
+    ["Mộc — Cửa hàng tranh in đang xếp hạng bao nhiêu?", "1"],
+    ["Flow hiện đang ở hạng mấy?", "3"],
+    ["Đang đứng thứ mấy?", "3"],
+    ["Còn Mây?", "2"],
+    ["Moc xep hang thu may?", "1"],
+  ]) {
+    const reply = await answer(q, catalog, context);
+    assert.equal(reply.items[0].work.id, id, q);
+    assert.match(reply.text, /xếp hạng/);
+    context = reply.context;
+  }
+  assert.deepEqual(calls.ai, []);
+});
 
 test("Clarification by number resumes the pending question and keeps the last detail", async (t) => {
   const { ask, calls } = chat(t);
@@ -165,6 +236,44 @@ test("A failed continuation can retry and an offline search pages through loaded
   assert.deepEqual(calls.ai, []);
 });
 
+test("Displayed numbers refer to earlier pages while ordinals refer to the current group", async (t) => {
+  const { ask, calls } = chat(t);
+  await ask("Tìm tác phẩm");
+  await ask("Xem thêm");
+  assert.equal((await ask("Tác phẩm số 2 của ai?")).text, "Tác giả: An 2");
+  assert.equal((await ask("Ở đâu?")).text, "Phòng 2");
+  assert.equal((await ask("Cái thứ hai của ai?")).text, "Tác giả: An 6");
+  assert.equal((await ask("Cái cuối cùng ở đâu?")).text, "Phòng 8");
+  assert.equal((await ask("Tác phẩm số 6 ở đâu?")).text, "Phòng 6");
+  assert.match((await ask("Tác phẩm số 9 ở đâu?")).text, /số mấy/);
+  assert.equal((await ask("2")).text, "Phòng 2");
+  await ask("Tiếp theo");
+  assert.equal((await ask("Số 2 của ai?")).text, "Tác giả: An 2");
+  assert.equal((await ask("Cái cuối cùng ở đâu?")).text, "Phòng 9");
+  assert.equal(calls.search.length, 3);
+  assert.deepEqual(calls.ai, []);
+  await ask("Tìm website");
+  assert.match((await ask("Số 6 của ai?")).text, /số mấy/);
+});
+
+test("Vote count synonyms stay local and keep the selected work", async (t) => {
+  const { ask, calls } = chat(t);
+  await ask("Tìm tác phẩm");
+  await ask("Xem thêm");
+  for (const question of [
+    "Tác phẩm số 7 có bao nhiêu phiếu?",
+    "Mấy phiếu bầu?",
+    "Số phiếu bình chọn?",
+    "Bài này được bao nhiêu vote?",
+    "Bao nhieu luot thich?",
+  ]) {
+    assert.equal((await ask(question)).text, "10 lượt bình chọn", question);
+  }
+  assert.equal((await ask("Còn cái thứ hai?")).text, "9 lượt bình chọn");
+  assert.deepEqual(calls.ai, []);
+  assert.equal(calls.search.length, 2);
+});
+
 test("Only the current question reaches the model endpoint after a multi-turn exchange", async (t) => {
   const { ask, calls } = chat(t);
   await ask("Tìm website");
@@ -197,5 +306,30 @@ test("Questions about a ranked entry use the event's frozen votes and displayed 
   await ask("Xếp hạng");
   assert.equal((await ask("Cái thứ hai được bao nhiêu lượt bình chọn?")).text, "15 lượt bình chọn");
   assert.equal((await ask("Còn cái đầu tiên?")).text, "22 lượt bình chọn");
+  assert.deepEqual(calls.ai, []);
+});
+
+test("Published award standings, including zero votes, override archived and live counts", async (t) => {
+  const event = {
+    ...events[1],
+    report_standings: [{ id: "2", votes: 15 }],
+    award_results: { standings: [{ id: "2", votes: 0 }] },
+  };
+  const { ask } = chat(t, { events: [events[0], event] });
+  await ask(event.name);
+  const top = await ask("Xếp hạng");
+  assert.equal(top.items[0].detail, "#1 · 0 lượt bình chọn");
+  assert.equal((await ask("Tác phẩm số 1 có bao nhiêu phiếu?")).text, "0 lượt bình chọn");
+  assert.match((await ask("Nó đang xếp hạng mấy?")).text, /hạng 1 .*0 lượt bình chọn/);
+});
+
+test("An offline continuation retains earlier printed numbers without making more requests", async (t) => {
+  const { ask, calls } = chat(t);
+  calls.offline = true;
+  await ask("Tìm tác phẩm");
+  await ask("Xem thêm");
+  assert.equal((await ask("Tác phẩm số 2 có mấy phiếu?")).text, "5 lượt bình chọn");
+  assert.equal((await ask("Còn cái thứ hai?")).text, "9 lượt bình chọn");
+  assert.equal(calls.search.length, 1);
   assert.deepEqual(calls.ai, []);
 });

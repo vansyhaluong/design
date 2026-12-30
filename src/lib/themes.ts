@@ -1,3 +1,5 @@
+export const MAX_THEMES = 3;
+
 export interface ThemeSelection {
   theme_ids: string[];
   theme_suggestion: string | null;
@@ -78,8 +80,8 @@ export function readSelection(value: unknown, allowOther: boolean): ThemeSelecti
   if (suggestion && !allowOther) throw new Error("Vui lòng xử lý đề xuất trước khi duyệt.");
   if (!Array.isArray(theme_ids) || theme_ids.some(id => typeof id !== "string")
     || new Set(theme_ids).size !== theme_ids.length
-    || (!theme_ids.length && !suggestion) || theme_ids.length + Number(!!suggestion) > 3)
-    throw new Error("Chọn từ 1 đến 3 chủ đề, bao gồm cả Khác.");
+    || (!theme_ids.length && !suggestion) || theme_ids.length + Number(!!suggestion) > MAX_THEMES)
+    throw new Error(`Chọn từ 1 đến ${MAX_THEMES} chủ đề, bao gồm cả Khác.`);
   return { theme_ids, theme_suggestion: suggestion };
 }
 

@@ -1,15 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  interpret,
-  understand,
-  sensitive,
-  findWorks,
-  submissionGuide,
-  resultContext,
-  workFollowUp,
-  eventFollowUp,
-} from "../src/lib/exhibition-assistant.ts";
+import { loadProjectModule } from "./helpers/assistant.mjs";
+
+const { interpret, eventFollowUp } = await loadProjectModule("lib/assistant/intent.ts");
+const { sensitive } = await loadProjectModule("lib/assistant/privacy.ts");
+const { understand } = await loadProjectModule("lib/assistant/conversation.ts");
+const { findWorks } = await loadProjectModule("lib/assistant/search.ts");
+const { resultContext, workFollowUp } = await loadProjectModule("lib/assistant/context.ts");
+const { submissionGuide } = await loadProjectModule("lib/assistant/responses.ts");
 
 const works = [
   {

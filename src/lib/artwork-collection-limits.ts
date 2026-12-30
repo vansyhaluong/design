@@ -1,8 +1,11 @@
 /** Một tác phẩm ảnh có thể là một tấm hoặc một bộ sưu tập. */
 export const MAX_COLLECTION_IMAGES = 8;
+export const MAX_IMAGE_MB = 15;
+export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
 
 /** Tổng dung lượng tệp gốc của một lần nộp, trước khi nén WebP. */
-export const MAX_COLLECTION_TOTAL_BYTES = 60 * 1024 * 1024;
+export const MAX_COLLECTION_TOTAL_MB = 60;
+export const MAX_COLLECTION_TOTAL_BYTES = MAX_COLLECTION_TOTAL_MB * 1024 * 1024;
 
 export interface ImageText { title?: string | null; caption?: string | null }
 
