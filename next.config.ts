@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    // Keep the defaults and add intermediate widths for app screens, theme
+    // covers and two-column gallery cards on high-density mobile displays.
+    imageSizes: [32, 48, 64, 96, 128, 160, 256, 384, 432, 512],
     remotePatterns: [
       {
         protocol: "https",

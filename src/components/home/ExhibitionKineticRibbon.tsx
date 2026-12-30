@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { GalleryPreview } from "./GalleryPreview";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
 
 interface ExhibitionKineticRibbonProps {
@@ -53,11 +53,10 @@ export function ExhibitionKineticRibbon({
                   item.aspect
                 )}`}
               >
-                <Image
-                  src={item.imageUrl}
+                <GalleryPreview
+                  image={item}
                   alt={item.title}
-                  fill
-                  sizes="190px"
+                  sizes="auto, 190px"
                   className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] ${
                     isPortraitSubject ? "object-top" : "object-center"
                   }`}

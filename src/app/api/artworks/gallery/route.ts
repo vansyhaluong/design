@@ -1,7 +1,6 @@
 import { parseFilters } from "@/lib/artwork-search";
 import { galleryOverview, linkedCard } from "@/lib/gallery-pages";
-import { getPublicExhibitionEvents } from "@/lib/gallery-data";
-import { listThemes } from "@/lib/theme-server";
+import { galleryEvents, galleryThemeCatalog } from "@/lib/gallery-catalog";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -14,7 +13,7 @@ export async function GET(request: Request) {
       const item = await linkedCard(slug);
       return Response.json(item, { headers, status: item ? 200 : 404 });
     }
-    const [events, themes] = await Promise.all([getPublicExhibitionEvents(), listThemes()]);
+    const [events, themes] = await Promise.all([galleryEvents(), galleryThemeCatalog()]);
     return Response.json(await galleryOverview(filters, events, themes, params.has("people")), {
       headers,
     });

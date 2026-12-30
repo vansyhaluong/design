@@ -1,51 +1,44 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
-import { parseFilters } from "@/lib/artwork-search";
+import { parseFilters, type SearchFilters } from "@/lib/artwork-search";
 import { galleryPage, galleryOverview } from "@/lib/gallery-pages";
-import { listDepartments } from "@/lib/department-data";
-import { listThemes } from "@/lib/theme-server";
+import { galleryCatalog } from "@/lib/gallery-catalog";
 import { Suspense } from "react";
-import { getHomeGalleryArtworks, getPublicExhibitionEvents } from "@/lib/gallery-data";
+import { getHomeGalleryArtworks } from "@/lib/gallery-data";
 import { ExhibitionGalleryHome, LinkedExhibitionGallery } from "@/components/home/ExhibitionGalleryHome";
 import { HomeProfileServer, TopRightProfileSkeleton } from "@/components/home/HomeProfileServer";
+
+async function firstPage(filters: SearchFilters) {
+  if (!process.env.DATABASE_URL) return null;
+  const client = await pool.connect();
+  try {
+    return await galleryPage(client, filters);
+  } finally {
+    client.release();
+  }
+}
 
 async function HomeGalleryStream() {
   await connection();
   const filters = parseFilters(new URLSearchParams("view=gallery"))!;
-  const [events, themes, departments, page] = await Promise.all([
-    getPublicExhibitionEvents(),
-    listThemes().catch(() => []),
-    listDepartments().catch(() => []),
-    process.env.DATABASE_URL
-      ? pool
-          .connect()
-          .then(async (client) => {
-            try {
-              return await galleryPage(client, filters);
-            } finally {
-              client.release();
-            }
-          })
-          .catch(() => null)
-      : null,
-  ]);
-  const overview = page
-    ? await galleryOverview(filters, events, themes, false, page.items).catch(() => null)
-    : null;
-  const artworks = page && overview ? page.items : await getHomeGalleryArtworks();
-
+  const catalog = galleryCatalog();
+  const page = await firstPage(filters).catch(() => null);
+  // Include warm filters in the initial HTML. A slow catalog or overview
+  // travels in the same React stream without blocking the first image URLs.
+  const ready = page ? await Promise.race([catalog, undefined]) : await catalog;
+  const initial = page ? {
+    page,
+    details: catalog.then(async (data) => {
+      const overview = await galleryOverview(filters, data.events, data.themeCatalog, false, page.items)
+        .catch(() => null);
+      return { catalog: data, overview, fallback: overview ? undefined : await getHomeGalleryArtworks() };
+    }),
+  } : undefined;
   return (
     <LinkedExhibitionGallery
-      departments={departments.filter((d) => d.active).map(({ id, name }) => ({ id, name }))}
-      themeCatalog={themes.map(({ id, name, covers, department_ids }) => ({
-        id,
-        name,
-        covers,
-        department_ids,
-      }))}
-      initial={page && overview ? { page: { ...page, total: overview.count }, overview } : undefined}
-      artworks={artworks}
-      events={events}
+      {...ready}
+      initial={initial}
+      artworks={page ? page.items : await getHomeGalleryArtworks()}
       profileSlot={
         <Suspense fallback={<TopRightProfileSkeleton home />}>
           <HomeProfileServer />
@@ -60,6 +53,7 @@ export default function Home() {
     <Suspense
       fallback={
         <ExhibitionGalleryHome
+          loading
           artworks={[]}
           events={[]}
           profileSlot={<TopRightProfileSkeleton home />}

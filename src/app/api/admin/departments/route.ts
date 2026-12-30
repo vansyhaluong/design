@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { parseDepartment } from "@/lib/departments";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -18,6 +18,7 @@ async function save(request: Request) {
   if (error?.code === "23505") return fail("Tên khoa này đã tồn tại.", 409);
   if (error) return fail("Không lưu được khoa. Vui lòng thử lại.", 500);
   if (!data) return fail("Khoa không còn tồn tại.", 404);
+  revalidateTag("gallery-departments", { expire: 0 });
   revalidatePath("/");
   revalidatePath("/admin");
   revalidatePath("/my-artworks");

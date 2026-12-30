@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { snapshotStatus, SnapshotError, type SnapshotChange } from "@/lib/reports/snapshots";
 
@@ -16,7 +17,9 @@ async function handle(request: Request) {
     change=body;
   }
   try {
-    return Response.json(await snapshotStatus(id,user.id,change),{headers:{"Cache-Control":"private, no-store"}});
+    const status = await snapshotStatus(id,user.id,change);
+    if (change) revalidateTag("gallery-events", { expire: 0 });
+    return Response.json(status,{headers:{"Cache-Control":"private, no-store"}});
   } catch(error) {
     if(error instanceof SnapshotError) return Response.json({error:error.message},{status:error.status});
     console.error("Snapshot request failed",error instanceof Error ? error.name : "unknown");

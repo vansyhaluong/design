@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { GalleryPreview, gridSizes, masonrySizes } from "./GalleryPreview";
 import { Heart } from "lucide-react";
 import { DownloadImage } from "@/components/shared/DownloadImage";
 import type { GalleryArtwork } from "@/lib/gallery-data";
@@ -16,8 +16,15 @@ type Props = {
 export function ProjectCard({ item, project, displayVotes, onOpen, inGrid, projectsOnly }: Props) {
   const isApp = project.kind === "APP";
   const previews = isApp
-    ? [...new Set([item.imageUrl, ...(item.images ?? []).map(image => image.imageUrl)])].slice(0, 3)
-    : [item.imageUrl];
+    ? [...new Map([item, ...(item.images ?? [])].map(image => [image.imageUrl, image])).values()].slice(0, 3)
+    : [item];
+  const sizes = isApp
+    ? projectsOnly || inGrid
+      ? "auto, (min-width: 1024px) 112px, (min-width: 640px) 13vw, 26vw"
+      : "auto, (min-width: 1024px) 70px, (min-width: 640px) 9vw, 13vw"
+    : projectsOnly
+      ? "auto, (min-width: 1440px) 371px, (min-width: 1024px) 27vw, (min-width: 640px) 42vw, 88vw"
+      : inGrid ? gridSizes : masonrySizes;
   const format = projectLabel(project.kind);
   const credit = authorCredit(item);
 
@@ -27,10 +34,9 @@ export function ProjectCard({ item, project, displayVotes, onOpen, inGrid, proje
         aria-label={`${item.title} — ${format} — ${credit} (${displayVotes} bình chọn)`}
         className="block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ea4c89]">
         <span className="flex aspect-[3/2] w-full justify-center gap-[3%] overflow-hidden rounded bg-[#f3f3f6] p-[6%]">
-          {previews.map(src => (
-            <span key={src} className={`relative min-w-0 transition-transform duration-300 group-hover:scale-[1.035] motion-reduce:transition-none ${isApp ? "aspect-[1/2]" : "w-full"}`}>
-              <Image src={src} alt="" fill className="object-contain"
-                sizes={isApp ? " (max-width: 640px) 26vw, 12vw" : projectsOnly ? "(max-width: 640px) 88vw, (max-width: 1024px) 43vw, 29vw" : "(max-width: 640px) 46vw, 24vw"} />
+          {previews.map(image => (
+            <span key={image.imageUrl} className={`relative min-w-0 transition-transform duration-300 group-hover:scale-[1.035] motion-reduce:transition-none ${isApp ? "aspect-[1/2]" : "w-full"}`}>
+              <GalleryPreview image={image} alt="" className="object-contain" sizes={sizes} />
             </span>
           ))}
         </span>

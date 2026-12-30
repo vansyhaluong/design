@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { canMergeTheme, parseThemeScope, themeKey, themeName, themeScopeImpact } from "@/lib/themes";
@@ -101,6 +101,7 @@ export async function POST(request: Request) {
           await removeArtworkStorageFiles("uploads/"+url.slice(prefix.length));
       }
     }
+    revalidateTag("gallery-themes", { expire: 0 });
     for (const path of ["/","/admin","/my-artworks"]) revalidatePath(path);
     return NextResponse.json({ok:true});
   } catch (error) {

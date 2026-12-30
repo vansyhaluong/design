@@ -8,16 +8,21 @@ const isLocal =
   process.env.DATABASE_URL?.includes('localhost') ||
   process.env.DATABASE_URL?.includes('127.0.0.1');
 
-export const pool =
-  globalForPg.pgPool ??
-  new Pool({
+function createPool() {
+  const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     ssl: isLocal ? false : { rejectUnauthorized: false },
+    // Reuse a warm connection across short gaps between gallery requests.
+    idleTimeoutMillis: 60_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPg.pgPool = pool;
+  // pg removes a disconnected idle client from the pool before emitting this.
+  pool.on('error', (error) => console.warn('[pg] Idle connection closed', error.name));
+  return pool;
 }
+
+export const pool = (globalForPg.pgPool ??= createPool());
 
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,

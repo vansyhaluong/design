@@ -33,25 +33,26 @@ async function positionsFor(client: PoolClient, rows: { id: string }[]) {
   return rememberPositions(ordered.rows);
 }
 
-// Only hydrate the requested public records. Keep exact gallery positions for the
-// alternating layout and legacy location labels even after filtering or sorting.
-async function cards(client: PoolClient, ids: string[], slug?: string) {
-  if (!ids.length && !slug) return [];
-  const { rows } = await client.query<CardRow>(
-    `
-    select a.id,a.department_id,a.project,a.theme_ids,a.title,a.slug,a.concept_description,
-      a.author_name,a.class_name,a.cover_image_url,a.media_type,a.youtube_url,a.youtube_video_id,
+const cardFields = `a.id,a.department_id,a.project,a.theme_ids,a.title,a.slug,a.concept_description,
+      a.author_name,a.class_name,a.cover_image_url,a.cover_thumb_url,a.media_type,a.youtube_url,a.youtube_video_id,
       a.youtube_duration_sec,a.event_id,a.exhibit_code,a.exhibit_location_note,a.qr_token,
       a.vote_count,a.created_at,json_build_object('name',d.name) departments,
       json_build_object('name',c.name) courses,
       json_build_object('name',e.name,'code',e.code,'voting_starts_at',e.voting_starts_at,'voting_ends_at',e.voting_ends_at) events,
       array(select json_build_object('image_url',i.image_url,'thumb_url',i.thumb_url,
         'title',i.title,'caption',i.caption) from public.artwork_images i
-        where i.artwork_id=a.id order by i.sort_order,i.id) images
-    from public.artworks a
+        where i.artwork_id=a.id order by i.sort_order,i.id) images`;
+const cardTables = `from public.artworks a
     left join public.departments d on d.id=a.department_id
     left join public.courses c on c.id=a.course_id
-    left join public.events e on e.id=a.event_id
+    left join public.events e on e.id=a.event_id`;
+
+// Only hydrate the requested public records. Keep exact gallery positions for the
+// alternating layout and legacy location labels even after filtering or sorting.
+async function cards(client: PoolClient, ids: string[], slug?: string) {
+  if (!ids.length && !slug) return [];
+  const { rows } = await client.query<CardRow>(
+    `select ${cardFields} ${cardTables}
     where a.status='PUBLISHED' and (a.event_id is null or (e.is_published and e.starts_at <= now()))
       and (${slug ? "a.slug=$1 or a.id::text=$1" : "a.id=any($1::uuid[])"})
     order by a.created_at desc,a.id`,
@@ -80,6 +81,7 @@ type IndexRow = {
   year: string;
   themeIds: string[];
   imageUrl: string;
+  thumbUrl: string | null;
   mediaType: GalleryArtwork["mediaType"];
   votes: number;
   location: string;
@@ -91,7 +93,7 @@ async function galleryIndex(client: PoolClient, includeAuthors: boolean) {
   const { rows } = await client.query<IndexRow>(`
     select a.id,${includeAuthors ? "a.student_id,a.author_name,a.title," : ""}a.event_id "eventId",a.department_id "departmentId",
       to_char(a.created_at at time zone 'UTC','YYYY') as year,a.theme_ids "themeIds",
-      a.cover_image_url "imageUrl",a.media_type "mediaType",coalesce(a.vote_count,0) votes,
+      a.cover_image_url "imageUrl",a.cover_thumb_url "thumbUrl",a.media_type "mediaType",coalesce(a.vote_count,0) votes,
       coalesce(nullif(a.exhibit_location_note,''),case when a.project is not null then 'Triển lãm trực tuyến'
         when row_number() over(order by a.created_at desc,a.id)%2=1 then 'Sảnh trưng bày A'
         else 'Phòng triển lãm B2' end) location
@@ -112,18 +114,24 @@ export async function galleryPage(client: PoolClient, filters: SearchFilters): P
       )
       .map((row) => row.id);
   }
-  const { rows } = await client.query<GalleryCursor & { total: number | null }>(
-    searchQuery(filters, chipIds),
+  // Seek and hydrate in the same statement and snapshot. The extra row is
+  // only a cursor sentinel, so don't load its collection or project data.
+  const query = searchQuery(filters, chipIds);
+  const { rows } = await client.query<CardRow & GalleryCursor & { total: number | null; more: boolean }>(
+    `with matches as (${query.text}),
+      page as (
+        select *, count(*) over () > $${query.values.length + 1} as more
+        from matches order by score desc,created_at desc,id limit $${query.values.length + 1}
+      )
+      select p.score,p.stamp,p.total,p.more,${cardFields}
+      ${cardTables} join page p on p.id=a.id
+      order by p.score desc,a.created_at desc,a.id`,
+    [...query.values, filters.limit],
   );
-  const page = rows.slice(0, filters.limit);
-  const items = await cards(
-    client,
-    page.map((row) => row.id),
-  );
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const positions = rows.length ? await positionsFor(client, rows) : new Map<string, number>();
   return {
-    items: page.flatMap((row) => byId.get(row.id) ?? []),
-    nextCursor: rows.length > filters.limit ? cursorFor(page[page.length - 1]) : null,
+    items: rows.map((row, i) => galleryCard(row, positions.get(row.id) ?? i, row.images)),
+    nextCursor: rows[0]?.more ? cursorFor(rows[rows.length - 1]) : null,
     total: rows.length ? rows[0].total : 0,
   };
 }

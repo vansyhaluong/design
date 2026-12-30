@@ -1,7 +1,7 @@
 "use client";
 
 import { useExhibitionOpening } from "@/hooks/useExhibitionOpening";
-import { useGallerySearch, useGalleryOverview, useLinkedCard, type InitialGallery } from "@/hooks/useGallerySearch";
+import { useGalleryDetails, useGallerySearch, useGalleryOverview, useLinkedCard, type InitialGallery } from "@/hooks/useGallerySearch";
 import { galleryPageSize } from "@/lib/artwork-search";
 import { gallerySearchKey, localGallerySearch } from "@/lib/gallery-search";
 
@@ -16,6 +16,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Heart, Images, Play, X } from "lucide-react";
 import type { ArtworkAspect, GalleryArtwork } from "@/lib/gallery-data";
+import type { GalleryOverview } from "@/lib/gallery-pages";
 import type { ExhibitionEvent } from "@/types/database";
 import { formatVideoDuration } from "@/lib/youtube";
 import { useArtworkVoting } from "@/hooks/useArtworkVoting";
@@ -26,6 +27,8 @@ import {
 import { authorCredit } from "@/lib/public-project";
 import { collectionSize } from "@/components/shared/ArtworkVote";
 import { ProjectCard } from "./ProjectCard";
+import { GalleryPreview, gridSizes, masonrySizes, themePreviewSizes } from "./GalleryPreview";
+import { FilterSkeleton, GallerySkeleton, ThemeRailSkeleton } from "./GallerySkeleton";
 import { DownloadImage } from "@/components/shared/DownloadImage";
 import { ArtworkLightbox } from "@/components/home/ArtworkLightbox";
 import { TopLeaderboardSection } from "@/components/home/TopLeaderboardSection";
@@ -43,8 +46,13 @@ export type SidebarNavId =
   | "people"
   | "locations";
 
+const emptyEvents: ExhibitionEvent[] = [];
+
 interface ExhibitionGalleryHomeProps {
+  loading?: boolean;
+  detailsPending?: boolean;
   initial?: InitialGallery;
+  initialOverview?: GalleryOverview;
   artworks: GalleryArtwork[];
   themeCatalog?: PublicTheme[];
   departments?: {id:string; name:string}[];
@@ -86,6 +94,7 @@ function getMasonryColumnsClass(count: number): string {
 
 // Keep the static Suspense fallback independent of the request URL.
 export function LinkedExhibitionGallery(props: ExhibitionGalleryHomeProps) {
+  const details = useGalleryDetails(props.initial);
   const artworkParam = useSearchParams().get("artwork");
   const router = useRouter();
   useEffect(() => {
@@ -94,16 +103,30 @@ export function LinkedExhibitionGallery(props: ExhibitionGalleryHomeProps) {
     channel.onmessage = () => router.refresh();
     return () => channel.close();
   }, [router]);
-  return <ExhibitionGalleryHome {...props} artworkParam={artworkParam} />;
+  return (
+    <ExhibitionGalleryHome
+      {...props}
+      {...details?.catalog}
+      detailsPending={!!props.initial && details === undefined}
+      initial={details?.fallback ? undefined : props.initial}
+      initialOverview={details?.overview ?? undefined}
+      artworks={details?.fallback ?? props.artworks}
+      artworkParam={artworkParam}
+    />
+  );
 }
 
 export function ExhibitionGalleryHome({
   artworkParam,
-  artworks: source, initial,
+  loading = false,
+  detailsPending = false,
+  artworks: source, initial, initialOverview,
   themeCatalog, departments = [],
-  events = [],
+  events: eventCatalog,
   profileSlot,
 }: ExhibitionGalleryHomeProps & { artworkParam?: string | null }) {
+  const events = eventCatalog ?? emptyEvents;
+  const waitingForEvents = !!initial && !eventCatalog;
   const [activeNav, setActiveNav] = useState<SidebarNavId>("photos");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("Tất cả");
@@ -122,7 +145,7 @@ export function ExhibitionGalleryHome({
   if (departmentId) scope.set("departmentId",departmentId);
   if (selectedYear !== "Tất cả") scope.set("year",selectedYear);
   if (activeNav === "people") scope.set("people","1");
-  const {overview,refresh} = useGalleryOverview(scope.toString(),initial);
+  const {overview,refresh} = useGalleryOverview(scope.toString(),initial,initialOverview);
   const searchKey = gallerySearchKey(searchQuery, {
     eventId: selectedEventId, departmentId, year: selectedYear,
     themeId: selectedThemeId ?? undefined, albums: activeNav === "albums",
@@ -271,13 +294,15 @@ export function ExhibitionGalleryHome({
 
   const filteredArtworks = useMemo(() => {
     if (pending) return [];
-    if (page) return homepageArtworks(page.items,events,selectedEventId,now);
+    // The SQL page already enforces publication, opening and homepage visibility.
+    // Only trust this exact server result while its event catalog is in flight.
+    if (page) return waitingForEvents ? page.items : homepageArtworks(page.items,events,selectedEventId,now);
     if (!searchQuery.trim()) return eligible;
     return localGallerySearch(eligible, searchQuery, activeNav === "albums", themes);
-  }, [eligible, page, pending, searchQuery, activeNav, themes,events,selectedEventId,now]);
+  }, [eligible, page, pending, searchQuery, activeNav, themes,events,selectedEventId,now,waitingForEvents]);
 
   const shown = filteredArtworks.length;
-  const total = page?.nextCursor ? page.total : shown;
+  const total = page?.nextCursor ? page.total ?? initialOverview?.count : shown;
   const showProgress = !!page && (!!page.nextCursor || shown > galleryPageSize);
   const projectsOnly = filteredArtworks.every(item => !!item.project);
   const useGridLayout = projectsOnly || filteredArtworks.length <= 4;
@@ -341,6 +366,9 @@ export function ExhibitionGalleryHome({
     searchQuery.trim().length === 0;
 
   const isGalleryHome = activeNav === "photos" && searchQuery.trim().length === 0;
+  const loadingCatalog = loading || (detailsPending && waitingForEvents);
+  const loadingThemes = loadingCatalog && isGalleryHome;
+  const loadingWorks = loading || pending || (detailsPending && !shown && !error && searchKey === "view=gallery");
 
   function openArtwork(id: string, imageIndex = 0) {
     setInitialImageIndex(imageIndex);
@@ -349,7 +377,8 @@ export function ExhibitionGalleryHome({
   }
 
   const ThemesHeading = isGalleryHome ? "h2" : "h1";
-  const showDiscoverySections = isGalleryHome && !activeTheme && !departmentId && artworks.length > 0;
+  const showDiscoverySections = isGalleryHome && !activeTheme && !departmentId && artworks.length > 0
+    && (!initial || !!initialOverview || !!overview);
   const archive = selectedEventId === "ALL" && !artworks.length && isGalleryHome && !departmentId
     ? events.find(event => event.is_published && (overview ? event.id===overview.archiveId : allArtworks.some(a => a.eventId === event.id)))
     : undefined;
@@ -480,6 +509,7 @@ export function ExhibitionGalleryHome({
           )}
 
           {/* Section 1: Chủ đề (Themes) — Smooth horizontal scroll-snap rail (3 visible on desktop) */}
+          {loadingThemes && <ThemeRailSkeleton />}
           {showThemesRow && (
             <section aria-labelledby="themes-heading" className="mt-1">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -562,12 +592,11 @@ export function ExhibitionGalleryHome({
                             key={`${theme.id}-${thumbIdx}`}
                             className="relative h-full w-full overflow-hidden bg-[#f3f3f6]"
                           >
-                            <Image
-                              src={thumb.imageUrl}
+                            <GalleryPreview
+                              image={thumb}
                               alt={thumb.alt}
-                              fill
                               priority={themeIdx < 3 && thumbIdx === 0}
-                              sizes="(max-width: 640px) 32vw, (max-width: 1024px) 18vw, 12vw"
+                              sizes={themePreviewSizes(theme.thumbnails.length)}
                               className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] ${
                                 thumb.objectPosition === "top"
                                   ? "object-top"
@@ -603,7 +632,8 @@ export function ExhibitionGalleryHome({
           {/* Section 2: Tác phẩm (Photos) — Balanced 5-column editorial bento grid */}
           <section
             aria-labelledby="photos-heading"
-            className={showThemesRow ? "mt-9" : "mt-7"}
+            aria-busy={loadingWorks || busy}
+            className={showThemesRow || loadingThemes ? "mt-9" : "mt-7"}
           >
             <div className="mb-3.5 flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4">
               <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -620,6 +650,7 @@ export function ExhibitionGalleryHome({
                 )}
               </div>
 
+              {loadingCatalog ? <FilterSkeleton /> : (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {events.length > 0 && (
                   <GalleryCombobox
@@ -657,6 +688,7 @@ export function ExhibitionGalleryHome({
                   onChange={year => { setSelectedYear(year); setSelectedChip(null); setSelectedThemeId(null); }}
                 />
               </div>
+              )}
             </div>
 
             {/* Subtle Filter Pills for Secondary Sidebar Tabs */}
@@ -695,12 +727,11 @@ export function ExhibitionGalleryHome({
             )}
 
             {/* Natural 5-Column Organic Masonry Gallery (Cosmos / Savee inspired) */}
-            {pending ? (
-              <div aria-hidden className="grid grid-cols-2 gap-4 py-2 sm:grid-cols-3 lg:grid-cols-5">
-                {[0, 1, 2, 3, 4].map(i => (
-                  <div key={i} className={`aspect-[4/3] rounded-2xl bg-[#f3f3f6] motion-safe:animate-pulse ${i > 2 ? "hidden lg:block" : i === 2 ? "hidden sm:block" : ""}`} />
-                ))}
-              </div>
+            {loadingWorks ? (
+              <>
+                {!searchQuery.trim() && <span className="sr-only" role="status">Đang tải tác phẩm</span>}
+                <GallerySkeleton />
+              </>
             ) : filteredArtworks.length > 0 ? (
               batches.map(batch => (
               <div key={batch[0].id}
@@ -737,11 +768,10 @@ export function ExhibitionGalleryHome({
                             isVideo ? "rounded-[10px]" : "rounded-[6px]"
                           } ${getMasonryAspectClass(item.aspect, item.mediaType)}`}
                         >
-                          <Image
-                            src={item.imageUrl}
+                          <GalleryPreview
+                            image={item}
                             alt={item.title}
-                            fill
-                            sizes="(max-width: 640px) 92vw, (max-width: 1024px) 32vw, 24vw"
+                            sizes={useGridLayout ? gridSizes : masonrySizes}
                             className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] ${
                               isPortraitSubject ? "object-top" : "object-center"
                             }`}
@@ -861,7 +891,7 @@ export function ExhibitionGalleryHome({
                 )}
                 {showProgress && (
                   <p className="text-center text-[13px] tabular-nums text-[#6e6d7a]">
-                    Đã hiển thị {shown}{total !== null && total >= shown ? "/" + total : ""} tác phẩm
+                    Đã hiển thị {shown}{total != null && total >= shown ? "/" + total : ""} tác phẩm
                   </p>
                 )}
               </div>

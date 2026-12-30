@@ -3,9 +3,35 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 import type { GalleryOverview } from "@/lib/gallery-pages";
+import type { GalleryCatalog } from "@/lib/gallery-catalog";
 import { loadGalleryPage, mergeGalleryPage, type GalleryPage } from "@/lib/gallery-search";
 
-export type InitialGallery = { page: GalleryPage; overview: GalleryOverview };
+type GalleryDetails = {
+  catalog: GalleryCatalog;
+  overview: GalleryOverview | null;
+  fallback?: GalleryArtwork[];
+};
+export type InitialGallery = { page: GalleryPage; details: Promise<GalleryDetails> };
+
+// Keep the page identity stable while the visitor filters or loads another page.
+export function useGalleryDetails(initial?: InitialGallery) {
+  const [result, setResult] = useState<{ initial: InitialGallery; data: GalleryDetails | null }>();
+  useEffect(() => {
+    if (!initial) return;
+    let active = true;
+    initial.details.then(
+      data => { if (active) setResult({ initial, data }); },
+      () => {
+        // A navigation or lost connection can interrupt the React stream.
+        // Leave the already rendered SQL page usable.
+        if (active) setResult({ initial, data: null });
+      },
+    );
+    return () => { active = false; };
+  }, [initial]);
+  return result && result.initial === initial ? result.data : undefined;
+}
+
 type Entry = { page: GalleryPage; expires: number };
 type RequestKey = { key: string; initial?: InitialGallery; debounce: boolean };
 type Result = {
@@ -111,13 +137,13 @@ export function useGallerySearch(key: string, initial: InitialGallery | undefine
   };
 }
 
-export function useGalleryOverview(key: string, initial?: InitialGallery) {
+export function useGalleryOverview(key: string, initial?: InitialGallery, streamed?: GalleryOverview) {
   const [revision, refresh] = useState(0);
   const request = useMemo(() => ({ key, initial, revision }), [key, initial, revision]);
   const [result, setResult] = useState<{ request: typeof request; overview: GalleryOverview }>();
-  const seed = !key ? initial?.overview : undefined;
+  const seed = !key ? streamed : undefined;
   useEffect(() => {
-    if (!request.initial || (seed && !request.revision)) return;
+    if (!request.initial || (!request.key && !request.revision)) return;
     const controller = new AbortController();
     fetch("/api/artworks/gallery?" + request.key, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -129,7 +155,7 @@ export function useGalleryOverview(key: string, initial?: InitialGallery) {
         /* Keep local controls usable while offline. */
       });
     return () => controller.abort();
-  }, [request, seed]);
+  }, [request]);
   return {
     overview:
       result && result.request.key === key && result.request.initial === initial

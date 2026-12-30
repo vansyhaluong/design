@@ -122,7 +122,7 @@ export function searchQuery(filters: SearchFilters, chipIds?: string[]) {
     return {
       text:
         (q ? candidates : base) +
-        ` select id, score,
+        ` select id, score, created_at,
          to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as stamp,
          ${filtered && !cursor ? "(select count(*)::int from " + source + ")" : "null"} as total
          from ${source} ${seek} order by score desc,created_at desc,id limit ${param(filters.limit + 1)}`,

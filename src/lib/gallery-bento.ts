@@ -10,6 +10,7 @@ export interface BentoCardEntry {
 
 export interface ThemeThumbnail {
   imageUrl: string;
+  thumbUrl?: string;
   alt: string;
   objectPosition?: "top" | "center";
 }
@@ -22,13 +23,16 @@ export interface ExhibitionTheme {
 
 export type PublicTheme = Pick<Theme, "id" | "name" | "covers" | "department_ids">;
 
-export function galleryThemes(themes: PublicTheme[], artworks: Pick<GalleryArtwork, 'id' | 'imageUrl' | 'themeIds' | 'mediaType'>[], departmentId?: string): ExhibitionTheme[] {
+export function galleryThemes(themes: PublicTheme[], artworks: (Pick<GalleryArtwork, 'id' | 'imageUrl' | 'themeIds' | 'mediaType'> & { thumbUrl?: string | null })[], departmentId?: string): ExhibitionTheme[] {
   const library = new Map(artworks.map(a => [a.id, a.imageUrl]));
+  const previews = new Map(artworks.map(a => [a.imageUrl, a.thumbUrl]));
   return themes.flatMap(theme => {
     const members = artworks.filter(a => a.themeIds?.includes(theme.id));
     if (!members.length || (departmentId && !appliesToDepartment(theme, departmentId))) return [];
     const automatic = members.sort((a,b) => Number(a.mediaType === "VIDEO") - Number(b.mediaType === "VIDEO")).map(a => a.imageUrl);
-    const thumbnails = coverPreviews(theme.covers, library, automatic).map(imageUrl => ({imageUrl, alt: theme.name}));
+    const thumbnails = coverPreviews(theme.covers, library, automatic).map(imageUrl => ({
+      imageUrl, thumbUrl: previews.get(imageUrl) || undefined, alt: theme.name,
+    }));
     return thumbnails.length ? [{id:theme.id, label:theme.name, thumbnails}] : [];
   });
 }
