@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { EVENT_SELECT, enrichEventWithPhase } from "@/lib/events";
@@ -56,6 +56,7 @@ async function awards(request: Request, context: Context) {
     if (saved.error.message.startsWith("AWARD_")) return conflict();
     return fail("Chưa thể lưu giải thưởng, vui lòng thử lại", 500);
   }
+  revalidateTag("gallery-events", { expire: 0 });
   for (const path of ["/", "/ranking", "/admin", "/my-artworks"]) revalidatePath(path);
   revalidatePath("/artwork/[slug]", "page");
   const updated = await read();

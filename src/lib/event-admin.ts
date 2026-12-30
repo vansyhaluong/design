@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
 import { enrichEventWithPhase, EVENT_SELECT, validateSchedule } from "@/lib/events";
@@ -103,6 +103,7 @@ export async function saveEvent(request: Request, id?: string) {
     if (error) return fail("Không thể lưu sự kiện.", 500);
     if (!data) return fail("Sự kiện vừa thay đổi. Hãy tải lại trang rồi thử lại.", 409);
     uploaded = undefined;
+    revalidateTag("gallery-events", { expire: 0 });
     if (current?.image_url !== data.image_url) await removeEventImage(current?.image_url);
     for (const path of ["/", "/ranking", "/admin", "/my-artworks"]) revalidatePath(path);
     return NextResponse.json({ event: enrichEventWithPhase(data) }, { status: current ? 200 : 201 });

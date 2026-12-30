@@ -111,11 +111,24 @@ export function formatEventTimeRange(startsAt: string, endsAt: string): string {
 }
 
 export function enrichEventWithPhase(event: ExhibitionEvent): ExhibitionEvent {
+  return withPhases(event, Date.now());
+}
+
+function withPhases(event: ExhibitionEvent, now: number): ExhibitionEvent {
   return {
     ...event,
-    submissionPhase: getEventPhase(event.submission_starts_at, event.submission_ends_at),
-    votingPhase: getEventPhase(event.voting_starts_at, event.voting_ends_at),
-    phase: getEventPhase(event.starts_at, event.ends_at),
+    submissionPhase: getEventPhase(event.submission_starts_at, event.submission_ends_at, now),
+    votingPhase: getEventPhase(event.voting_starts_at, event.voting_ends_at, now),
+    phase: getEventPhase(event.starts_at, event.ends_at, now),
+  };
+}
+
+// Only the published rows are cacheable. Recompute all time-dependent fields
+// when reading them so a cached banner or phase cannot outlive its schedule.
+export function publicEventAt(event: ExhibitionEvent, now: number): ExhibitionEvent {
+  return {
+    ...withPhases(event, now),
+    banner_enabled: Boolean(event.banner_enabled && Date.parse(event.ends_at) > now),
   };
 }
 

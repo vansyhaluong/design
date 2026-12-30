@@ -10,6 +10,7 @@ import type { ExhibitionEvent } from "@/types/database";
 import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { GalleryPreview } from "./GalleryPreview";
 import { Heart } from "lucide-react";
 import type { GalleryArtwork } from "@/lib/gallery-data";
 
@@ -187,11 +188,10 @@ export function TopLeaderboardSection({
                 </span>
 
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[6px] bg-[#f3f3f6] sm:h-14 sm:w-14">
-                  <Image
-                    src={entry.artwork.imageUrl}
+                  <GalleryPreview
+                    image={entry.artwork}
                     alt={entry.artwork.title}
-                    fill
-                    sizes="64px"
+                    sizes="auto, 56px"
                     className={`object-cover transition-transform duration-300 group-hover:scale-105 ${
                       isPortrait ? "object-top" : "object-center"
                     }`}

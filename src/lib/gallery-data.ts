@@ -6,7 +6,7 @@ import { fetchImagesForArtworks } from "@/lib/artwork-images";
 import { publicProject, type PublicProject } from "@/lib/public-project";
 import type { Project } from "@/lib/project";
 import { publicAuthorGroups } from "@/lib/author-identity";
-import { enrichEventWithPhase, isOnDisplay, EVENT_SELECT } from "@/lib/events";
+import { publicEventAt, isOnDisplay, EVENT_SELECT } from "@/lib/events";
 import type {
   ArtworkImage,
   ArtworkMediaType,
@@ -40,6 +40,7 @@ export interface GalleryArtwork {
   location: string;
   displayLocation?: string | null;
   imageUrl: string;
+  thumbUrl?: string;
   year: string;
   dateGroup: DateGroupKey;
   dateLabel: string;
@@ -448,6 +449,7 @@ export function galleryCard(
       row.exhibit_location_note ||
       (project ? "Triển lãm trực tuyến" : index % 2 === 0 ? "Sảnh trưng bày A" : "Phòng triển lãm B2"),
     imageUrl: row.cover_image_url,
+    thumbUrl: row.cover_thumb_url?.trim() || undefined,
     year: String(createdDate.getFullYear()),
     dateGroup,
     dateLabel: formattedDate,
@@ -530,6 +532,18 @@ export async function getPublicArtworkBySlug(slug: string): Promise<{
   return { artwork: matched, related, rankedArtworks };
 }
 
+export async function publishedEventRows(): Promise<ExhibitionEvent[]> {
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createSupabaseAdminClient()
+    : await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("events")
+    .select(EVENT_SELECT).eq("is_published", true)
+    .order("starts_at", { ascending: false });
+  if (error || !data) throw new Error("Không tải được danh sách sự kiện.");
+  return data as ExhibitionEvent[];
+}
+
 export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -539,21 +553,9 @@ export async function getPublicExhibitionEvents(): Promise<ExhibitionEvent[]> {
   }
 
   try {
-    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? createSupabaseAdminClient()
-      : await createSupabaseServerClient();
-
-    const { data, error } = await supabase
-      .from("events")
-      .select(EVENT_SELECT).eq("is_published", true)
-      .order("starts_at", { ascending: false });
-
-    if (error || !data) return [];
+    const data = await publishedEventRows();
     const now = Date.now();
-    return (data as ExhibitionEvent[]).map(event => enrichEventWithPhase({
-      ...event,
-      banner_enabled: Boolean(event.banner_enabled && Date.parse(event.ends_at) > now),
-    }));
+    return data.map(event => publicEventAt(event, now));
   } catch {
     return [];
   }

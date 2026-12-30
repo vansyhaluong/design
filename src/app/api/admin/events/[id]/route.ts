@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { removeEventImage, saveEvent } from "@/lib/event-admin";
@@ -38,6 +38,7 @@ export async function DELETE(
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    revalidateTag("gallery-events", { expire: 0 });
     await removeEventImage(data?.image_url);
     revalidatePath("/");
     revalidatePath("/ranking");
